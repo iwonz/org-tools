@@ -25,7 +25,7 @@ JSON only, and publication rules SHALL be expressed as general repository checks
 
 #### Scenario: Continuous validation
 - **WHEN** the CI workflow runs on a clean checkout
-- **THEN** install, lint, typecheck, locale, scoped state, virtualized import preview, generic JSON mapping, tag packing, editor and PNG geometry, data download, unit, build, OpenSpec, localized browser smoke, and public-safety checks complete successfully
+- **THEN** install, lint, typecheck, locale, scoped state, virtualized import preview, borderless interface chrome, generic JSON mapping, tag packing, editor and PNG geometry, data download, unit, build, OpenSpec, localized browser smoke, and public-safety checks complete successfully
 
 #### Scenario: Current-schema policy
 - **WHEN** a future change modifies the public state interface
@@ -37,7 +37,7 @@ JSON only, and publication rules SHALL be expressed as general repository checks
 
 #### Scenario: Screenshot generation
 - **WHEN** the screenshot command runs against the production build
-- **THEN** deterministic English PNG screenshots cover separated state-import operations, hierarchy and Employee preview cards, generic JSON mapping, hidden tag dates, wrapping tags, and the shadow-free monochrome logo
+- **THEN** deterministic English PNG screenshots cover borderless shell, surface and dialog chrome, preserved meaningful outlines, separated state-import operations, hierarchy and Employee preview cards, generic JSON mapping, hidden tag dates, wrapping tags, and the shadow-free monochrome logo
 
 #### Scenario: Publication language scan
 - **WHEN** the public-safety check scans tracked source files and the production build
