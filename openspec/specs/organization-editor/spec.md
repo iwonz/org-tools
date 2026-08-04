@@ -7,7 +7,9 @@ Define the retained editor surfaces, View isolation, and birthday-driven product
 The application SHALL provide localized Units, Employees, Org Editor, Analytics, Calendar, and
 Download surfaces in that visual and keyboard order, with Org Editor active for a blank workspace,
 a compact accessible monochrome text-only Org Tools brand without an intervening icon or emoji and
-without text shadows, and consistent actionable top-level empty states.
+without text shadows, and consistent actionable top-level empty states. A populated Employees
+surface SHALL show the total catalog count and SHALL additionally show the visible match count only
+while search or filters are active.
 
 #### Scenario: Product navigation order
 - **WHEN** the product shell renders in either locale
@@ -36,6 +38,14 @@ without text shadows, and consistent actionable top-level empty states.
 - **AND** no icon or emoji appears between `Org` and `Tools`
 - **AND** the header actions are Import followed by Export while the active View and organization count subtitle remain omitted
 
+#### Scenario: Populated Employee catalog count
+- **WHEN** the Employees surface contains Employees and no search or filter is active
+- **THEN** its header shows the localized total Employee count without a match count
+
+#### Scenario: Filtered Employee catalog count
+- **WHEN** Employee search or filters are active
+- **THEN** the header keeps the localized total Employee count and adds the localized visible match count
+
 ### Requirement: Main and custom Views remain independent
 The editor SHALL preserve the canonical Main View, custom Views, Live Units, undo/redo, drag-and-drop, layout, and viewport isolation.
 
@@ -44,7 +54,14 @@ The editor SHALL preserve the canonical Main View, custom Views, Live Units, und
 - **THEN** the Main View remains unchanged
 
 ### Requirement: Calendar and analytics use normalized birthdays
-The application SHALL use nullable `MM-DD` birthdays for Calendar and birthday analytics, SHALL navigate a selected month and year across year boundaries, SHALL project February 29 birthdays to February 28 in non-leap years, SHALL include exact-date global Main Employee tag events, SHALL fit a 31-day grid and bounded tag cloud without page scroll at the maintained 1280 by 720 desktop viewport, and SHALL render Analytics as one continuous surface without a bordered card lattice.
+The application SHALL use nullable `MM-DD` birthdays for Calendar and birthday analytics, SHALL
+navigate a selected month and year across year boundaries, SHALL project February 29 birthdays to
+February 28 in non-leap years, SHALL include exact-date global Main Employee tag events, SHALL fit a
+31-day grid and bounded tag cloud without page scroll at the maintained 1280 by 720 desktop
+viewport, and SHALL render Analytics as one continuous surface with a single header divider,
+borderless content-sized groups, and no outer card matrix or repeated row rules. Each Analytics
+group SHALL show at most eight estimated 42 px rows before using its existing virtualized internal
+scroll container.
 
 #### Scenario: Birthday display
 - **WHEN** an Employee has a valid birthday and the calendar displays the corresponding year and month
@@ -56,7 +73,16 @@ The application SHALL use nullable `MM-DD` birthdays for Calendar and birthday a
 
 #### Scenario: Continuous Analytics surface
 - **WHEN** Analytics is ready
-- **THEN** all six sortable virtualized groups and drill-down actions remain available without separate card backgrounds or the outer border matrix
+- **THEN** all six sortable virtualized groups and drill-down actions remain available in two desktop columns and one narrow-screen column
+- **AND** whitespace plus hover or focus feedback separates borderless group rows while only the surface header retains a horizontal divider
+
+#### Scenario: Short Analytics group
+- **WHEN** an Analytics group contains fewer than eight entries
+- **THEN** the group height follows its title, table header, and rendered rows without reserving a fixed 384 px block
+
+#### Scenario: Long Analytics group
+- **WHEN** an Analytics group contains more than eight entries
+- **THEN** eight rows remain visible and additional virtualized rows are reachable through internal scrolling
 
 ### Requirement: Calendar exposes dated tag events and details
 The Calendar SHALL show exact-date tag events separately from birthday avatars, limit a day cell to two inline tag events plus an overflow count, and open a localized day dialog with Birthday and Dated tags sections.
