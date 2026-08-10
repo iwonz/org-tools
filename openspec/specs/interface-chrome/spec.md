@@ -17,17 +17,23 @@ tab group SHALL use the same segmented-switcher treatment with one shared bounda
 triggers, and a flat selected segment. The language, theme, Import, and Export controls SHALL form a
 second contiguous bordered island with one shared surface, no gaps, and no individual outer borders.
 Populated Employees, Teams, Analytics, and Download SHALL each group their complete surface header,
-controls, and content inside one rounded card-background island inset from the shell. Teams and
-Download SHALL separate adjacent source and Employee panes through layout and grouping without a
-vertical rule. Analytics SHALL group each sortable list on a quiet nested surface and use compact
-12 px grid gaps. The root shell, transparent header, and all six top-level product surfaces SHALL
-share the shell background, while meaningful cards, fields, dialogs, popovers, calendar cells, and
-interactive controls retain their own bounded surface treatment.
+controls, and content inside one rounded overflow-contained layout island inset from the shell. The
+layout island SHALL use the same shell background as the header and surrounding top-level product
+container instead of a contrasting outer content fill. Teams and Download SHALL separate adjacent
+source and Employee panes through layout and grouping without a vertical rule. Analytics SHALL group
+each sortable list on a quiet nested surface and use compact 12 px grid gaps. Meaningful cards,
+fields, dialogs, popovers, calendar cells, and interactive controls SHALL retain their own bounded
+surface treatment.
+
+#### Scenario: Continuous header and content background
+- **WHEN** any product workflow renders below the unified header in light or dark theme
+- **THEN** the transparent header, top-level product container, and outer workflow layout share one uninterrupted shell background
+- **AND** no contrasting page strip, divider, shadow, or outer workflow fill separates the header from content
 
 #### Scenario: Populated product island
 - **WHEN** populated Employees, Teams, Analytics, or Download renders below the unified app header
-- **THEN** one inset rounded surface contains that workflow's header, controls, panes, and scrollable content
-- **AND** the surrounding top-level product surface remains continuous with the shell
+- **THEN** one inset rounded layout island contains that workflow's header, controls, panes, and scrollable content
+- **AND** the layout island remains visually continuous with the shell while meaningful descendants retain owned surfaces
 
 #### Scenario: Contiguous product tab island
 - **WHEN** the unified header renders in light or dark theme
@@ -50,8 +56,8 @@ interactive controls retain their own bounded surface treatment.
 
 #### Scenario: Analytics group surface
 - **WHEN** populated Analytics renders its six groups in light or dark theme
-- **THEN** the complete Analytics workflow has one outer island while every group retains a quiet nested background and internal spacing without a border, shadow, title rule, or row rule
-- **AND** desktop groups use 12 px horizontal and vertical gaps
+- **THEN** every group retains a quiet nested background and internal spacing without a border, shadow, title rule, or row rule
+- **AND** desktop groups use 12 px horizontal and vertical gaps inside the shell-continuous workflow layout
 
 #### Scenario: Status band
 - **WHEN** an error or informational status appears
@@ -63,7 +69,7 @@ interactive controls retain their own bounded surface treatment.
 
 #### Scenario: Meaningful surface contrast
 - **WHEN** the continuous shell renders in light or dark theme
-- **THEN** product islands, fields, dialogs, popovers, calendar cells, nested Analytics groups, and interactive controls remain visually distinct from the shell without adding a header separator
+- **THEN** fields, Employee and Team cards, dialogs, popovers, calendar cells, nested Analytics groups, and interactive controls remain visually distinct without adding a header separator or outer workflow fill
 
 ### Requirement: Dialog chrome is borderless inside its outer boundary
 Dialog and alert-dialog headers and footers SHALL use padding and background without internal top or
