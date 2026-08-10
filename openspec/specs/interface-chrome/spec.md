@@ -16,15 +16,18 @@ fill and stronger text without an underline, individual border, or individual ra
 tab group SHALL use the same segmented-switcher treatment with one shared boundary, contiguous
 triggers, and a flat selected segment. The language, theme, Import, and Export controls SHALL form a
 second contiguous bordered island with one shared surface, no gaps, and no individual outer borders.
-Teams and Download SHALL separate adjacent source and Employee panes through layout and grouping
-without a vertical rule. Analytics SHALL group each sortable list on a quiet, borderless card
-surface. The root shell, transparent header, and all six top-level product surfaces SHALL share the
-shell background, while meaningful cards, fields, dialogs, popovers, calendar cells, and interactive
-controls retain their own bounded surface treatment.
+Populated Employees, Teams, Analytics, and Download SHALL each group their complete surface header,
+controls, and content inside one rounded card-background island inset from the shell. Teams and
+Download SHALL separate adjacent source and Employee panes through layout and grouping without a
+vertical rule. Analytics SHALL group each sortable list on a quiet nested surface and use compact
+12 px grid gaps. The root shell, transparent header, and all six top-level product surfaces SHALL
+share the shell background, while meaningful cards, fields, dialogs, popovers, calendar cells, and
+interactive controls retain their own bounded surface treatment.
 
-#### Scenario: Populated product surface
-- **WHEN** a populated product surface renders below the unified app header
-- **THEN** the header and surface share one continuous shell background without a separate tab row, white header strip, shadow, or horizontal divider line
+#### Scenario: Populated product island
+- **WHEN** populated Employees, Teams, Analytics, or Download renders below the unified app header
+- **THEN** one inset rounded surface contains that workflow's header, controls, panes, and scrollable content
+- **AND** the surrounding top-level product surface remains continuous with the shell
 
 #### Scenario: Contiguous product tab island
 - **WHEN** the unified header renders in light or dark theme
@@ -43,10 +46,12 @@ controls retain their own bounded surface treatment.
 #### Scenario: Adjacent product panes
 - **WHEN** populated Teams or Download renders its source pane beside an Employee pane
 - **THEN** the panes remain identifiable from layout and owned content without a vertical separator rule
+- **AND** the Teams pane seam uses compact internal spacing without an empty gutter
 
 #### Scenario: Analytics group surface
 - **WHEN** populated Analytics renders its six groups in light or dark theme
-- **THEN** every group has a quiet card background and internal spacing without a border, shadow, title rule, or row rule
+- **THEN** the complete Analytics workflow has one outer island while every group retains a quiet nested background and internal spacing without a border, shadow, title rule, or row rule
+- **AND** desktop groups use 12 px horizontal and vertical gaps
 
 #### Scenario: Status band
 - **WHEN** an error or informational status appears
@@ -58,7 +63,7 @@ controls retain their own bounded surface treatment.
 
 #### Scenario: Meaningful surface contrast
 - **WHEN** the continuous shell renders in light or dark theme
-- **THEN** cards, fields, dialogs, popovers, calendar cells, Analytics groups, and interactive controls remain visually distinct from the shell without adding a header separator
+- **THEN** product islands, fields, dialogs, popovers, calendar cells, nested Analytics groups, and interactive controls remain visually distinct from the shell without adding a header separator
 
 ### Requirement: Dialog chrome is borderless inside its outer boundary
 Dialog and alert-dialog headers and footers SHALL use padding and background without internal top or

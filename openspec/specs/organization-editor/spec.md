@@ -7,8 +7,10 @@ Define the retained editor surfaces, View isolation, and birthday-driven product
 The application SHALL provide localized Units, Employees, Editor, Analytics, Calendar, and Download
 surfaces in that visual and keyboard order, with Editor active for a blank workspace, no visible
 wordmark or brand icon, and consistent actionable top-level empty states. A populated Employees
-surface SHALL show the total catalog count and SHALL additionally show the visible match count only
-while search or filters are active.
+surface SHALL show the total catalog count below search and SHALL additionally show the visible match
+count only while search or filters are active. The populated Org Editor SHALL group View management,
+layout, hierarchy, and search controls in one top-right island and group viewport controls in one
+bottom-left island.
 
 #### Scenario: Product navigation order
 - **WHEN** the product shell renders in either locale
@@ -43,11 +45,20 @@ while search or filters are active.
 
 #### Scenario: Populated Employee catalog count
 - **WHEN** the Employees surface contains Employees and no search or filter is active
-- **THEN** its header shows the localized total Employee count without a match count
+- **THEN** the localized total Employee count appears below the search field without a redundant Employees heading
 
 #### Scenario: Filtered Employee catalog count
 - **WHEN** Employee search or filters are active
-- **THEN** the header keeps the localized total Employee count and adds the localized visible match count
+- **THEN** the count line keeps the localized total Employee count and adds the localized visible match count
+
+#### Scenario: Editor control islands
+- **WHEN** the active View contains Units
+- **THEN** View selection and actions, layout, arrange, hierarchy, and Search appear as borderless children of one top-right island
+- **AND** zoom out, zoom in, scale reset, and primary-Team focus appear as borderless children of one bottom-left island
+
+#### Scenario: Editor search placement
+- **WHEN** Search is the final control in the top-right island and the user opens it
+- **THEN** the field appears to the right of its trigger while the complete island and results remain within the viewport
 
 ### Requirement: Main and custom Views remain independent
 The editor SHALL preserve the canonical Main View, custom Views, Live Units, undo/redo, drag-and-drop, layout, and viewport isolation.
@@ -61,9 +72,10 @@ The application SHALL use nullable `MM-DD` birthdays for Calendar and birthday a
 navigate a selected month and year across year boundaries, SHALL project February 29 birthdays to
 February 28 in non-leap years, SHALL include exact-date global Main Employee tag events, SHALL fit a
 31-day grid and bounded tag cloud without page scroll at the maintained 1280 by 720 desktop
-viewport, and SHALL render Analytics as one continuous borderless surface with content-sized groups,
-no outer card matrix, and no header or repeated row rules. Each Analytics group SHALL show at most
-eight estimated 42 px rows before using its existing virtualized internal scroll container.
+viewport, and SHALL render Analytics as one outer surface island containing six content-sized
+groups with quiet nested backgrounds, compact 12 px gaps, and no header or repeated row rules. Each
+Analytics group SHALL show at most eight estimated 42 px rows before using its existing virtualized
+internal scroll container.
 
 #### Scenario: Birthday display
 - **WHEN** an Employee has a valid birthday and the calendar displays the corresponding year and month
@@ -73,10 +85,10 @@ eight estimated 42 px rows before using its existing virtualized internal scroll
 - **WHEN** Calendar has birthday or dated-tag data on a maintained desktop viewport
 - **THEN** its header shows month and year followed by Previous and Next, and the remaining cloud and grid fit without horizontal or vertical page overflow
 
-#### Scenario: Continuous Analytics surface
+#### Scenario: Unified Analytics surface
 - **WHEN** Analytics is ready
-- **THEN** all six sortable virtualized groups and drill-down actions remain available in two desktop columns and one narrow-screen column
-- **AND** whitespace plus hover or focus feedback separates the surface header, groups, and borderless rows without horizontal divider lines
+- **THEN** all six sortable virtualized groups and drill-down actions remain available inside one outer island in two desktop columns and one narrow-screen column
+- **AND** quiet nested backgrounds plus hover or focus feedback separate compactly spaced groups and borderless rows without horizontal divider lines
 
 #### Scenario: Short Analytics group
 - **WHEN** an Analytics group contains fewer than eight entries
