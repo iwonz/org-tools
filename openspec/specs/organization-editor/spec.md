@@ -8,9 +8,11 @@ The application SHALL provide localized Units, Employees, Editor, Analytics, Cal
 surfaces in that visual and keyboard order, with Editor active for a blank workspace, no visible
 wordmark or brand icon, and consistent actionable top-level empty states. A populated Employees
 surface SHALL show the total catalog count below search and SHALL additionally show the visible match
-count only while search or filters are active. The populated Org Editor SHALL group View management,
-layout, hierarchy, and search controls in one top-left island and group viewport controls in one
-bottom-left island.
+count only while search or filters are active. The populated Org Editor SHALL place View management,
+layout, hierarchy, and search controls in one flat top-left group and viewport controls in one flat
+bottom-left group without enclosing toolbar islands. The Editor canvas SHALL retain a distinct
+neutral-gray background while application chrome and ordinary workflow content use the continuous
+root surface.
 
 #### Scenario: Product navigation order
 - **WHEN** the product shell renders in either locale
@@ -35,7 +37,7 @@ bottom-left island.
 
 #### Scenario: Unified application header
 - **WHEN** the product shell renders in light or dark theme
-- **THEN** one 56 px header contains the six product tabs on the left and locale, theme, Import, and Export actions on the right without a visible wordmark
+- **THEN** one 56 px header contains the six flat product tabs on the left and flat locale, theme, Import, and Export actions on the right without a visible wordmark
 - **AND** Import and Export use matched document-arrow icons while the active View and organization count subtitle remain omitted
 
 #### Scenario: Narrow application header
@@ -51,14 +53,19 @@ bottom-left island.
 - **WHEN** Employee search or filters are active
 - **THEN** the count line keeps the localized total Employee count and adds the localized visible match count
 
-#### Scenario: Editor control islands
+#### Scenario: Flat Editor control groups
 - **WHEN** the active View contains Units
-- **THEN** View selection and actions, layout, arrange, hierarchy, and Search appear as borderless children of one top-left island
-- **AND** zoom out, zoom in, scale reset, and primary-Team focus appear as borderless children of one bottom-left island
+- **THEN** View selection and actions, layout, arrange, hierarchy, and Search appear in one spaced top-left group without an enclosing border, fill, radius, shadow, or backdrop
+- **AND** zoom out, zoom in, scale reset, and primary-Team focus appear in one spaced bottom-left group with the same flat treatment
 
 #### Scenario: Editor search placement
-- **WHEN** Search is the final control in the top-left island and the user opens it
-- **THEN** the field appears to the right of its trigger while the complete island and results remain within the viewport
+- **WHEN** Search is the final control in the top-left group and the user opens it
+- **THEN** the field appears to the right of its trigger while the complete group and results remain within the viewport
+
+#### Scenario: Neutral Editor canvas
+- **WHEN** the Org Editor is visible in light or dark theme
+- **THEN** its canvas uses a neutral-gray canvas background distinct from the root application surface
+- **AND** Team nodes, selection, connectors, search, and viewport controls remain legible
 
 ### Requirement: Main and custom Views remain independent
 The editor SHALL preserve the canonical Main View, custom Views, Live Units, undo/redo, drag-and-drop, layout, and viewport isolation.
@@ -72,10 +79,10 @@ The application SHALL use nullable `MM-DD` birthdays for Calendar and birthday a
 navigate a selected month and year across year boundaries, SHALL project February 29 birthdays to
 February 28 in non-leap years, SHALL include exact-date global Main Employee tag events, SHALL fit a
 31-day grid and bounded tag cloud without page scroll at the maintained 1280 by 720 desktop
-viewport, and SHALL render Analytics as one outer surface island containing six content-sized
-groups with quiet nested backgrounds, compact 12 px gaps, and no header or repeated row rules. Each
-Analytics group SHALL show at most eight estimated 42 px rows before using its existing virtualized
-internal scroll container.
+viewport, and SHALL render Analytics as six content-sized groups directly on one continuous root
+surface with compact gaps and no outer island, nested group fill, header rule, or repeated row rule.
+Each Analytics group SHALL show at most eight estimated 42 px rows before using its existing
+virtualized internal scroll container.
 
 #### Scenario: Birthday display
 - **WHEN** an Employee has a valid birthday and the calendar displays the corresponding year and month
@@ -85,10 +92,10 @@ internal scroll container.
 - **WHEN** Calendar has birthday or dated-tag data on a maintained desktop viewport
 - **THEN** its header shows month and year followed by Previous and Next, and the remaining cloud and grid fit without horizontal or vertical page overflow
 
-#### Scenario: Unified Analytics surface
+#### Scenario: Flat Analytics surface
 - **WHEN** Analytics is ready
-- **THEN** all six sortable virtualized groups and drill-down actions remain available inside one outer island in two desktop columns and one narrow-screen column
-- **AND** quiet nested backgrounds plus hover or focus feedback separate compactly spaced groups and borderless rows without horizontal divider lines
+- **THEN** all six sortable virtualized groups and drill-down actions remain available directly on one continuous root surface in two desktop columns and one narrow-screen column
+- **AND** compact gaps, headings, columns, scrolling, and hover or focus feedback separate groups and rows without an outer island, nested background tile, or horizontal divider line
 
 #### Scenario: Short Analytics group
 - **WHEN** an Analytics group contains fewer than eight entries
