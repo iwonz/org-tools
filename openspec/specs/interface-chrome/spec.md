@@ -6,11 +6,13 @@ unnecessary decorative rules.
 ## Requirements
 ### Requirement: Application chrome is separated without decorative rules
 The application SHALL use one borderless 56 px header and one continuous root surface: white in the
-light theme and a shared dark neutral in the dark theme. It SHALL use whitespace, typography,
-alignment, and interaction feedback instead of bordered, rounded, or filled layout islands and
-instead of decorative horizontal rules in the main shell, status bands, product surface headers,
-and local section headers. The header SHALL contain a horizontally containable product-tab region
-on the left and a fixed global-action region on the right. Product tabs SHALL render as a flat,
+light theme and a shared dark neutral in the dark theme. Every product workflow SHALL begin flush
+with the bottom edge of that header without a tab-specific outer top inset, so switching between the
+Editor canvas and ordinary content does not shift the workflow boundary. It SHALL use whitespace,
+typography, alignment, and interaction feedback instead of bordered, rounded, or filled layout
+islands and instead of decorative horizontal rules in the main shell, status bands, product surface
+headers, and local section headers. The header SHALL contain a horizontally containable product-tab
+region on the left and a fixed global-action region on the right. Product tabs SHALL render as a flat,
 spaced group without a shared boundary, persistent fill, or underline; the active tab SHALL use
 stronger foreground text and weight. Every nested tab group SHALL use the same flat treatment.
 Language, theme, Import, and Export controls SHALL render as a flat, spaced group without a shared
@@ -24,8 +26,8 @@ SHALL retain their required bounded treatment.
 
 #### Scenario: Continuous white light surface
 - **WHEN** any product workflow renders in the light theme
-- **THEN** the transparent header, top-level workflow, ordinary sections, and repeated list surface share one uninterrupted white background
-- **AND** no contrasting page strip, divider, shadow, rounded workflow boundary, or decorative section fill fragments the page
+- **THEN** the transparent header, top-level workflow, ordinary sections, and repeated list surface share one uninterrupted white background beginning at the same vertical boundary
+- **AND** no contrasting page strip, top inset, divider, shadow, rounded workflow boundary, or decorative section fill fragments the page
 
 #### Scenario: Continuous dark surface
 - **WHEN** any product workflow renders in the dark theme
@@ -67,6 +69,10 @@ SHALL retain their required bounded treatment.
 #### Scenario: Meaningful surface contrast
 - **WHEN** the flat interface renders in light or dark theme
 - **THEN** fields, dialogs, popovers, selectable choices, calendar cells, Editor data nodes, and interactive states remain visually distinct without restoring layout islands
+
+#### Scenario: Stable product workflow origin
+- **WHEN** a user switches between Editor and any populated product workflow
+- **THEN** both workflows begin immediately below the unified header without an outer top margin or a vertical boundary jump
 
 ### Requirement: Dialog chrome is borderless inside its outer boundary
 Dialog and alert-dialog outer boundaries SHALL remain visually distinct from the page, while their
