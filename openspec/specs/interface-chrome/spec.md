@@ -7,14 +7,16 @@ unnecessary decorative rules.
 ### Requirement: Application chrome is separated without decorative rules
 The application SHALL use one borderless 56 px header and one continuous root surface: white in the
 light theme and a shared dark neutral in the dark theme. Every product workflow SHALL begin flush
-with the bottom edge of that header without a tab-specific outer top inset, so switching between the
-Editor canvas and ordinary content does not shift the workflow boundary. It SHALL use whitespace,
-typography, alignment, and interaction feedback instead of bordered, rounded, or filled layout
-islands and instead of decorative horizontal rules in the main shell, status bands, product surface
-headers, and local section headers. The header SHALL contain a horizontally containable product-tab
-region on the left and a fixed global-action region on the right. Product tabs SHALL render as a flat,
-spaced group without a shared boundary, persistent fill, or underline; the active tab SHALL use
-stronger foreground text and weight. Every nested tab group SHALL use the same flat treatment.
+with the bottom edge of that header without a tab-specific outer top inset, and the first visible
+root-level content group in every populated product tab SHALL add no top margin or padding, so
+switching between the Editor canvas and ordinary content does not shift the workflow or its leading
+content downward. It SHALL use whitespace, typography, alignment, and interaction feedback instead
+of bordered, rounded, or filled layout islands and instead of decorative horizontal rules in the
+main shell, status bands, product surface headers, and local section headers. The header SHALL
+contain a horizontally containable product-tab region on the left and a fixed global-action region
+on the right. Product tabs SHALL render as a flat, spaced group without a shared boundary,
+persistent fill, or underline; the active tab SHALL use stronger foreground text and weight. Every
+nested tab group SHALL use the same flat treatment.
 Language, theme, Import, and Export controls SHALL render as a flat, spaced group without a shared
 enclosing surface. Populated Employees, Teams, Analytics, Calendar, and Download SHALL place their
 headers, controls, panes, lists, and sections directly on the continuous root surface without an
@@ -72,7 +74,7 @@ SHALL retain their required bounded treatment.
 
 #### Scenario: Stable product workflow origin
 - **WHEN** a user switches between Editor and any populated product workflow
-- **THEN** both workflows begin immediately below the unified header without an outer top margin or a vertical boundary jump
+- **THEN** the Editor canvas, ordinary workflow surface, and its first visible root-level content group all begin immediately below the unified header without outer top margin, top padding, or a vertical content jump
 
 ### Requirement: Dialog chrome is borderless inside its outer boundary
 Dialog and alert-dialog outer boundaries SHALL remain visually distinct from the page, while their
