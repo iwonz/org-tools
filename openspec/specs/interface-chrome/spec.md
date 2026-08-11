@@ -15,16 +15,16 @@ of bordered, rounded, or filled layout islands and instead of decorative horizon
 main shell, status bands, product surface headers, and local section headers. The header SHALL
 contain a horizontally containable product-tab region on the left and a fixed global-action region
 on the right. Product tabs SHALL render as a flat, spaced group without a shared boundary,
-persistent fill, or underline; the active tab SHALL use stronger foreground text and weight. Every
-nested tab group SHALL use the same flat treatment.
-Language, theme, Import, and Export controls SHALL render as a flat, spaced group without a shared
-enclosing surface. Populated Employees, Teams, Analytics, Calendar, and Download SHALL place their
-headers, controls, panes, lists, and sections directly on the continuous root surface without an
-outer rounded workflow container or nested decorative section fills. Teams and Download SHALL
-separate adjacent source and Employee panes through compact layout and grouping without a vertical
-rule. Meaningful fields, dialogs, popovers, selectable and destructive choices, calendar cells,
-focus and error states, hierarchy guides, and data objects whose boundary communicates identity
-SHALL retain their required bounded treatment.
+persistent fill, underline, or active font-weight change; the active tab SHALL use foreground color
+alone. Every nested tab group SHALL use the same flat treatment. Language, theme, Import, and Export
+controls SHALL render as a flat, spaced group without a shared enclosing surface. Populated
+Employees, Teams, Analytics, Calendar, and Download SHALL place their headers, controls, panes,
+lists, and sections directly on the continuous root surface without an outer rounded workflow
+container or nested decorative section fills. Teams and Download SHALL separate adjacent source and
+Employee panes through compact layout and grouping without a vertical rule. Meaningful fields,
+dialogs, popovers, selectable and destructive choices, calendar cells, focus and error states,
+hierarchy guides, data objects whose boundary communicates identity, and the two floating Editor
+toolbar groups SHALL retain their required bounded treatment.
 
 #### Scenario: Continuous white light surface
 - **WHEN** any product workflow renders in the light theme
@@ -39,11 +39,11 @@ SHALL retain their required bounded treatment.
 #### Scenario: Flat product tabs
 - **WHEN** the unified header renders in light or dark theme
 - **THEN** all six equal-height product tabs appear in one spaced flat row without a shared boundary or persistent container fill
-- **AND** the active tab uses stronger foreground text and weight without an underline, button-like fill, individual border, or enclosing pill
+- **AND** the active tab uses foreground color without an underline, font-weight change, button-like fill, individual border, or enclosing pill
 
 #### Scenario: Consistent flat nested tabs
 - **WHEN** a tab group renders in Download, a dialog, or another product workflow
-- **THEN** its triggers use the same spaced flat treatment and the selected trigger is identified without a shared segmented boundary or persistent fill
+- **THEN** its triggers use the same spaced flat treatment and the selected trigger is identified by foreground color without a font-weight change, shared segmented boundary, or persistent fill
 
 #### Scenario: Flat global actions
 - **WHEN** the unified header renders its global controls
@@ -70,7 +70,7 @@ SHALL retain their required bounded treatment.
 
 #### Scenario: Meaningful surface contrast
 - **WHEN** the flat interface renders in light or dark theme
-- **THEN** fields, dialogs, popovers, selectable choices, calendar cells, Editor data nodes, and interactive states remain visually distinct without restoring layout islands
+- **THEN** fields, dialogs, popovers, selectable choices, calendar cells, Editor data nodes and toolbar groups, and interactive states remain visually distinct without restoring layout islands to ordinary workflows
 
 #### Scenario: Stable product workflow origin
 - **WHEN** a user switches between Editor and any populated product workflow
