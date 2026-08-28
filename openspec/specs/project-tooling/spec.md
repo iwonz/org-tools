@@ -15,13 +15,20 @@ The repository SHALL include the Codex OpenSpec integration, English project con
 - **THEN** the repository wrapper applies the CLI's documented telemetry opt-out variables
 
 ### Requirement: Documentation and automation are publication-ready
-The repository SHALL include an English README, contributor and security guidance, license, source
-comments, tests, fixtures, specifications, documentation, CI, browser smoke tests, and PNG
-screenshots without demo video. The reviewed Russian message catalog SHALL be the only source file
-permitted to contain Cyrillic product copy. The sole public Org Tools state contract SHALL be
-unversioned, current-only, content-scoped, synthetic where bundled, and validated by the production
-parser without a separate import schema or legacy migrations. Ordinary mapped import SHALL accept
-JSON only, and publication rules SHALL be expressed as general repository checks.
+The repository SHALL include an English README with a concise product summary, a curated gallery of
+local deterministic screenshot previews linked to their full-size PNGs, and minimal local-start
+instructions, together with contributor and security guidance, license, source comments, tests,
+fixtures, specifications, detailed documentation, CI, browser smoke tests, and PNG screenshots
+without demo video. The reviewed Russian message catalog SHALL be the only source file permitted to
+contain Cyrillic product copy. The sole public Org Tools state contract SHALL be unversioned,
+current-only, content-scoped, synthetic where bundled, and validated by the production parser
+without a separate import schema or legacy migrations. Ordinary mapped import SHALL accept JSON
+only, and publication rules SHALL be expressed as general repository checks.
+
+#### Scenario: README visual demo
+- **WHEN** a visitor opens the rendered repository README
+- **THEN** they can quickly understand the product, inspect curated screenshots at full size through
+  direct local image links, and find the commands required to run it locally
 
 #### Scenario: Continuous validation
 - **WHEN** the CI workflow runs on a clean checkout
