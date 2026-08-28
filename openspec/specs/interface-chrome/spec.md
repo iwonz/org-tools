@@ -1,144 +1,211 @@
 # interface-chrome Specification
 
 ## Purpose
-Define how the application separates shell, surface, dialog, and repeated-row content without
-unnecessary decorative rules.
+Define the restrained layered shell, interaction states, workflow grouping, and overlay hierarchy.
+
 ## Requirements
-### Requirement: Application chrome is separated without decorative rules
-The application SHALL use one borderless 56 px header and one continuous root surface: white in the
-light theme and a shared dark neutral in the dark theme. Every product workflow SHALL begin flush
-with the bottom edge of that header without a tab-specific outer top inset, and the first visible
-root-level content group in every populated product tab SHALL add no top margin or padding, so
-switching between the Editor canvas and ordinary content does not shift the workflow or its leading
-content downward. It SHALL use whitespace, typography, alignment, and interaction feedback instead
-of bordered, rounded, or filled layout islands and instead of decorative horizontal rules in the
-main shell, status bands, product surface headers, and local section headers. The header SHALL
-contain a horizontally containable product-tab region on the left and a fixed global-action region
-on the right. Product tabs SHALL render as a flat, spaced group without a shared boundary,
-persistent fill, underline, or active font-weight change; the active tab SHALL use foreground color
-alone. Every nested tab group SHALL use the same flat treatment. Language, theme, Import, and Export
-controls SHALL render as a flat, spaced group without a shared enclosing surface. Populated
-Employees, Teams, Analytics, Calendar, and Download SHALL place their headers, controls, panes,
-lists, and sections directly on the continuous root surface without an outer rounded workflow
-container or nested decorative section fills. Teams and Download SHALL separate adjacent source and
-Employee panes through compact layout and grouping without a vertical rule. Meaningful fields,
-dialogs, popovers, selectable and destructive choices, calendar cells, focus and error states,
-hierarchy guides, data objects whose boundary communicates identity, and the two floating Editor
-toolbar groups SHALL retain their required bounded treatment.
 
-#### Scenario: Continuous white light surface
-- **WHEN** any product workflow renders in the light theme
-- **THEN** the transparent header, top-level workflow, ordinary sections, and repeated list surface share one uninterrupted white background beginning at the same vertical boundary
-- **AND** no contrasting page strip, top inset, divider, shadow, rounded workflow boundary, or decorative section fill fragments the page
+### Requirement: Application chrome uses a restrained layered visual system
+The application SHALL use a dark collapsible navigation sidebar, a compact context-only content
+header, a low-contrast shell, full-bleed primary workflows without decorative outer frames or empty
+perimeter gutters, and restrained tonal inner grouping in both light and dark themes. Primary
+actions SHALL use an accessible graphite treatment; focus, active navigation, and selection SHALL
+use neutral tonal cues while destructive and event colors remain semantic. Surface, typography,
+spacing, radius, shadow, and control-height decisions SHALL be consistent across all six product
+workflows without adding a remote asset, request, or runtime dependency.
 
-#### Scenario: Continuous dark surface
-- **WHEN** any product workflow renders in the dark theme
-- **THEN** the header and ordinary workflow content share one uninterrupted dark neutral background
-- **AND** semantic controls and content remain readable without recreating light or dark layout islands
+The shared interaction signal SHALL use a restrained steel-blue hue, while larger active, selected,
+and hover surfaces SHALL remain nearly neutral blue-gray rather than violet or lavender. The signal
+SHALL NOT replace graphite primary actions or semantic destructive and calendar-event colors.
 
-#### Scenario: Flat product tabs
-- **WHEN** the unified header renders in light or dark theme
-- **THEN** all six equal-height product tabs appear in one spaced flat row without a shared boundary or persistent container fill
-- **AND** the active tab uses foreground color without an underline, font-weight change, button-like fill, individual border, or enclosing pill
+The application SHALL use Inter as its sole UI typeface across headings, body text, placeholders,
+native form controls, browser file controls, portals, and code-like editing surfaces. A font chosen
+for an image-export artifact MAY appear inside that artifact or its explicit preview but SHALL NOT
+change the surrounding application chrome.
 
-#### Scenario: Consistent flat nested tabs
-- **WHEN** a tab group renders in Download, a dialog, or another product workflow
-- **THEN** its triggers use the same spaced flat treatment and the selected trigger is identified by foreground color without a font-weight change, shared segmented boundary, or persistent fill
+#### Scenario: Light hierarchy
+- **WHEN** a product workflow renders in the light theme
+- **THEN** the header, full-bleed workflow, internal groups, and semantic controls are distinguishable
+  through a restrained combination of tone, typography, alignment, and spacing
+- **AND** the workflow does not render every repeated row as a floating card
 
-#### Scenario: Flat global actions
-- **WHEN** the unified header renders its global controls
-- **THEN** language, theme, Import, and Export appear as a spaced flat group without a shared enclosing border, radius, or fill
-- **AND** hover, focus, open, and disabled states remain visible for each control
+#### Scenario: Dark hierarchy
+- **WHEN** a product workflow renders in the dark theme
+- **THEN** the same hierarchy and interaction states remain legible without bright layout islands,
+  lost boundaries, or reduced text contrast
 
-#### Scenario: Adjacent product panes
-- **WHEN** populated Teams or Download renders its source pane beside an Employee pane
-- **THEN** the panes remain identifiable from compact layout, headings, and owned interactive content without a vertical separator rule or enclosing pane fill
-- **AND** the seam does not introduce an empty decorative gutter
+#### Scenario: Local visual system
+- **WHEN** the application loads or a visual state changes
+- **THEN** fonts, icons, colors, and effects come from bundled assets and local code without an
+  organization-data request or third-party call
 
-#### Scenario: Flat Analytics layout
-- **WHEN** populated Analytics renders its six groups in light or dark theme
-- **THEN** every group sits directly on the root surface without an outer border, shadow, radius, or nested background fill
-- **AND** compact grid gaps, headings, columns, scrolling, and hover or focus feedback preserve structure without horizontal rules
+#### Scenario: Uniform UI typography
+- **WHEN** the browser renders ordinary text, a heading, placeholder, native control, dialog portal,
+  or template editing surface
+- **THEN** its computed UI font family starts with Inter regardless of workflow or locale
 
-#### Scenario: Status band
-- **WHEN** an error or informational status appears
-- **THEN** its semantic feedback background and text distinguish it without a bottom rule
+#### Scenario: Utilitarian interaction palette
+- **WHEN** the application renders focus, selection, active, or hover feedback in either theme
+- **THEN** small signal details use restrained steel-blue and larger tonal surfaces use low-chroma
+  blue-gray without a violet or lavender cast
+- **AND** primary actions remain graphite while destructive and event colors remain semantic
 
-#### Scenario: Responsive header containment
+### Requirement: Navigation states are explicit and responsive
+Product destinations SHALL retain their accessible Radix tab behavior and order inside a vertical
+sidebar. The sidebar SHALL also own language, theme, Import, and workspace Export so the content
+header contains no application menu or global actions. Expanded mode SHALL show an icon and visible
+label for each destination or action; compact mode SHALL show only icons while preserving accessible
+names and hover tooltips. The active destination SHALL use stronger foreground and a tonal surface,
+pointer hover SHALL use a low-opacity tonal wash, pressed state SHALL remain visually responsive,
+and keyboard focus SHALL remain explicitly visible without layout shift or a pointer-state border.
+Compact rows SHALL center their icons within the rail with equal inline space. The desktop collapse
+control SHALL use the same 40 px row height, inline padding, 20 px icon size, and fixed icon axis as
+navigation and action rows in both sidebar modes. It SHALL keep its icon distinguishable from its
+background in every interaction state. The shell SHALL NOT render a decorative Org Tools glyph or
+a visible Org Tools title. Theme and language menu items SHALL NOT translate or otherwise shift
+their content when highlighted, focused, selected, or pressed. Collapsing or expanding SHALL animate
+only the sidebar's right edge and clipped label visibility; navigation and action icons SHALL keep
+one horizontal coordinate, and neither icons nor the toggle SHALL discretely jump between alignment
+modes.
+
+#### Scenario: Active product tab
+- **WHEN** one of the six product tabs is active in either theme
+- **THEN** its stronger foreground and tonal surface distinguish it from inactive destinations
+  without a border, inset hairline, saturated button treatment, or reliance on font weight alone
+
+#### Scenario: Nested navigation
+- **WHEN** a nested tab group renders in Download, a dialog, or another workflow
+- **THEN** it uses the same borderless tonal active, hover, disabled, and keyboard-focus language at
+  the appropriate compact size
+
+#### Scenario: Expanded and compact sidebar
+- **WHEN** a desktop user toggles the sidebar mode
+- **THEN** the shell switches between a labelled navigation panel and an icon-only rail without
+  changing the current product workflow or organization data
+- **AND** compact icons expose localized accessible names and pointer tooltips
+- **AND** every compact icon is visually centered with equal left and right row space
+
+#### Scenario: Stable sidebar menus and collapse control
+- **WHEN** a pointer highlights the collapse control or a theme or language menu item
+- **THEN** the collapse icon remains visible on the same row geometry and horizontal icon axis as
+  product navigation without rendering an Org Tools title
+- **AND** menu-item content keeps the same position before, during, and after interaction
+
+#### Scenario: Continuous sidebar collapse
+- **WHEN** a desktop user collapses or expands the sidebar without reduced motion
+- **THEN** the right edge moves monotonically between 240 and 64 px while row icons keep their
+  horizontal coordinate and labels clip and fade within the changing width
+- **AND** the collapse icon keeps the same horizontal coordinate throughout the transition
+
+#### Scenario: Responsive shell containment
 - **WHEN** the application renders at 390, 1024, or 1280 px wide
-- **THEN** global actions remain reachable, tab overflow remains inside its navigation region, and the page has no horizontal overflow
+- **THEN** the sidebar and global actions remain reachable, narrow layouts preserve an icon-only
+  rail, the content workspace keeps usable width, and the page has no horizontal overflow
 
-#### Scenario: Meaningful surface contrast
-- **WHEN** the flat interface renders in light or dark theme
-- **THEN** fields, dialogs, popovers, selectable choices, calendar cells, Editor data nodes and toolbar groups, and interactive states remain visually distinct without restoring layout islands to ordinary workflows
+### Requirement: Product workflows use purposeful grouping
+Teams, Employees, Analytics, Calendar, and Download SHALL render their primary task content
+full-bleed without an outer panel border, radius, shadow, or shell-colored gap. Teams and Download
+SHALL distinguish source and detail panes through tone, typography, and compact layout without a
+decorative separator. Analytics SHALL group each metric table in one uniform soft tonal section
+whose heading, column header, and row viewport do not stack competing neutral backgrounds or
+outlines. Calendar SHALL group its header, event cloud, and month grid through spacing and tone while
+individual day cells keep semantic boundaries. The Editor SHALL retain an edge-to-edge neutral
+canvas with floating toolbar surfaces and bounded data nodes.
 
-#### Scenario: Stable product workflow origin
-- **WHEN** a user switches between Editor and any populated product workflow
-- **THEN** the Editor canvas, ordinary workflow surface, and its first visible root-level content group all begin immediately below the unified header without outer top margin, top padding, or a vertical content jump
+#### Scenario: Split workflow
+- **WHEN** populated Teams or Download renders adjacent source and detail panes
+- **THEN** the panes share one full-bleed workflow and remain distinguishable without an outer frame,
+  empty gutter, decorative separator, or a card around each row
 
-### Requirement: Tabs use color-only pointer feedback
-Product and nested tab triggers SHALL keep a transparent background when the pointer hovers them and
-SHALL communicate hover through foreground color without adding a fill, border, underline, shadow,
-font-weight change, or layout shift. Focus rings, active color, disabled state, and keyboard
-navigation SHALL remain available.
+#### Scenario: Analytics overview
+- **WHEN** populated Analytics renders its six groups
+- **THEN** each group has a consistent tonal surface, heading hierarchy, compact table density, and
+  hover or focus feedback without an outline or nested row cards
 
-#### Scenario: Product tab hover
-- **WHEN** the pointer hovers an inactive product tab in either theme
-- **THEN** the tab foreground changes while its background remains transparent
-- **AND** its dimensions, border, font weight, and neighboring tab positions do not change
+#### Scenario: Calendar workflow
+- **WHEN** Calendar contains birthdays or dated tag events
+- **THEN** its controls, event cloud, and cells read as one bounded workflow while every day cell
+  remains individually actionable and legible
 
-#### Scenario: Nested tab hover
-- **WHEN** the pointer hovers an inactive nested tab in Download, a dialog, or another workflow
-- **THEN** the trigger uses the same foreground-only feedback and retains a transparent background
+#### Scenario: Editor workspace
+- **WHEN** the Editor renders an empty or populated View
+- **THEN** the canvas retains its full interactive area and distinct neutral background while its
+  toolbar groups, nodes, selection, and focus states use the shared visual language
 
-#### Scenario: Keyboard focus
-- **WHEN** a user focuses or activates a tab with the keyboard
-- **THEN** the focus ring, color-based active state, and standard tab navigation remain available without a hover fill
+### Requirement: Shared controls and feedback are consistent
+Shared controls SHALL use consistent heights, corner radii, text hierarchy, icon sizing, focus
+rings, and disabled treatment across buttons, fields, choices, empty states, dialogs, popovers,
+status feedback, and destructive actions. Primary actions SHALL be visually stronger than
+secondary and icon-only actions, and every state SHALL remain identifiable without motion. Buttons
+SHALL NOT use a permanent decorative border. Pointer hover, active, and selected states SHALL NOT
+introduce a decorative border, outline, inset hairline, elevation shadow, transform, or geometry
+change. Ordinary in-flow controls, selected choices, cards, shell chrome, and toolbars SHALL NOT use
+decorative resting shadows. Keyboard focus, destructive boundaries, editable fields, calendar
+geometry, data previews, and canvas selection MAY retain purposeful boundaries. True dialog,
+popover, tooltip, and drag overlay layers MAY use at most one restrained separation shadow.
 
-### Requirement: Dialog chrome is borderless inside its outer boundary
-Dialog and alert-dialog outer boundaries SHALL remain visually distinct from the page, while their
-headers and footers SHALL use padding and background without internal top or bottom rules. Accessible
-titles, descriptions, close actions, scrolling, and confirmation actions SHALL remain unchanged.
+#### Scenario: Primary and secondary actions
+- **WHEN** a workflow presents a main action beside supporting actions
+- **THEN** accent, fill, boundary, and text treatment communicate their relative priority while
+  retaining their existing accessible names and behavior
+
+#### Scenario: Pointer and keyboard interaction
+- **WHEN** a user hovers, presses, or keyboard-focuses an enabled control
+- **THEN** one dominant cue communicates the state through restrained tone, foreground contrast, or
+  a keyboard-only focus ring without adding a pointer-state border, outline, shadow, transform, or
+  size change
+- **AND** pointer-down geometry matches resting geometry for buttons, tabs, checkboxes, and menu rows
+
+#### Scenario: Empty state
+- **WHEN** a product has no relevant organization data
+- **THEN** one calm icon surface, concise hierarchy, and one focused next action explain the empty
+  state without adding unavailable controls
+
+#### Scenario: Status feedback
+- **WHEN** an error or informational status appears
+- **THEN** its semantic color, icon-independent text, spacing, and owned boundary distinguish it from
+  both the header and workflow content
+
+### Requirement: Repeated content remains scan-friendly and performant
+Repeated content SHALL use alignment, compact spacing, subtle row separation where useful, and
+interaction feedback instead of floating row tiles across Employee lists, Analytics tables,
+filters, tag pickers, mappings, event lists, and import previews. Existing virtualization, stable
+keys, content-driven measurement, wrapped tag visibility, and bounded scrolling SHALL remain
+unchanged.
+
+#### Scenario: Contiguous Employee list
+- **WHEN** multiple Employees render in a virtualized list
+- **THEN** rows remain contiguous and content-driven while a subtle separator and hover or focus
+  state make row boundaries scannable
+
+#### Scenario: Dense analytical rows
+- **WHEN** an Analytics group contains more rows than its visible cap
+- **THEN** the section retains its bounded scroll area, eight-row cap, sortable columns, and compact
+  row treatment without rendering per-row cards
+
+#### Scenario: Many Employee tags
+- **WHEN** an Employee row contains tags that wrap across multiple lines
+- **THEN** all tags remain visible, the virtualizer remeasures the content, and adjacent rows do not
+  overlap
+
+### Requirement: Dialogs and overlays preserve task context
+Dialog and alert-dialog outer surfaces SHALL remain distinct from the shell through radius and
+overlay, with at most one restrained separation shadow and no decorative outline. Headers,
+scrollable bodies, and footers SHALL use consistent spacing and restrained tonal separation when it
+keeps actions or context visible. Popovers and selectable or destructive choices SHALL retain
+semantic boundaries, localized copy, accessible titles, close behavior, and focus management.
 
 #### Scenario: Long dialog
 - **WHEN** Import, Export, or Employee content scrolls inside a constrained dialog
-- **THEN** the outer dialog remains identifiable and the header and actions remain readable and reachable without header or footer divider lines
+- **THEN** the title and actions remain readable and reachable while the scrollable body retains the
+  full existing workflow
 
 #### Scenario: Destructive alert
-- **WHEN** a destructive confirmation dialog opens
-- **THEN** its outer boundary, destructive copy, and action remain explicit without internal dialog rules
+- **WHEN** a destructive confirmation opens
+- **THEN** overlay, warning copy, destructive action, and cancellation remain explicit in both
+  themes
 
-### Requirement: Repeated rows are separated without line rules
-Repeated interface rows SHALL use compact content layout and interaction feedback instead of
-decorative line rules, card fill, or inter-row gutters. Virtualized Employee lists SHALL render
-contiguous rows directly on the workflow background without individual list-row corner rounding.
-This applies alongside virtualized and non-virtualized filters, tag pickers, mappings, event lists,
-and import previews, except where a real selectable or data-card boundary is semantically required.
-
-#### Scenario: Interactive option list
-- **WHEN** a user navigates a filter or tag list with pointer or keyboard
-- **THEN** each option remains identifiable from layout and active feedback without a row divider or persistent row fill
-
-#### Scenario: Contiguous Employee list
-- **WHEN** multiple Employees render in a list surface
-- **THEN** adjacent rows share the root surface without an inter-row gap, individual background tile, corner rounding, or row divider
-
-#### Scenario: Mapping and preview rows
-- **WHEN** a generic mapping or structured preview contains multiple rows
-- **THEN** aligned fields, hierarchy, semantic cards, and spacing remain readable without decorative repeated row rules or section islands
-
-### Requirement: Meaningful component boundaries remain
-The application SHALL retain outlines or owned surfaces only when they communicate interactive
-controls, selectable cards, dialogs, popovers, calendar cells, hierarchy guides, canvas data nodes,
-focus, errors, or destructive states. Adjacent Teams and Download panes, workflow wrappers,
-navigation groups, toolbar groups, ordinary repeated rows, and Analytics groups SHALL not use an
-outline or fill solely as layout decoration.
-
-#### Scenario: Semantic boundary audit
-- **WHEN** the flat chrome is rendered in light or dark theme
-- **THEN** fields, choice cards, dialogs, popovers, calendar cells, hierarchy guides, Editor data nodes, focus rings, and destructive selections remain visually bounded
-- **AND** navigation, actions, workflow wrappers, Analytics sections, and ordinary rows remain unenclosed
-
-#### Scenario: Narrow layout
+#### Scenario: Narrow dialog
 - **WHEN** the Import dialog renders at a 390 px viewport
-- **THEN** operation cards retain their selectable boundaries, content remains inside the dialog, and no page-level horizontal overflow appears
+- **THEN** selectable operation cards and actions remain inside the dialog without page-level
+  horizontal overflow

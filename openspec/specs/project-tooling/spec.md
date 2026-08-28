@@ -32,7 +32,10 @@ only, and publication rules SHALL be expressed as general repository checks.
 
 #### Scenario: Continuous validation
 - **WHEN** the CI workflow runs on a clean checkout
-- **THEN** install, lint, typecheck, locale, unified responsive header, scoped state, virtualized import preview, borderless interface chrome, generic JSON mapping, tag packing, editor and PNG geometry, data download, unit, build, OpenSpec, localized browser smoke, and public-safety checks complete successfully
+- **THEN** install, lint, typecheck, locale, collapsible responsive sidebar, scoped state, virtualized
+  import preview, layered interface chrome, generic JSON mapping, tag packing, editor and PNG
+  geometry, data download, unit, build, OpenSpec, localized browser smoke, and public-safety checks
+  complete successfully
 
 #### Scenario: Current-schema policy
 - **WHEN** a future change modifies the public state interface
@@ -44,7 +47,13 @@ only, and publication rules SHALL be expressed as general repository checks.
 
 #### Scenario: Screenshot generation
 - **WHEN** the screenshot command runs against the production build
-- **THEN** deterministic English PNG screenshots cover the wordmark-free unified header, flag-only locale trigger, responsive transfer actions, borderless chrome, preserved meaningful outlines, state import, generic JSON mapping, hidden tag dates, and wrapping tags
+- **THEN** deterministic English PNG screenshots cover the expanded and compact responsive sidebar,
+  sidebar-owned locale and theme controls, layered light and dark chrome, explicit borderless
+  navigation states, centered compact icons, the stable rounded-square collapse control, adaptive
+  Editor grid density, uniform Analytics grouping, the utilitarian steel-blue and blue-gray
+  interaction palette, a title-free sidebar with one fixed toggle/icon axis, geometry-stable pressed
+  states, restrained overlay-only elevation, purposeful workflow grouping, state import, generic
+  JSON mapping, hidden tag dates, and wrapping tags
 
 #### Scenario: Publication language scan
 - **WHEN** the public-safety check scans tracked source files and the production build
