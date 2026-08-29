@@ -52,21 +52,32 @@ dangling work.
   integration instead of claiming that the delivery lifecycle is complete
 
 ### Requirement: Documentation and automation are publication-ready
-The repository SHALL include an English README with a concise product summary, a curated gallery of
+The repository SHALL include an English README with a concise product summary, a curated showcase of
 exactly ten local deterministic screenshot previews linked to their full-size PNGs, and minimal
-local-start instructions, together with contributor and security guidance, license, source comments,
-tests, fixtures, specifications, detailed documentation, CI, browser smoke tests, and PNG screenshots
-without demo video. The reviewed Russian message catalog SHALL be the only source file permitted to
-contain Cyrillic product copy. The sole public Org Tools state contract SHALL be unversioned,
-current-only, content-scoped, synthetic where bundled, and validated by the production parser
-without a separate import schema or legacy migrations. Ordinary mapped import SHALL accept JSON
-only, and publication rules SHALL be expressed as general repository checks.
+local-start instructions, together with a comprehensive grouped screenshot capability catalog,
+contributor and security guidance, license, source comments, tests, fixtures, specifications,
+detailed documentation, CI, browser smoke tests, and PNG screenshots without demo video. The
+reviewed Russian message catalog SHALL be the only source file permitted to contain Cyrillic product
+copy. The sole public Org Tools state contract SHALL be unversioned, current-only, content-scoped,
+synthetic where bundled, and validated by the production parser without a separate import schema or
+legacy migrations. Ordinary mapped import SHALL accept JSON only, and publication rules SHALL be
+expressed as general repository checks.
 
-#### Scenario: README visual demo
+#### Scenario: README visual showcase
 - **WHEN** a visitor opens the rendered repository README
-- **THEN** they can quickly understand the product, inspect full-size Import, Export, theme,
-  language, Teams, Employees, Editor, Analytics, Calendar, and Download screenshots through direct
-  local image links, and find the commands required to run it locally
+- **THEN** they can quickly understand the product, inspect exactly one featured full-size Import,
+  Export, theme, language, Teams, Employees, Editor, Analytics, Calendar, and Download screenshot
+  through direct local image links, and find the commands required to run it locally
+
+#### Scenario: Complete visual capability catalog
+- **WHEN** a visitor opens the detailed screenshot guide
+- **THEN** every primary workflow has its featured frame plus grouped supporting frames and explicit
+  capability descriptions that collectively explain all meaningful user-visible functionality
+
+#### Scenario: Visual documentation changes with the product
+- **WHEN** a repository change adds, removes, or materially changes user-visible functionality
+- **THEN** the same change updates the screenshot capability manifest, affected generated frames,
+  detailed guide, and featured README frame when applicable
 
 #### Scenario: Continuous validation
 - **WHEN** the CI workflow runs on a clean checkout
@@ -85,13 +96,15 @@ only, and publication rules SHALL be expressed as general repository checks.
 
 #### Scenario: Screenshot generation
 - **WHEN** the screenshot command runs against the production build
-- **THEN** it replaces the gallery with exactly ten deterministic PNGs showing meaningful synthetic
-  Import, Export, theme, language, Teams, Employees, Editor, Analytics, Calendar, and Download states
+- **THEN** it replaces the gallery with every manifest frame using deterministic synthetic data,
+  including exactly ten featured primary-workflow PNGs and all declared supporting feature states
 
 #### Scenario: Screenshot manifest consistency
 - **WHEN** screenshot generation or publication checks inspect the gallery
-- **THEN** the checked-in scenario manifest, files in the screenshot directory, README links, and
-  screenshot-documentation links match exactly, with no missing, duplicate, or stale PNG
+- **THEN** identifiers and filenames are unique, exactly one entry per primary workflow is featured,
+  every entry declares its module and visible capabilities, files equal the complete manifest,
+  README links equal only featured files, and screenshot-guide links equal all files, with no
+  missing, duplicate, or stale PNG
 
 #### Scenario: Publication language scan
 - **WHEN** the public-safety check scans tracked source files and the production build
