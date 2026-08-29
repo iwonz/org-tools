@@ -14,11 +14,48 @@ The repository SHALL include the Codex OpenSpec integration, English project con
 - **WHEN** a contributor runs OpenSpec through `pnpm spec -- ...`
 - **THEN** the repository wrapper applies the CLI's documented telemetry opt-out variables
 
+### Requirement: Repository changes complete one closed delivery lifecycle
+Every repository change MUST begin from a clean current default branch, proceed through one isolated
+OpenSpec change, and finish integrated, published when allowed, archived, validated, and free of
+dangling work.
+
+#### Scenario: Clean current start
+- **WHEN** a contributor begins a repository change
+- **THEN** they fetch the configured origin, update `main` without rewriting history, verify that the
+  worktree is clean and `main` matches `origin/main`, and resolve any active OpenSpec change before
+  creating new work
+
+#### Scenario: Isolated OpenSpec implementation
+- **WHEN** the clean baseline is ready
+- **THEN** the contributor creates a short-lived `change/<openspec-change-name>` branch, creates or
+  continues exactly one OpenSpec change, reads its artifacts and relevant documentation, and keeps
+  implementation, tests, documentation, and task status together
+
+#### Scenario: Validated and archived change
+- **WHEN** implementation tasks are complete
+- **THEN** formatting, static checks, unit tests, production build, browser tests, screenshot
+  generation and visual review, deterministic screenshot verification, public-safety checks,
+  OpenSpec validation, and diff checks pass before delta specs are synchronized and the completed
+  change is archived
+
+#### Scenario: Integrated delivery
+- **WHEN** the archived change is ready for delivery and publication is allowed
+- **THEN** the contributor creates meaningful commits, updates and merges into `main`, pushes `main`
+  to the configured origin, removes the merged change branch, and verifies that local `HEAD`, local
+  `main`, and `origin/main` agree with a clean worktree, no unique change commits, and no active
+  OpenSpec changes
+
+#### Scenario: Explicit publication exception
+- **WHEN** the user explicitly forbids publication or an external service blocks the final merge or
+  push
+- **THEN** the contributor preserves the safest clean local state and reports the exact incomplete
+  integration instead of claiming that the delivery lifecycle is complete
+
 ### Requirement: Documentation and automation are publication-ready
 The repository SHALL include an English README with a concise product summary, a curated gallery of
-local deterministic screenshot previews linked to their full-size PNGs, and minimal local-start
-instructions, together with contributor and security guidance, license, source comments, tests,
-fixtures, specifications, detailed documentation, CI, browser smoke tests, and PNG screenshots
+exactly ten local deterministic screenshot previews linked to their full-size PNGs, and minimal
+local-start instructions, together with contributor and security guidance, license, source comments,
+tests, fixtures, specifications, detailed documentation, CI, browser smoke tests, and PNG screenshots
 without demo video. The reviewed Russian message catalog SHALL be the only source file permitted to
 contain Cyrillic product copy. The sole public Org Tools state contract SHALL be unversioned,
 current-only, content-scoped, synthetic where bundled, and validated by the production parser
@@ -27,8 +64,9 @@ only, and publication rules SHALL be expressed as general repository checks.
 
 #### Scenario: README visual demo
 - **WHEN** a visitor opens the rendered repository README
-- **THEN** they can quickly understand the product, inspect curated screenshots at full size through
-  direct local image links, and find the commands required to run it locally
+- **THEN** they can quickly understand the product, inspect full-size Import, Export, theme,
+  language, Teams, Employees, Editor, Analytics, Calendar, and Download screenshots through direct
+  local image links, and find the commands required to run it locally
 
 #### Scenario: Continuous validation
 - **WHEN** the CI workflow runs on a clean checkout
@@ -47,13 +85,13 @@ only, and publication rules SHALL be expressed as general repository checks.
 
 #### Scenario: Screenshot generation
 - **WHEN** the screenshot command runs against the production build
-- **THEN** deterministic English PNG screenshots cover the expanded and compact responsive sidebar,
-  sidebar-owned locale and theme controls, layered light and dark chrome, explicit borderless
-  navigation states, centered compact icons, the stable rounded-square collapse control, adaptive
-  Editor grid density, uniform Analytics grouping, the utilitarian steel-blue and blue-gray
-  interaction palette, a title-free sidebar with one fixed toggle/icon axis, geometry-stable pressed
-  states, restrained overlay-only elevation, purposeful workflow grouping, state import, generic
-  JSON mapping, hidden tag dates, and wrapping tags
+- **THEN** it replaces the gallery with exactly ten deterministic PNGs showing meaningful synthetic
+  Import, Export, theme, language, Teams, Employees, Editor, Analytics, Calendar, and Download states
+
+#### Scenario: Screenshot manifest consistency
+- **WHEN** screenshot generation or publication checks inspect the gallery
+- **THEN** the checked-in scenario manifest, files in the screenshot directory, README links, and
+  screenshot-documentation links match exactly, with no missing, duplicate, or stale PNG
 
 #### Scenario: Publication language scan
 - **WHEN** the public-safety check scans tracked source files and the production build
