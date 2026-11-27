@@ -67,13 +67,50 @@ test("@core @regression @authentication retains a successful sign-in for 31 days
   page,
 }) => {
   await authenticateSuperAdministrator(page);
-  const response = await page.request.post("/api/auth/login", {
+  const login = await page.request.post("/api/auth/login", {
     data: testAdministrator,
     headers: mutationHeaders(),
   });
 
-  expect(response.ok(), await response.text()).toBe(true);
-  expect(response.headers()["set-cookie"]).toContain("Max-Age=2678400");
+  expect(login.ok(), await login.text()).toBe(true);
+  expect(login.headers()["set-cookie"]).toContain("Max-Age=2678400");
+
+  const sessionCookie = (await page.context().cookies()).find((cookie) =>
+    cookie.name.endsWith("id"),
+  );
+  expect(sessionCookie).toBeTruthy();
+  if (!sessionCookie) return;
+  const shortenedExpiry = Math.floor(Date.now() / 1_000) + 60 * 60;
+  await page.context().addCookies([
+    {
+      expires: shortenedExpiry,
+      httpOnly: true,
+      name: sessionCookie.name,
+      sameSite: "Strict",
+      url: configuredOrigin(),
+      value: sessionCookie.value,
+    },
+  ]);
+
+  const firstBootstrap = await page.request.get("/api/session");
+  expect(firstBootstrap.ok(), await firstBootstrap.text()).toBe(true);
+  const firstRenewal = firstBootstrap.headers()["set-cookie"] ?? "";
+  expect(firstRenewal).toContain(`${sessionCookie.name}=${sessionCookie.value}`);
+  const firstRemaining = Number(/Max-Age=(\d+)/u.exec(firstRenewal)?.[1]);
+  expect(firstRemaining).toBeGreaterThan(31 * 24 * 60 * 60 - 60);
+  expect(firstRemaining).toBeLessThanOrEqual(31 * 24 * 60 * 60);
+
+  const renewedCookie = (await page.context().cookies()).find(
+    (cookie) => cookie.name === sessionCookie.name,
+  );
+  expect(renewedCookie?.expires ?? 0).toBeGreaterThan(shortenedExpiry);
+
+  await page.waitForTimeout(1_100);
+  const secondBootstrap = await page.request.get("/api/session");
+  expect(secondBootstrap.ok(), await secondBootstrap.text()).toBe(true);
+  const secondRenewal = secondBootstrap.headers()["set-cookie"] ?? "";
+  const secondRemaining = Number(/Max-Age=(\d+)/u.exec(secondRenewal)?.[1]);
+  expect(secondRemaining).toBeLessThan(firstRemaining);
 });
 
 const adminCommand = async <T extends object>(page: Page, value: T) => {

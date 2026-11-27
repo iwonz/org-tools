@@ -6,6 +6,7 @@ import {
   AuthenticationError,
   AuthService,
   clearSessionCookie,
+  sessionCookie,
   sessionCookieName,
 } from "@/server/auth-service";
 import { SessionRevokedError, withDatabaseTransaction } from "@/server/database";
@@ -22,6 +23,7 @@ type ApiRequestContext = {
   actorAccountId: string | null;
   action: string;
   correlationId: string;
+  sessionCookie: string | null;
 };
 
 const requestContext = new AsyncLocalStorage<ApiRequestContext>();
@@ -32,6 +34,29 @@ export const json = (value: unknown, init: ResponseInit = {}): Response => {
   headers.set("Content-Type", "application/json; charset=utf-8");
   headers.set("X-Content-Type-Options", "nosniff");
   return Response.json(value, { ...init, headers });
+};
+
+export const remainingSessionCookie = (
+  token: string,
+  absoluteExpiresAt: Date,
+  now = new Date(),
+): string => {
+  const remainingSeconds = Math.max(
+    0,
+    Math.floor((absoluteExpiresAt.getTime() - now.getTime()) / 1_000),
+  );
+  return sessionCookie(token, remainingSeconds);
+};
+
+export const attachSessionCookie = (response: Response, cookie: string): Response => {
+  if (response.headers.has("set-cookie")) return response;
+  const headers = new Headers(response.headers);
+  headers.set("Set-Cookie", cookie);
+  return new Response(response.body, {
+    headers,
+    status: response.status,
+    statusText: response.statusText,
+  });
 };
 
 export const errorResponse = (error: unknown): Response => {
@@ -107,11 +132,14 @@ export const withApi = async (
         : "api.request",
       actorAccountId: null,
       correlationId: randomUUID(),
+      sessionCookie: null,
     },
     async () => {
       try {
         await assertSchemaReady();
-        return await operation();
+        const response = await operation();
+        const cookie = requestContext.getStore()?.sessionCookie;
+        return cookie ? attachSessionCookie(response, cookie) : response;
       } catch (error) {
         await auditFailedRequest(error);
         return errorResponse(error);
@@ -124,9 +152,13 @@ export const authenticateRequest = async (
   options: { allowPasswordChange?: boolean; mutation?: boolean } = {},
 ): Promise<AuthenticatedSession> => {
   const service = new AuthService();
-  const session = await service.authenticate(parseCookie(request, sessionCookieName()));
+  const token = parseCookie(request, sessionCookieName());
+  const session = await service.authenticate(token);
   const context = requestContext.getStore();
-  if (context) context.actorAccountId = session.account.id;
+  if (context) {
+    context.actorAccountId = session.account.id;
+    if (token) context.sessionCookie = remainingSessionCookie(token, session.absoluteExpiresAt);
+  }
   if (session.account.mustChangePassword && !options.allowPasswordChange) {
     throw new AuthenticationError("password_change_required");
   }
