@@ -63,6 +63,19 @@ const readAdmin = async (page: Page): Promise<AdminData> => {
   return (await response.json()) as AdminData;
 };
 
+test("@core @regression @authentication retains a successful sign-in for 31 days", async ({
+  page,
+}) => {
+  await authenticateSuperAdministrator(page);
+  const response = await page.request.post("/api/auth/login", {
+    data: testAdministrator,
+    headers: mutationHeaders(),
+  });
+
+  expect(response.ok(), await response.text()).toBe(true);
+  expect(response.headers()["set-cookie"]).toContain("Max-Age=2678400");
+});
+
 const adminCommand = async <T extends object>(page: Page, value: T) => {
   const session = await authenticateSuperAdministrator(page);
   const response = await page.request.post("/api/admin", {

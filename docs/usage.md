@@ -7,9 +7,11 @@ Create `.env` and external storage with `./bin/org-tools env init`, then run
 setup token from `.env`, an email, and a password of 15–128 Unicode code points. This one-time form
 creates the first Super Administrator. Later visits show email/password sign in.
 
-Sessions expire after eight idle hours or 24 absolute hours. A temporary password always opens a
-mandatory password-change form before organization data becomes available. The account menu changes
-the current password or signs out. For a Super Administrator it also opens Administration.
+Sign-in remains valid for 31 days. Activity does not extend that fixed period. Sign-out, account
+deactivation, an administrative password reset or session revocation, and Restore end affected
+sessions immediately. A temporary password always opens a mandatory password-change form before
+organization data becomes available. The account menu changes the current password or signs out.
+For a Super Administrator it also opens Administration.
 
 ## Navigation and access
 
