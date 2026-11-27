@@ -790,6 +790,11 @@ export async function exerciseCanvasToolsAndViewExport(page: Page): Promise<void
   );
   await expect(canvas.locator("[data-canvas-target-anchor]")).toHaveCount(9);
   await expect(canvas.locator("[data-canvas-snap-anchor]")).toHaveCount(1);
+  await page.evaluate(async () => {
+    await new Promise<void>((resolve) => {
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+    });
+  });
   await page.mouse.up();
   await expect(canvas.locator("[data-canvas-snap-anchor]")).toHaveCount(0);
   await expect(arrowElements).toHaveCount(initialArrowCount + 2);
