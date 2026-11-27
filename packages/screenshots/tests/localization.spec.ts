@@ -71,7 +71,14 @@ test("@core @regression @localization switches the authenticated interface in pl
 }) => {
   await page.goto(await resetServerState(page), { waitUntil: "domcontentloaded" });
   await page.locator('[data-demo-id="language-toggle"]').click();
+  const localeWrite = page.waitForResponse(
+    (response) =>
+      response.request().method() === "PUT" &&
+      new URL(response.url()).pathname === "/api/ui" &&
+      response.ok(),
+  );
   await page.locator('[data-demo-id="language-dialog"] label:has(input[value="ru"])').click();
+  await localeWrite;
 
   await expect(page.locator("html")).toHaveAttribute("lang", "ru");
   await expect(page.getByRole("tab", { name: ruMessages.Ui.Units, exact: true })).toBeVisible();
@@ -86,6 +93,14 @@ test("@core @regression @localization switches the authenticated interface in pl
   await expect(page.locator('[data-demo-id="account-menu"]')).toHaveAccessibleName(
     ruMessages.Ui["Account menu"],
   );
+  await expect
+    .poll(async () => {
+      const response = await page.request.get("/api/ui");
+      if (!response.ok()) return null;
+      const payload = (await response.json()) as { ui?: { locale?: string } };
+      return payload.ui?.locale ?? null;
+    })
+    .toBe("ru");
 
   await page.reload({ waitUntil: "domcontentloaded" });
   await expect(page.locator("html")).toHaveAttribute("lang", "ru");

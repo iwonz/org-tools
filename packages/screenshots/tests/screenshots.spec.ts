@@ -715,6 +715,7 @@ test("captures Editor navigation, commands, and export tooling", async ({ page }
   );
   if (!(await tagVisibilityPopover.isVisible())) await tagVisibilityTrigger.click();
   await expect(tagVisibilityPopover).toBeVisible();
+  await stabilizeForScreenshot(page);
   await capture(page, "editor-image-export", { stabilized: true });
   await viewImageDialog.locator('[data-slot="dialog-header"]').click({ position: { x: 8, y: 8 } });
   await expect(tagVisibilityPopover).toBeHidden();

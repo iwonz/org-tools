@@ -190,9 +190,12 @@ export async function exerciseStaffingSlots(page: Page) {
     (image: HTMLImageElement) => image.naturalHeight,
   );
   const visibleSlotPreview = await imagePreview.getAttribute("src");
-  await page.evaluate(() => {
-    const events = Reflect.get(window, "__staffingSlotCanvasPaints") as Array<unknown>;
-    events.length = 0;
+  await page.evaluate(async () => {
+    await new Promise<void>((resolve) => {
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+    });
+    const canvasPaints = Reflect.get(window, "__staffingSlotCanvasPaints") as Array<unknown>;
+    canvasPaints.length = 0;
   });
   await imageExport.getByRole("checkbox", { name: "Hide Staffing Slots", exact: true }).click();
   await expect.poll(() => imagePreview.getAttribute("src")).not.toBe(visibleSlotPreview);
@@ -264,6 +267,7 @@ export async function exerciseStaffingSlots(page: Page) {
   await expect(seededSlotContainer).toHaveAttribute("data-selected", "true");
   await expect(seededSlotContainer).not.toHaveCSS("background-color", "rgba(244, 63, 94, 0.15)");
   await unnamedSlot.click({ modifiers: ["ControlOrMeta"] });
+  await expect(unnamedSlot.locator("..")).toHaveAttribute("data-selected", "true");
   await dragCenterToCenter(page, seededSlot, platformUnit);
   await expect(productUnit.locator("[data-org-editor-staffing-slot-row]")).toHaveCount(0);
   await expect(platformUnit.locator("[data-org-editor-staffing-slot-row]")).toHaveCount(2);
