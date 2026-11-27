@@ -9,9 +9,11 @@ creates the first Super Administrator. Later visits show email/password sign in.
 
 Sign-in remains valid for 31 days. Activity does not extend that fixed period. Sign-out, account
 deactivation, an administrative password reset or session revocation, and Restore end affected
-sessions immediately. A temporary password always opens a mandatory password-change form before
-organization data becomes available. The account menu changes the current password or signs out.
-For a Super Administrator it also opens Administration.
+sessions immediately. After an upgrade, the next successful authenticated request aligns an older
+browser cookie with the remaining fixed lifetime, so another sign-in is not required. A temporary
+password always opens a mandatory password-change form before organization data becomes available.
+The account menu changes the current password or signs out. For a Super Administrator it also opens
+Administration.
 
 ## Navigation and access
 

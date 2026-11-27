@@ -59,6 +59,7 @@ type SessionRow = AccountRow & {
 };
 
 export type AuthenticatedSession = {
+  absoluteExpiresAt: Date;
   account: Account;
   accountSummary: AccountSummary;
   csrfHash: Buffer;
@@ -237,6 +238,7 @@ const issueSession = async (client: PoolClient, row: AccountRow): Promise<Issued
   );
   const parsed = parseAccount(row);
   return {
+    absoluteExpiresAt: expiresAt,
     account: parsed.account,
     accountSummary: parsed.summary,
     csrfHash: digestToken(csrfToken),
@@ -428,6 +430,7 @@ export class AuthService {
       ]);
       const parsed = parseAccount(row);
       return {
+        absoluteExpiresAt: new Date(row.absolute_expires_at),
         account: parsed.account,
         accountSummary: parsed.summary,
         csrfHash: row.csrf_hash,

@@ -40,9 +40,11 @@ refetch. Per-account UI writes never serialize organization data.
 The first account is created once using `ORG_TOOLS_SETUP_TOKEN`. Passwords use Argon2id with an
 individual salt (`64 MiB`, `t=3`, `p=1`). Sessions use random 256-bit opaque tokens; PostgreSQL
 stores only SHA-256 digests. A session and its cookie expire 31 days after issuance regardless of
-activity. Production uses `__Host-id` with Secure, HttpOnly, SameSite=Strict and Path=/; localhost
-development uses a non-Secure development cookie. Sign-out, account deactivation, administrative
-reset or revocation, and Restore end affected sessions immediately.
+activity. Successful authenticated responses reissue an existing cookie only for the session's
+remaining fixed lifetime, allowing cookies created before a lifetime migration to align without
+becoming sliding. Production uses `__Host-id` with Secure, HttpOnly, SameSite=Strict and Path=/;
+localhost development uses a non-Secure development cookie. Sign-out, account deactivation,
+administrative reset or revocation, and Restore end affected sessions immediately.
 
 Mutations require JSON, exact configured Origin, `Sec-Fetch-Site: same-origin`, and a
 session-bound CSRF token. Login has normalized-email and instance rate buckets with a

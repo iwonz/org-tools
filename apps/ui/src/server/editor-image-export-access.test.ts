@@ -148,6 +148,7 @@ const targetRole = role({
 });
 
 const session: AuthenticatedSession = {
+  absoluteExpiresAt: new Date("2026-12-28T00:00:00.000Z"),
   account: actorAccount,
   accountSummary: {
     ...actorAccount,
