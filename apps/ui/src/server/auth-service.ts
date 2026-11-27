@@ -25,8 +25,8 @@ import { appendAuditEvent, OrganizationRepository } from "@/server/organization-
 import { SUPER_ADMIN_ROLE_ID } from "@/server/permissions";
 import { loadRuntimeConfig } from "@/server/runtime-config";
 
-const IDLE_SESSION_MILLISECONDS = 8 * 60 * 60 * 1_000;
-const ABSOLUTE_SESSION_MILLISECONDS = 24 * 60 * 60 * 1_000;
+const SESSION_LIFETIME_SECONDS = 31 * 24 * 60 * 60;
+const SESSION_LIFETIME_MILLISECONDS = SESSION_LIFETIME_SECONDS * 1_000;
 const RATE_LIMIT_WINDOW_MILLISECONDS = 15 * 60 * 1_000;
 const RATE_LIMIT_BLOCK_MILLISECONDS = 15 * 60 * 1_000;
 const EMAIL_FAILURE_LIMIT = 8;
@@ -228,18 +228,12 @@ const issueSession = async (client: PoolClient, row: AccountRow): Promise<Issued
   const sessionId = randomUUID();
   const csrfToken = createSessionCsrfToken(sessionId, loadRuntimeConfig().database.password);
   const now = Date.now();
+  const expiresAt = new Date(now + SESSION_LIFETIME_MILLISECONDS);
   await client.query(
     `INSERT INTO sessions
        (id, account_id, token_hash, csrf_hash, idle_expires_at, absolute_expires_at)
      VALUES ($1, $2, $3, $4, $5, $6)`,
-    [
-      sessionId,
-      row.id,
-      digestToken(sessionToken),
-      digestToken(csrfToken),
-      new Date(now + IDLE_SESSION_MILLISECONDS),
-      new Date(now + ABSOLUTE_SESSION_MILLISECONDS),
-    ],
+    [sessionId, row.id, digestToken(sessionToken), digestToken(csrfToken), expiresAt, expiresAt],
   );
   const parsed = parseAccount(row);
   return {
@@ -429,12 +423,9 @@ export class AuthService {
       );
       const row = result.rows[0];
       if (row?.status !== "active") throw new AuthenticationError("unauthenticated");
-      await client.query(
-        `UPDATE sessions SET last_seen_at = clock_timestamp(),
-           idle_expires_at = LEAST(absolute_expires_at, clock_timestamp() + interval '8 hours')
-         WHERE id = $1`,
-        [row.session_id],
-      );
+      await client.query("UPDATE sessions SET last_seen_at = clock_timestamp() WHERE id = $1", [
+        row.session_id,
+      ]);
       const parsed = parseAccount(row);
       return {
         account: parsed.account,
@@ -531,7 +522,7 @@ export class AuthService {
 export const sessionCookieName = (): string =>
   loadRuntimeConfig().publicOrigin.startsWith("https://") ? "__Host-id" : "org-tools-id";
 
-export const sessionCookie = (token: string, maxAge = 24 * 60 * 60): string => {
+export const sessionCookie = (token: string, maxAge = SESSION_LIFETIME_SECONDS): string => {
   const secure = loadRuntimeConfig().publicOrigin.startsWith("https://") ? "; Secure" : "";
   return `${sessionCookieName()}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${secure}`;
 };
