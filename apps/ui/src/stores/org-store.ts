@@ -55,6 +55,7 @@ import {
 import { hasEmployeeLiveFilterCriteria } from "@/lib/live-unit-filter";
 import {
   buildOrgEditorUnitTagSummary,
+  buildViewDisplayUnits,
   getOrgEditorUnitDescendantIds,
   getOrgEditorUnitTagFooterHeight,
   getOrgEditorUnitWidth,
@@ -415,16 +416,14 @@ export class OrgStore {
         );
         editor.synchronizeLiveResolution(result.liveEmployeeIdsByUnitId);
         const tagOrder = state.organization.tags.map((tag) => tag.id);
-        for (const unit of editor.units) {
-          const displayUnit =
-            unit.liveFilter === null
-              ? unit
-              : {
-                  ...unit,
-                  employeeIds: result.liveEmployeeIdsByUnitId.get(unit.id) ?? [],
-                };
+        for (const unit of buildViewDisplayUnits(
+          editor.units,
+          result.liveEmployeeIdsByUnitId,
+          result.structure.indexes.employeesById,
+          editor.settings.excludedEmployeeTagIds,
+        )) {
           const summary = buildOrgEditorUnitTagSummary(
-            displayUnit,
+            unit,
             result.structure.indexes.employeesById,
             tagOrder,
           );
@@ -575,13 +574,14 @@ export class OrgStore {
     );
     editor.synchronizeLiveResolution(result.liveEmployeeIdsByUnitId);
     const tagOrder = this.tagDefinitions.map((tag) => tag.id);
-    for (const unit of editor.units) {
-      const displayUnit =
-        unit.liveFilter === null
-          ? unit
-          : { ...unit, employeeIds: result.liveEmployeeIdsByUnitId.get(unit.id) ?? [] };
+    for (const unit of buildViewDisplayUnits(
+      editor.units,
+      result.liveEmployeeIdsByUnitId,
+      result.structure.indexes.employeesById,
+      editor.settings.excludedEmployeeTagIds,
+    )) {
       const summary = buildOrgEditorUnitTagSummary(
-        displayUnit,
+        unit,
         result.structure.indexes.employeesById,
         tagOrder,
       );
@@ -1521,6 +1521,15 @@ export class OrgStore {
       selectedFilters: clear(this.downloadUi.selectedFilters),
     };
     this.orgViews.forEachEditor((editor, viewId) => {
+      if (editor.settings.excludedEmployeeTagIds?.includes(tagId)) {
+        editor.settings = {
+          ...editor.settings,
+          excludedEmployeeTagIds: editor.settings.excludedEmployeeTagIds.filter(
+            (id) => id !== tagId,
+          ),
+        };
+        this.orgViews.markViewDocumentChanged(viewId);
+      }
       const nextUnits = editor.units.map((unit) => {
         const staffingSlots = unit.staffingSlots.map((position) => ({
           ...position,

@@ -507,6 +507,8 @@
     "Markdown preview": "Markdown 预览",
     "Markdown editor": "Markdown 编辑器",
     "With date: {count}": "有日期：{count}",
+    "Exclude employees by tag": "按标签排除员工",
+    "Employees with any selected tag are hidden from teams and their counts.": "带有任一所选标签的员工将从团队中隐藏，也不计入团队人数。",
     "Group by tag": "按标签分组",
     "Moved {count} Tags to position {position}": "已将 {count} 个标签移动到位置 {position}",
     "{name} moved to position {position}": "{name} 已移至第 {position} 位",

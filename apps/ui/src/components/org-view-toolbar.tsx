@@ -1,6 +1,11 @@
 "use client";
 
-import type { OrgEditorViewSettings, OrgToolsViewDocument, ViewId } from "@org-tools/types";
+import type {
+  EmployeeTagDefinition,
+  OrgEditorViewSettings,
+  OrgToolsViewDocument,
+  ViewId,
+} from "@org-tools/types";
 import { useEffect, useState } from "react";
 import {
   HiOutlineDocumentDuplicate,
@@ -44,6 +49,7 @@ export function OrgViewToolbar({
   canRename = true,
   canUpdateSettings = true,
   settings,
+  tags,
   onSettingsChange,
   onCreate,
   onDelete,
@@ -57,6 +63,7 @@ export function OrgViewToolbar({
   canRename?: boolean;
   canUpdateSettings?: boolean;
   settings: OrgEditorViewSettings;
+  tags: readonly EmployeeTagDefinition[];
   onSettingsChange: (patch: Partial<OrgEditorViewSettings>) => void;
   onCreate: (name: string, source: NewOrgViewSource) => void;
   onDelete: (viewId: ViewId) => void;
@@ -128,6 +135,7 @@ export function OrgViewToolbar({
           <ViewSettingsDialog
             key={`${activeViewId}:${views.map((view) => view.id).join(",")}`}
             settings={settings}
+            tags={tags}
             onChange={onSettingsChange}
           />
         )}

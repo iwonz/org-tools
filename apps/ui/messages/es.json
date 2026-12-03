@@ -507,6 +507,8 @@
     "Markdown preview": "Vista previa de Markdown",
     "Markdown editor": "Editor de Markdown",
     "With date: {count}": "Con fecha: {count}",
+    "Exclude employees by tag": "Excluir empleados por etiqueta",
+    "Employees with any selected tag are hidden from teams and their counts.": "Los empleados con alguna de las etiquetas seleccionadas se ocultan en los equipos y se excluyen del recuento.",
     "Group by tag": "Agrupar por etiqueta",
     "Moved {count} Tags to position {position}": "Se movieron {count} Etiquetas a la posición {position}",
     "{name} moved to position {position}": "{name} se movió a la posición {position}",
