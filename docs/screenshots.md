@@ -310,11 +310,12 @@ Hierarchy, Zoom-independent transforms and context actions.
 [![View settings](screenshots/feature-editor-view-settings.png)](screenshots/feature-editor-view-settings.png)
 
 Use the gear beside the View selector for **Group by tag**, **Show Tag cloud**, and the two
-distribution colors. Changes apply immediately to the entire View and support Undo/Redo. PNG follows
+distribution colors. **Exclude employees by tag** filters team rosters and headcounts in the View and PNG.
+Changes apply immediately to the entire View and support Undo/Redo. PNG follows
 the same grouping, footer visibility, and persistent distribution row tones through its light export
 palette.
 
-Capabilities: View settings, Grouping, Tag cloud, Distribution colors, Undo and Redo.
+Capabilities: View settings, Grouping, Tag cloud, Employee exclusions by Tag, Distribution colors, Undo and Redo.
 
 ### Unit Markdown note preview
 

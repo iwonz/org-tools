@@ -507,6 +507,8 @@
     "Markdown preview": "معاينة Markdown",
     "Markdown editor": "محرر Markdown",
     "With date: {count}": "بتاريخ: {count}",
+    "Exclude employees by tag": "استبعاد الموظفين حسب الوسم",
+    "Employees with any selected tag are hidden from teams and their counts.": "يُخفى الموظفون الذين يحملون أي وسم محدد من الفرق ويُستبعدون من عدد أفرادها.",
     "Group by tag": "التجميع حسب الوسم",
     "Moved {count} Tags to position {position}": "تم نقل {count} من الوسوم إلى الموضع {position}",
     "{name} moved to position {position}": "تم نقل {name} إلى الموضع {position}",

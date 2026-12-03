@@ -651,10 +651,11 @@
       "View settings",
       "Grouping",
       "Tag cloud",
+      "Employee exclusions by Tag",
       "Distribution colors",
       "Undo and Redo"
     ],
-    "description": "Configure View-wide Tag grouping, cloud visibility, and readable distribution colors.",
+    "description": "Choose Tags to exclude Employees from teams and headcounts, set Tag grouping and cloud visibility, and adjust distribution colors.",
     "featured": false,
     "file": "feature-editor-view-settings.png",
     "id": "editor-view-settings",

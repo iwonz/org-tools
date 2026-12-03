@@ -610,6 +610,7 @@ const areHistorySnapshotsEqual = (
   areUnitsEqual(firstSnapshot.units, secondSnapshot.units);
 
 const areViewSettingsEqual = (a: OrgEditorViewSettings, b: OrgEditorViewSettings) =>
+  areEmployeeIdsEqual(a.excludedEmployeeTagIds ?? [], b.excludedEmployeeTagIds ?? []) &&
   a.groupByTag === b.groupByTag &&
   a.showTagCloud === b.showTagCloud &&
   a.distributedColor === b.distributedColor &&
@@ -1501,6 +1502,7 @@ export class OrgEditorStore {
 
   setViewSettings(patch: Partial<OrgEditorViewSettings>): void {
     const settings = { ...this.settings, ...patch };
+    if (!settings.excludedEmployeeTagIds?.length) delete settings.excludedEmployeeTagIds;
     if (areViewSettingsEqual(this.settings, settings)) return;
     this.runCommand("Change View settings", () => {
       this.settings = settings;

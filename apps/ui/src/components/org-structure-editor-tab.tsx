@@ -172,6 +172,7 @@ import type { OrgEditorSourceIndex } from "@/lib/org-editor";
 import {
   buildOrgEditorUnitSummaryById,
   buildOrgEditorUnitTagSummary,
+  buildViewDisplayUnits,
   createOrgEditorSelectedItemKey,
   createOrgEditorUnitTagFooterLayout,
   findOrgEditorEmployeeRowIndex,
@@ -3111,15 +3112,18 @@ export const OrgStructureEditorTab = observer(() => {
   const resolvedLiveEmployeeIdsByUnitId = editor.resolvedLiveEmployeeIdsByUnitId;
   const displayUnits = useMemo(
     () =>
-      editor.units.map((unit) =>
-        unit.liveFilter === null
-          ? unit
-          : {
-              ...unit,
-              employeeIds: resolvedLiveEmployeeIdsByUnitId.get(unit.id) ?? [],
-            },
+      buildViewDisplayUnits(
+        editor.units,
+        resolvedLiveEmployeeIdsByUnitId,
+        employeeById,
+        viewSettings.excludedEmployeeTagIds,
       ),
-    [editor.units, resolvedLiveEmployeeIdsByUnitId],
+    [
+      editor.units,
+      resolvedLiveEmployeeIdsByUnitId,
+      employeeById,
+      viewSettings.excludedEmployeeTagIds,
+    ],
   );
   const distributionModeUnitIdSet = useMemo(
     () => new Set(editor.distributionModeUnitIds),
@@ -6700,6 +6704,7 @@ export const OrgStructureEditorTab = observer(() => {
               canRename={canUpdateView}
               canUpdateSettings={canEditLayout}
               settings={viewSettings}
+              tags={store.tagDefinitions}
               onSettingsChange={editor.setViewSettings}
               onCreate={store.createOrgView}
               onDelete={store.deleteOrgView}

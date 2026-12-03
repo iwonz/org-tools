@@ -507,6 +507,8 @@
     "Markdown preview": "Markdown preview",
     "Markdown editor": "Markdown editor",
     "With date: {count}": "With date: {count}",
+    "Exclude employees by tag": "Exclude employees by tag",
+    "Employees with any selected tag are hidden from teams and their counts.": "Employees with any selected tag are hidden from teams and their counts.",
     "Group by tag": "Group by tag",
     "Moved {count} Tags to position {position}": "Moved {count} Tags to position {position}",
     "{name} moved to position {position}": "{name} moved to position {position}",

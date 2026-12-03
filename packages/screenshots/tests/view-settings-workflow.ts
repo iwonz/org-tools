@@ -19,6 +19,16 @@ export async function exerciseViewSettings(page: Page) {
   await expect(page.locator('[data-demo-id="unit-settings-action"]')).toHaveCount(0);
   await expect(footer).toBeVisible();
   const originalHeight = await card.evaluate((element) => element.clientHeight);
+  await gear.click();
+  const designTag = dialog.getByRole("checkbox", { name: "Design", exact: true });
+  const employeeRows = card.locator("[data-org-editor-employee-content]");
+  const originalRows = await employeeRows.count();
+  expect(originalRows).toBeGreaterThan(0);
+  await designTag.check();
+  await expect(employeeRows).toHaveCount(0);
+  await designTag.uncheck();
+  await expect(employeeRows).toHaveCount(originalRows);
+  await page.keyboard.press("Escape");
   const nameColors = () =>
     card
       .locator(
@@ -280,11 +290,15 @@ export async function exerciseViewSettings(page: Page) {
   await card.click({ button: "right", position: { x: 50, y: 40 } });
   await page.locator('[data-demo-id="org-editor-export-action"]').click();
   await expect(image).toBeVisible();
-  expect(
-    await page.evaluate(() =>
-      (Reflect.get(window, "__viewPaintedText") as string[]).some((text) => /· [0-9]+$/.test(text)),
-    ),
-  ).toBe(true);
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        (Reflect.get(window, "__viewPaintedText") as string[]).some((text) =>
+          /· [0-9]+$/.test(text),
+        ),
+      ),
+    )
+    .toBe(true);
   await page.keyboard.press("Escape");
   await gear.click();
   await peer.keyboard.press("Escape");

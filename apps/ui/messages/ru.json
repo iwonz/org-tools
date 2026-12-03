@@ -507,6 +507,8 @@
     "Markdown preview": "Предпросмотр Markdown",
     "Markdown editor": "Редактор Markdown",
     "With date: {count}": "С датой: {count}",
+    "Exclude employees by tag": "Исключить сотрудников по тегам",
+    "Employees with any selected tag are hidden from teams and their counts.": "Сотрудники с любым из выбранных тегов скрыты в командах и не входят в их численность.",
     "Group by tag": "Группировать по тегу",
     "Moved {count} Tags to position {position}": "Перемещено Тегов: {count}; позиция: {position}",
     "{name} moved to position {position}": "Тег «{name}» перемещён на позицию {position}",

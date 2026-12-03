@@ -9,6 +9,7 @@ import { createEmptyEmployeeLiveFilterRule } from "@/lib/live-unit-filter";
 import {
   buildOrgEditorUnitSummaryById,
   buildOrgEditorUnitTagSummary,
+  buildViewDisplayUnits,
   getOrgEditorOrderedEmployeeIds,
   getOrgEditorUnitHeight,
   getOrgEditorVisibleEmployeeIds,
@@ -64,6 +65,32 @@ const setup = () => {
 };
 
 describe("Catalog order and Unit grouping", () => {
+  test("excludes any matching tag from View headcounts and keeps source assignments", () => {
+    const { store, alpha, zulu, untagged, boss, unitId } = setup();
+    const editor = store.mainOrgEditor;
+    const display = () =>
+      buildViewDisplayUnits(
+        editor.units,
+        editor.resolvedLiveEmployeeIdsByUnitId,
+        required(store.units).indexes.employeesById,
+        editor.settings.excludedEmployeeTagIds,
+      );
+    editor.setViewSettings({ excludedEmployeeTagIds: [alpha, zulu] });
+    expect(display()[0]?.employeeIds).toEqual([untagged]);
+    expect(display()[0]?.bossEmployeeId).toBeNull();
+    expect(buildOrgEditorUnitSummaryById(display()).get(unitId)).toMatchObject({
+      directEmployeeCount: 1,
+      totalEmployeeCount: 1,
+    });
+    expect(editor.units[0]?.bossEmployeeId).toBe(boss);
+    expect(
+      parseOrgToolsState(store.createOrgToolsState()).organization.views[0]?.structure.settings
+        .excludedEmployeeTagIds,
+    ).toEqual([alpha, zulu]);
+    editor.undo();
+    expect(display()[0]?.employeeIds).toHaveLength(5);
+  });
+
   test("breaks identical names by stable ID in either grouping mode", () => {
     const { store, both } = setup();
     const employee = required(required(store.units).indexes.employeesById.get(both));

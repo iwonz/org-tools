@@ -262,7 +262,10 @@ describe("authorized organization projection", () => {
 
   it("preserves hidden source values when a projected client updates visible data", async () => {
     const organization = document();
-    const service = new AuthorizedProjectionService(fakePool([]));
+    const sourceView = organization.views[0];
+    if (!sourceView) throw new Error("view missing");
+    sourceView.structure.settings.excludedEmployeeTagIds = [tagId];
+    const service = new AuthorizedProjectionService(fakePool([policy("tag", tagId, false)]));
     const result = await service.build({
       account: account(),
       organization,
@@ -282,12 +285,14 @@ describe("authorized organization projection", () => {
     candidate.employeeFieldDefinitions = result.projection.employeeFieldDefinitions;
     candidate.tags = result.projection.tags;
     candidate.views = result.projection.views;
+    expect(candidate.views[0]?.structure.settings.excludedEmployeeTagIds).toBeUndefined();
     const merged = mergeAuthorizedProjection({
       baseline: result.projection,
       candidate,
       current: organization,
     });
     const mergedEmployee = merged.employees.find((item) => item.id === employeeId);
+    expect(merged.views[0]?.structure.settings.excludedEmployeeTagIds).toEqual([tagId]);
     expect(mergedEmployee?.firstName).toBe("Alexandra");
     expect(mergedEmployee?.customFieldValues[fieldId]).toBe("Alex secret");
   });
@@ -451,7 +456,13 @@ describe("write ACL enforcement", () => {
       selectedTags: [tagId],
       selectedUnitIds: [],
     };
+    const sourceView = current.views[0];
+    if (!sourceView) throw new Error("view missing");
+    sourceView.structure.settings.excludedEmployeeTagIds = [tagId];
     const deleted = structuredClone(current);
+    const deletedView = deleted.views[0];
+    if (!deletedView) throw new Error("view missing");
+    delete deletedView.structure.settings.excludedEmployeeTagIds;
     deleted.tags = [];
     deleted.employees = deleted.employees.map((item) => ({ ...item, tags: [] }));
     const deletedUnit = deleted.views[0]?.structure.units[0];

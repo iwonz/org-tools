@@ -111,6 +111,7 @@ const mergeView = (
   baseline: OrgToolsViewDocument,
   candidate: OrgToolsViewDocument,
   visibleEmployeeIds: Set<string>,
+  visibleTagIds: Set<string>,
 ): OrgToolsViewDocument => {
   const baselineUnits = new Map(baseline.structure.units.map((unit) => [unit.id, unit]));
   const currentUnits = new Map(current.structure.units.map((unit) => [unit.id, unit]));
@@ -138,9 +139,18 @@ const mergeView = (
     key: (element) => element.id,
     visibleKeys: baselineElementIds,
   });
+  const settings = { ...candidate.structure.settings };
+  const excluded = mergeVisibleCatalog({
+    candidate: (settings.excludedEmployeeTagIds ?? []).filter((id) => visibleTagIds.has(id)),
+    current: current.structure.settings.excludedEmployeeTagIds ?? [],
+    key: (id) => id,
+    visibleKeys: visibleTagIds,
+  });
+  if (excluded.length) settings.excludedEmployeeTagIds = excluded;
+  else delete settings.excludedEmployeeTagIds;
   return {
     ...structuredClone(candidate),
-    structure: { ...structuredClone(candidate.structure), canvasElements, units },
+    structure: { ...structuredClone(candidate.structure), settings, canvasElements, units },
   } as OrgToolsViewDocument;
 };
 
@@ -151,6 +161,12 @@ export const mergeAuthorizedProjection = (input: {
 }): OrganizationDocument => {
   const visibleFieldIds = new Set(input.baseline.employeeFieldDefinitions.map((field) => field.id));
   const visibleTagIds = new Set(input.baseline.tags.map((tag) => tag.id));
+  const currentTagIds = new Set(input.current.tags.map((tag) => tag.id));
+  const candidateTagIds = new Set(input.candidate.tags.map((tag) => tag.id));
+  const editableExclusions = new Set([
+    ...visibleTagIds,
+    ...[...candidateTagIds].filter((id) => !currentTagIds.has(id)),
+  ]);
   const visibleEmployeeIds = new Set(input.baseline.employees.map((employee) => employee.id));
   const baselineEmployees = new Map(
     input.baseline.employees.map((employee) => [employee.id, employee]),
@@ -192,12 +208,22 @@ export const mergeAuthorizedProjection = (input: {
   for (const currentView of input.current.views) {
     const baselineView = baselineViews.get(currentView.id);
     if (!baselineView) {
-      views.push(structuredClone(currentView));
+      const view = structuredClone(currentView);
+      const settings = view.structure.settings;
+      if (settings.excludedEmployeeTagIds) {
+        settings.excludedEmployeeTagIds = settings.excludedEmployeeTagIds.filter(
+          (id) => !visibleTagIds.has(id) || candidateTagIds.has(id),
+        );
+        if (!settings.excludedEmployeeTagIds.length) delete settings.excludedEmployeeTagIds;
+      }
+      views.push(view);
       continue;
     }
     const candidateView = candidateViews.get(currentView.id);
     if (candidateView) {
-      views.push(mergeView(currentView, baselineView, candidateView, visibleEmployeeIds));
+      views.push(
+        mergeView(currentView, baselineView, candidateView, visibleEmployeeIds, editableExclusions),
+      );
     }
   }
   for (const view of input.candidate.views) {

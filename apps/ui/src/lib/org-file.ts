@@ -1037,6 +1037,7 @@ const normalizeViewSettings = (value: unknown): OrgEditorViewSettings | null => 
     !hasExactKeys(value, [
       "groupByTag",
       "showTagCloud",
+      ...(Object.hasOwn(value, "excludedEmployeeTagIds") ? ["excludedEmployeeTagIds"] : []),
       "distributedColor",
       "undistributedColor",
     ]) ||
@@ -1046,7 +1047,10 @@ const normalizeViewSettings = (value: unknown): OrgEditorViewSettings | null => 
     !isSettingsColor(value.undistributedColor)
   )
     return null;
+  const ids = value.excludedEmployeeTagIds;
+  if (ids !== undefined && (!isUuidArray(ids) || new Set(ids).size !== ids.length)) return null;
   return {
+    ...(ids?.length ? { excludedEmployeeTagIds: [...ids] } : {}),
     groupByTag: value.groupByTag,
     showTagCloud: value.showTagCloud,
     distributedColor: value.distributedColor,
@@ -1530,6 +1534,9 @@ const validateStateGraph = (state: OrgToolsState): void => {
   const downloadFilters = [state.ui.download.employeeFilters, state.ui.download.selectedFilters];
   const allFilters = [...systemFilters, ...downloadFilters];
   for (const view of views) {
+    if (view.structure.settings.excludedEmployeeTagIds?.some((id) => !tagIds.has(id))) {
+      throw new Error("View settings reference a missing Tag.");
+    }
     const units = view.structure.units;
     const unitIds = new Set(units.map((unit) => unit.id));
     const unitById = new Map(units.map((unit) => [unit.id, unit] as const));
