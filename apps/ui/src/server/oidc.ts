@@ -1,6 +1,10 @@
 import * as oidc from "openid-client";
 import { createOpaqueToken, digestToken } from "@/server/auth-crypto";
-import { AuthenticationError, sessionCookieName } from "@/server/auth-service";
+import {
+  type AuthenticatedSession,
+  AuthenticationError,
+  sessionCookieName,
+} from "@/server/auth-service";
 import { getDatabasePool, withDatabaseTransaction } from "@/server/database";
 import {
   type Application,
@@ -12,13 +16,13 @@ import {
 import {
   boundedText,
   identifier,
-  mappedRole,
   openSecret,
   type Provider,
   providerRedirect,
 } from "@/server/provider-settings";
 import { exactRecord, parseCookie } from "@/server/request-security";
 import { loadRuntimeConfig } from "@/server/runtime-config";
+import { connectIdentity } from "@/server/sign-in-methods";
 
 const reject = (): never => {
   throw new AuthenticationError("invalid_credentials");
@@ -73,7 +77,10 @@ const configuration = async (provider: Provider) => {
   const config = await oidc.discovery(
     issuer,
     provider.client_id,
-    secret,
+    {
+      client_secret: secret,
+      id_token_signed_response_alg: provider.preset === "logto" ? "ES384" : "RS256",
+    },
     oidc.ClientSecretBasic(secret),
     {
       [oidc.customFetch]: providerFetch(issuer.origin),
@@ -127,22 +134,22 @@ export const exchangeCode = async (
     pkceCodeVerifier: flow.verifier,
     idTokenExpected: true,
   });
-  const claims = response.claims();
-  if (
-    claims?.email_verified !== true ||
-    (claims.azp !== undefined && claims.azp !== provider.client_id)
-  )
-    return reject();
+  const token = response.claims();
+  if (!token || (token.azp !== undefined && token.azp !== provider.client_id)) return reject();
+  // Authelia normally supplies profile claims through UserInfo. Bind them to the signed subject.
+  const useInfo =
+    provider.preset === "authelia" &&
+    (token.email === undefined || token.email_verified === undefined);
+  const info = useInfo ? await oidc.fetchUserInfo(config, response.access_token, token.sub) : null;
+  if (info && token.email !== undefined && token.email !== info.email) return reject();
+  const claims = info ? { ...info, ...token } : token;
+  if (claims.email_verified !== true) return reject();
   return {
     email: registrationEmail(claims.email),
     first_name: boundedText(claims.given_name ?? "", 120, true).trim(),
     last_name: boundedText(claims.family_name ?? "", 120, true).trim(),
     provider_id: provider.id,
     subject: boundedText(claims.sub, 255),
-    role_id: mappedRole(
-      provider,
-      Object.hasOwn(claims, provider.groups_claim) ? claims[provider.groups_claim] : undefined,
-    ),
     password_hash: null,
   };
 };
@@ -159,7 +166,7 @@ const findProvider = async (id: string) => {
   return rows[0] ?? reject();
 };
 
-export const startOidc = async (value: unknown) => {
+export const startOidc = async (value: unknown, link?: AuthenticatedSession) => {
   const provider = await findProvider(identifier(exactRecord(value, ["id"]).id));
   await rateLimitEnrollment("oidc");
   const browser = createOpaqueToken();
@@ -172,8 +179,8 @@ export const startOidc = async (value: unknown) => {
   await withDatabaseTransaction(async (client) => {
     await client.query("DELETE FROM oidc_flows WHERE expires_at<=clock_timestamp()");
     await client.query(
-      `INSERT INTO oidc_flows(state_hash,browser_hash,provider_id,revision,nonce,verifier)
- VALUES ($1,$2,$3,$4,$5,$6)`,
+      `INSERT INTO oidc_flows(state_hash,browser_hash,provider_id,revision,nonce,verifier,link_session_id)
+ VALUES ($1,$2,$3,$4,$5,$6,$7)`,
       [
         digestToken(flow.state),
         digestToken(browser),
@@ -181,13 +188,18 @@ export const startOidc = async (value: unknown) => {
         provider.revision,
         flow.nonce,
         flow.verifier,
+        link?.sessionId ?? null,
       ],
     );
   });
   return { browser, url };
 };
 
-export const completeOidc = async (request: Request, value: unknown) => {
+export const completeOidc = async (
+  request: Request,
+  value: unknown,
+  authenticateLink: () => Promise<AuthenticatedSession>,
+) => {
   const input = exactRecord(value, ["id", "response"]);
   const id = identifier(input.id);
   const params = new URLSearchParams(boundedText(input.response, 12288));
@@ -195,9 +207,14 @@ export const completeOidc = async (request: Request, value: unknown) => {
   const browser = parseCookie(request, cookieName());
   if (browser?.length !== 43 || params.getAll("state").length !== 1) return reject();
   const { rows } = await withDatabaseTransaction((client) =>
-    client.query<{ revision: string; nonce: string; verifier: string }>(
+    client.query<{
+      revision: string;
+      nonce: string;
+      verifier: string;
+      link_session_id: string | null;
+    }>(
       `DELETE FROM oidc_flows WHERE state_hash=$1 AND browser_hash=$2 AND provider_id=$3 AND expires_at>clock_timestamp()
- RETURNING revision,nonce,verifier`,
+ RETURNING revision,nonce,verifier,link_session_id`,
       [digestToken(state), digestToken(browser), id],
     ),
   );
@@ -205,7 +222,13 @@ export const completeOidc = async (request: Request, value: unknown) => {
   if (!flow || params.has("error") || params.getAll("code").length !== 1) return reject();
   const provider = await findProvider(id);
   if (provider.revision !== flow.revision) return reject();
+  const session = flow.link_session_id ? await authenticateLink() : null;
+  if (session && session.sessionId !== flow.link_session_id) return reject();
   const account = await exchangeCode(provider, params, { ...flow, state });
+  if (session) {
+    await connectIdentity(session, provider, account);
+    return "connected" as const;
+  }
   return signInFederated(provider, account);
 };
 

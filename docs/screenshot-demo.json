@@ -5,8 +5,8 @@
     "featured": true,
     "title": "Account sign in",
     "file": "demo-authentication.png",
-    "description": "Sign in with a local organization account using a centered heading and logically aligned email and password fields.",
-    "capabilities": ["Email and password", "Centered heading", "Local authentication"]
+    "description": "Sign in with an email and password or choose an OIDC provider enabled by the organization.",
+    "capabilities": ["Email and password", "OIDC providers", "Product logos"]
   },
   {
     "id": "administration-users",

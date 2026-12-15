@@ -157,6 +157,9 @@ test("@regression @authentication reviews password signup and manages OIDC witho
     });
   try {
     expect((await register(email)).ok()).toBe(false);
+    expect(await readAdmin(page)).toMatchObject({
+      enrollment: { manual: false, approval: true, providers: [], requests: [] },
+    });
     await openAdministration(page);
     const tab = page.getByRole("tab", { name: "Registration" });
     await tab.click();
@@ -169,35 +172,53 @@ test("@regression @authentication reviews password signup and manages OIDC witho
       .poll(async () => (await (await applicant.request.get("/api/auth/status")).json()).manual)
       .toBe(true);
     await panel.getByRole("button", { name: "Add OIDC provider" }).click();
-    const form = panel.locator("form");
+    const form = page.getByRole("dialog").locator("form");
+    const redirect = await form.getByLabel("Redirect URI").inputValue();
+    expect(redirect).toMatch(/\/oidc\/callback\/[0-9a-f-]{36}$/u);
+    for (const [product, clue] of [
+      ["Authentik", "strict redirect URI"],
+      ["Authelia", "response_modes"],
+      ["Logto", "ES384"],
+      ["Auth0", "Allowed Callback URLs"],
+      ["Custom OIDC", "HTTPS issuer"],
+      ["Keycloak", "Standard flow"],
+    ] as const) {
+      await form.getByRole("button", { name: product, exact: true }).click();
+      await expect(form).toContainText(clue);
+      await expect(form.getByLabel("Redirect URI")).toHaveValue(redirect);
+    }
+    await expect(form.getByLabel("Groups claim")).toHaveCount(0);
+    await expect(form.getByLabel("Additional scopes")).toHaveValue("");
+    await expect(form).toContainText("New users start as Employees.");
     await form.getByLabel("Name", { exact: true }).fill("Example identity");
     await form.getByLabel("Issuer URL").fill("https://id.example.test");
     await form.getByLabel("Client ID").fill("example-client");
     const secret = crypto.randomUUID();
     await form.getByLabel("Client secret").fill(secret);
-    await form.getByRole("button", { name: "Add group rule" }).click();
-    await form.getByLabel("Group", { exact: true }).fill("staff");
     await form.getByRole("checkbox", { name: "Enable provider" }).click();
     await form.getByRole("button", { name: "Save", exact: true }).click();
     await expect(form).toHaveCount(0);
     const settings = async () => (await (await page.request.get("/api/admin")).json()).enrollment;
     const saved = await settings();
     expect(JSON.stringify(saved)).not.toContain(secret);
-    expect(saved.providers[0].hasSecret).toBe(true);
-    expect(saved.providers[0].rules[0].group).toBe("staff");
+    expect(saved.providers[0]).toMatchObject({ hasSecret: true, preset: "keycloak", redirect });
+    expect(saved.providers[0]).not.toHaveProperty("rules");
+    expect(saved.providers[0]).not.toHaveProperty("fallback");
     await panel.getByRole("button", { name: "Edit", exact: true }).click();
     await expect(form.getByLabel("Client secret")).toHaveValue("");
-    await form.getByLabel("Additional scopes").fill("groups");
+    await form.getByLabel("Additional scopes").fill("profile");
     await form.getByRole("button", { name: "Save", exact: true }).click();
     await expect(form).toHaveCount(0);
     const updated = await settings();
     expect(updated.providers[0]).toMatchObject({
       hasSecret: true,
-      scopes: "groups",
+      scopes: "profile",
       enabled: true,
     });
     const options = await (await applicant.request.get("/api/auth/status")).json();
-    expect(options.providers).toEqual([{ id: saved.providers[0].id, name: "Example identity" }]);
+    expect(options.providers).toEqual([
+      { id: saved.providers[0].id, name: "Example identity", preset: "keycloak" },
+    ]);
     await applicant.goto("/");
     await expect(
       applicant.getByRole("button", { name: "Continue with Example identity" }),
@@ -238,6 +259,27 @@ test("@regression @authentication reviews password signup and manages OIDC witho
       data: { type: "registration.policy", manual: true, approval: false },
     });
     expect(denied.status()).toBe(404);
+    expect(
+      (
+        await applicant.request.post("/api/auth/methods", {
+          headers: mutationHeaders(),
+          data: { action: "disconnect", id: saved.providers[0].id, password },
+        })
+      ).status(),
+    ).toBe(403);
+    const methods = await (await applicant.request.get("/api/auth/methods")).json();
+    expect(methods.methods).toEqual([{ ...options.providers[0], connected: false, enabled: true }]);
+    await applicant.reload({ waitUntil: "domcontentloaded" });
+    await applicant.locator('[data-demo-id="account-menu"]').click();
+    await applicant.getByRole("button", { name: "Sign-in methods" }).click();
+    const methodsDialog = applicant.getByRole("dialog", { name: "Sign-in methods" });
+    await expect(methodsDialog).toContainText(email);
+    await methodsDialog.getByRole("button", { name: "Connect", exact: true }).click();
+    await expect(methodsDialog).toContainText("Example identity");
+    await methodsDialog.getByLabel("Current password").fill("Incorrect password for testing");
+    await methodsDialog.getByRole("button", { name: "Continue" }).click();
+    await expect(methodsDialog.getByRole("alert")).toHaveText("Check your password and try again.");
+    await applicant.keyboard.press("Escape");
     const rejected = "rejected.signup@example.test";
     await register(rejected);
     const next = await settings();

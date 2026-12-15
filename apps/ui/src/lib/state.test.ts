@@ -55,6 +55,20 @@ const populatedStore = () => {
 };
 
 describe("OrgToolsState", () => {
+  test("loads provisioned Employees with redacted identities only in authorized projections", () => {
+    const { store } = populatedStore();
+    const state = store.createOrgToolsState();
+    const employee = state.organization.employees[0];
+    if (!employee) throw new Error("Missing employee");
+    Object.assign(employee, { firstName: "", lastName: "", username: null, email: null });
+    state.organization.employees.push({ ...employee, id: uuid(739) });
+    expect(() => parseOrgToolsState(state)).toThrow("invalid Employee");
+    store.loadOrgToolsState(state, null, null, "projection");
+    expect(store.createOrgToolsState().organization.employees).toHaveLength(2);
+    state.organization.employees[1] = { ...employee };
+    expect(() => parseOrgToolsState(state, "projection")).toThrow("duplicate Employee IDs");
+  });
+
   test("accepts exactly the six supported interface locales", () => {
     for (const locale of ["ar", "en", "es", "fr", "ru", "zh"] as const) {
       expect(parseOrgToolsState(createBlankOrgToolsState("system", locale)).ui.locale).toBe(locale);

@@ -18,8 +18,11 @@ responses before serialization. UI hiding is never treated as enforcement.
 Production deployments must use HTTPS through a reverse proxy, protect `.env` and external storage
 paths, keep PostgreSQL off public networks, and retain tested encrypted backups. Use the local interactive Super Administrator recovery command when necessary.
 Optional OIDC sign-in delegates authentication to trusted issuers chosen by a Super Administrator.
-Only enable providers whose verified email namespace and group claims you trust for this
-organization. Require MFA there if needed. There is no SCIM or email password reset.
+Only enable providers whose verified email namespace you trust for this
+organization. Require MFA there if needed. Users may connect multiple trusted identities to one
+profile and set an initial password within five minutes of a provider login. Disable the account
+locally to revoke every method. Treat all providers linked to privileged accounts as privileged
+authentication systems. There is no SCIM or email password reset.
 
 Keep registration approval enabled unless everyone who can reach a registration method may
 read organization data. Manually verify password applicants through a trusted channel before

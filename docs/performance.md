@@ -25,7 +25,8 @@ Alternate image-export projections reuse this cache, return one View, and use a 
 browser cache keyed by account, View, optional root Unit, and both revisions. In-flight work is
 cancelled when the selected account or either revision changes.
 
-OIDC uses indexed provider/subject and email lookups. External exchanges run outside database
+OIDC uses indexed provider/subject, account/provider and email lookups. The profile requests
+its provider list on demand. An Authelia exchange can make one additional UserInfo request. External exchanges run outside database
 transactions, with an eight-second timeout and 512 KiB response limit per request. Only creation of
 a missing Employee requires parsing the organization. Administration presents the oldest 200 pending
 requests, advancing as each is resolved.

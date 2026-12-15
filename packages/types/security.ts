@@ -148,20 +148,33 @@ export type Role = {
   systemKey: SystemRoleKey | null;
 };
 
+export const PROVIDER_PRESETS = [
+  "authentik",
+  "authelia",
+  "logto",
+  "keycloak",
+  "auth0",
+  "custom",
+] as const;
+export type ProviderPreset = (typeof PROVIDER_PRESETS)[number];
+export type ProviderLabel = { id: string; name: string; preset: ProviderPreset };
+export type SignInMethod = ProviderLabel & {
+  connected: boolean;
+  enabled: boolean;
+};
+
 export type SignInOptions = {
   manual: boolean;
   approval: boolean;
-  providers: { id: string; name: string }[];
+  providers: ProviderLabel[];
 };
 
 export type ProviderSettings = {
+  preset: ProviderPreset;
   name: string;
   issuer: string;
   client_id: string;
-  groups_claim: string;
   scopes: string;
-  fallback: RoleId;
-  rules: { group: string; roleId: RoleId }[];
 };
 
 export type EnrollmentSettings = {
@@ -179,7 +192,6 @@ export type EnrollmentSettings = {
     first_name: string;
     last_name: string;
     provider_id: string | null;
-    role_id: RoleId;
     created_at: string;
   }[];
 };
@@ -197,7 +209,7 @@ export type Account = {
 };
 
 export type AccountSummary = Omit<Account, "directGrants"> & {
-  federated?: boolean;
+  hasPassword?: boolean;
   directGrants: PermissionGrant[];
   effectiveGrants: PermissionGrant[];
   roleName: string;

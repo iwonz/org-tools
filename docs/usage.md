@@ -12,8 +12,24 @@ deactivation, an administrative password reset or session revocation, and Restor
 sessions immediately. After an upgrade, the next successful authenticated request aligns an older
 browser cookie with the remaining fixed lifetime, so another sign-in is not required. A temporary
 password always opens a mandatory password-change form before organization data becomes available.
-The account menu changes the current password or signs out. For a Super Administrator it also opens
-Administration.
+The account menu opens sign-in methods, changes the current password or signs out. For a Super
+Administrator it also opens Administration.
+
+### Sign-in methods
+
+1. Sign in to the existing profile. Open **Account menu → Sign-in methods**. If you first joined
+   through OIDC, set an initial password within five minutes of signing in. Sign in again if the
+   window has expired. This does not enable password registration for anyone else.
+2. Choose **Connect** beside an enabled provider. Confirm your current Org Tools password and
+   complete sign-in at the provider using the same verified email shown in the dialog.
+3. Repeat for other providers. Each provider can supply one identity for this account. You keep
+   your email, password, Employee, permissions and UI preferences. An ordinary sign-in with a
+   matching address cannot take over an existing profile.
+4. Choose **Disconnect** and confirm your password to remove any connected provider. Changing
+   sign-in methods ends your other sessions.
+
+The account retains the same role and direct grants across all sign-in methods. Providers
+authenticate users. A Super Administrator manages their permissions in **Administration → Users**.
 
 ## Navigation and access
 
@@ -60,7 +76,13 @@ Org Tools does not send email or check mailbox ownership. Approve to activate or
 the request. Pending users have no access. Changing the switches leaves existing requests pending.
 After approval, the applicant signs in again. Activation links the unclaimed Employee with the same
 normalized email or creates a card with the supplied names and email. Existing accounts are never
-merged automatically. Password signup grants the Employee role.
+merged automatically. Both registration methods grant the Employee role. Select **Users → Edit** to
+change the role after activation. Set a local password before promoting an account to Super
+Administrator to keep local recovery available.
+
+The upgrade preserves existing account roles, links, passwords and grants. It removes group
+mapping settings and drops proposed roles from pending requests. Review existing provider scopes
+and remove any previously configured group or role scopes that you no longer need.
 
 **Turning off approval while password registration is open lets anyone who can reach the site
 read Employee-visible data.** An unverified signup cannot claim an existing card in this mode.
@@ -68,27 +90,33 @@ Enable review and ask the person to reapply or create the account yourself.
 
 ### Configure an OIDC provider
 
-1. Register a confidential web client with a trusted issuer. Require authorization code flow,
-   S256 PKCE, fragment response mode, client secret Basic authentication and a signed RS256 ID
-   token. Use HTTPS discovery with authorization, token and JWKS endpoints on the issuer origin.
-2. Select **Add OIDC provider**, enter the display name, exact issuer URL and client ID. Save
-   with **Enable provider** unchecked. Copy the displayed redirect URI verbatim to that client.
-   Each issuer has its own callback. The issuer is fixed after creation.
+1. In **Administration → Registration**, select **Add OIDC provider**. Choose a preset from
+   the table below. Copy the redirect URI from the dialog to the new client before saving.
+   Each draft has its own callback. Cancelling discards that URI.
+2. Register a confidential web client with a trusted issuer. Use authorization code flow,
+   S256 PKCE, fragment response mode and client secret Basic authentication. Choose RS256
+   for ID tokens or ES384 for the Logto preset. Use HTTPS discovery with all endpoints on
+   the issuer origin. Enter the name, exact issuer URL and client ID. The issuer is fixed
+   after creation.
 3. Configure the ID token to include a stable subject, email and boolean `email_verified: true`.
-   Given and family names are optional. For role mapping, provide a top-level array of group
-   strings in the ID token. Set **Groups claim** to its key (default `groups`). Additional
-   scopes are space-separated. Org Tools already requests `openid email profile`.
-4. Select a fallback (initially Employee). Add optional exact, case-sensitive group rules.
-   The first matching rule wins. Missing groups, an empty list or no match selects the fallback.
-   The Super Administrator role is unavailable. Restrict which users may access the client at
-   the issuer because the fallback admits users without a group.
-5. Edit the provider, enter its client secret, enable it and save. Test in a private window.
+   Given and family names are optional. Org Tools requests `openid email profile`.
+   Additional scopes are space-separated. No group claim is required. Control who can use
+   this application at the issuer, especially when registration approval is off.
+4. Enter the client secret, enable the provider and save. Test in a private window.
    Keep a local Super Administrator available. Saving changes signs out that provider's users.
-   Disable a provider to stop access. Delete it only when no requests or accounts refer to it.
+   Disable a provider to block that method. Delete it only when no requests or accounts refer to it.
 
-Roles refresh at each OIDC login. Access granted directly by administrators remains in effect.
-Changes at the issuer between sign-ins do not end local sessions. Revoke sessions or deactivate
-the account locally for immediate removal. Provider accounts cannot use a password or reset one.
+| Preset | Setup details |
+| --- | --- |
+| [Authentik](https://docs.goauthentik.io/add-secure-apps/providers/oauth2/) | Use the per-application issuer ending in `/application/o/<slug>/`, a signing key, strict redirect matching and a [verified email mapping](https://docs.goauthentik.io/add-secure-apps/providers/oauth2/verify-email-address/). |
+| [Authelia](https://www.authelia.com/configuration/identity-providers/openid-connect/clients/) | Allow `fragment` in `response_modes`. Store the secret hash in Authelia and the original secret here. Missing profile claims can come from [UserInfo](https://www.authelia.com/integration/openid-connect/openid-connect-1.0-claims/) with the same subject. |
+| [Logto](https://docs.logto.io/quick-starts/go) | Create a Traditional Web app, use the `/oidc` issuer and ES384. Enable email verification. |
+| [Keycloak](https://www.keycloak.org/docs/latest/server_admin/index.html) | Create an OIDC client in the realm, enable client authentication, standard flow and email verification. |
+| [Auth0](https://auth0.com/docs/get-started/applications/application-settings) | Use a Regular Web Application with Basic client authentication and an exact allowed callback URL. |
+| Custom OIDC | Use the exact issuer from the discovery document and the claims described above. |
+
+Access granted directly by administrators remains in effect. Changes at the issuer between
+sign-ins do not end local sessions. Deactivate the account locally to block all sign-in methods.
 A changed email must be reconciled by a Super Administrator. Rotate the client secret by entering
 a replacement. Re-enter it after changing the application database password or restoring a Backup.
 

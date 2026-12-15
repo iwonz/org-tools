@@ -3,6 +3,7 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { HiOutlineArrowPath, HiOutlineLockClosed } from "react-icons/hi2";
 import { requestJson, useAuth } from "@/components/auth-context";
+import { ProviderLogo } from "@/components/provider-brand";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -317,6 +318,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
                 disabled={pending}
                 onClick={() => start(provider.id)}
               >
+                <ProviderLogo preset={provider.preset} />
                 <span className="truncate">
                   {t("Continue with {provider}", { provider: provider.name })}
                 </span>

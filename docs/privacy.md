@@ -11,12 +11,14 @@ The browser does not persist organization snapshots in cookies, local storage, I
 Storage, service workers, or browser files. A session cookie contains only an opaque random token.
 Theme and locale are the only non-sensitive browser preferences outside PostgreSQL.
 
-A selected OIDC sign-in redirects the browser to the configured issuer. Only this explicit action
-permits discovery, code exchange and key retrieval. No local password, organization data or session
+OIDC sign-in or explicit account linking redirects the browser to the configured issuer. Only
+these actions permit discovery, code exchange, key retrieval and optional Authelia UserInfo. No local password, organization data or session
 is sent. Verified email and subject identify the applicant, given and family names can initialize a
-card, and group membership resolves one role. Raw tokens and group lists are discarded. Only Super
+card, and group claims are ignored. Raw tokens are discarded. Only Super
 Administrators can view pending requests. Rejection deletes the request and any stored password hash.
-Encrypted Backup excludes provider credentials and transient login state.
+The browser receives preset names and local logos. Only the owner sees their connection status.
+The profile API omits subjects, client IDs, configuration and secrets. Encrypted Backup retains
+identity links and excludes provider credentials and transient login state.
 
 ## Access boundary
 

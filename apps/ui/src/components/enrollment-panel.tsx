@@ -1,271 +1,252 @@
 "use client";
 
-import type { EnrollmentSettings, ProviderSettings } from "@org-tools/types";
+import type { EnrollmentSettings, ProviderPreset, ProviderSettings } from "@org-tools/types";
+import { PROVIDER_PRESETS } from "@org-tools/types/security";
 import { useId, useState } from "react";
-import { HiOutlineArrowUp, HiOutlineTrash } from "react-icons/hi2";
+import { HiOutlineCheck, HiOutlineClipboardDocument, HiOutlinePlus } from "react-icons/hi2";
+import { ProviderLogo, ProviderName, providerGuides } from "@/components/provider-brand";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { useUiText } from "@/i18n/use-ui-text";
 
-type Role = { id: string; name: string; system_key: string | null };
-type Draft = Omit<ProviderSettings, "rules"> & {
-  rules: (ProviderSettings["rules"][number] & { key: string })[];
-};
 type Provider = EnrollmentSettings["providers"][number];
-type Controls = { busy: boolean; roles: Role[]; command: (data: object) => Promise<object | null> };
-
-function RoleMenu({
-  label,
-  value,
-  onChange,
-  roles,
-}: {
-  label: string;
-  value: string;
-  onChange: (id: string) => void;
-  roles: Role[];
-}) {
-  const t = useUiText();
-  return (
-    <Select value={value} onValueChange={onChange}>
-      <SelectTrigger className="w-full min-w-0" aria-label={label}>
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {roles.map((role) => (
-          <SelectItem key={role.id} value={role.id}>
-            {role.system_key === "employee"
-              ? t("Employee")
-              : role.system_key === "manager"
-                ? t("Manager")
-                : role.name}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  );
-}
+type Controls = { busy: boolean; command: (data: object) => Promise<object | null> };
 
 function ProviderForm({
   provider,
-  roles,
   busy,
   command,
   close,
 }: Controls & { provider: Provider | null; close: () => void }) {
   const t = useUiText();
   const prefix = useId();
+  const [id] = useState(() => provider?.id ?? crypto.randomUUID());
+  const redirect = provider?.redirect ?? `${window.location.origin}/oidc/callback/${id}`;
+  const [copied, setCopied] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [enabled, setEnabled] = useState(provider?.enabled ?? false);
   const [secret, setSecret] = useState("");
   const [confirm, setConfirm] = useState(false);
-  const [settings, setSettings] = useState<Draft>(() => ({
+  const [settings, setSettings] = useState<ProviderSettings>(() => ({
+    preset: provider?.preset ?? "custom",
     name: provider?.name ?? "",
     issuer: provider?.issuer ?? "",
     client_id: provider?.client_id ?? "",
     scopes: provider?.scopes ?? "",
-    groups_claim: provider?.groups_claim ?? "groups",
-    fallback: provider?.fallback ?? roles.find((role) => role.system_key === "employee")?.id ?? "",
-    rules: provider?.rules.map((rule) => ({ ...rule, key: crypto.randomUUID() })) ?? [],
   }));
-  const changeRules = (rules: Draft["rules"]) => setSettings({ ...settings, rules });
-  const changeRule = (index: number, patch: Partial<ProviderSettings["rules"][number]>) =>
-    changeRules(settings.rules.map((r, i) => (index === i ? { ...r, ...patch } : r)));
-  const moveUp = (index: number) => {
-    const next = settings.rules.slice();
-    const [item] = next.splice(index, 1);
-    if (item) next.splice(index - 1, 0, item);
-    changeRules(next);
+  const guide = providerGuides[settings.preset];
+  const choose = (preset: ProviderPreset) => {
+    if (settings.preset === preset) return;
+    setSettings({
+      ...settings,
+      preset,
+      name:
+        !settings.name || settings.name === guide.name
+          ? preset === "custom"
+            ? ""
+            : providerGuides[preset].name
+          : settings.name,
+    });
   };
   const save = async (value: object) => {
+    setFailed(false);
     if (await command(value)) {
       setSecret("");
       close();
-    }
+    } else setFailed(true);
   };
   const fields = [
     ["name", "Name", 80],
     ["issuer", "Issuer URL", 512],
     ["client_id", "Client ID", 256],
     ["scopes", "Additional scopes", 256],
-    ["groups_claim", "Groups claim", 256],
   ] as const;
   return (
-    <form
-      className="grid gap-4 rounded-lg border border-border p-4"
-      onSubmit={(event) => {
-        event.preventDefault();
-        void save({
-          type: "provider.save",
-          id: provider?.id ?? null,
-          settings: {
-            ...settings,
-            rules: settings.rules.map(({ group, roleId }) => ({ group, roleId })),
-          },
-          secret,
-          enabled,
-        });
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !busy) close();
       }}
     >
-      <h3 className="font-semibold">{provider?.name ?? t("Add OIDC provider")}</h3>
-      {provider && (
-        <div className="grid gap-1.5">
-          <Label htmlFor={`${prefix}redirect`}>{t("Redirect URI")}</Label>
-          <Input
-            dir="ltr"
-            id={`${prefix}redirect`}
-            value={provider.redirect}
-            readOnly
-            onFocus={(event) => event.target.select()}
-          />
-        </div>
-      )}
-      <div className="grid gap-4 md:grid-cols-2">
-        {fields.map(([key, label, max]) => (
-          <div key={key} className="grid gap-1.5">
-            <Label htmlFor={prefix + key}>{t(label)}</Label>
-            <Input
-              id={prefix + key}
-              dir={key === "name" ? "auto" : "ltr"}
-              maxLength={max}
-              required={key !== "scopes"}
-              type={key === "issuer" ? "url" : "text"}
-              readOnly={key === "issuer" && !!provider}
-              value={settings[key]}
-              onChange={(event) => setSettings({ ...settings, [key]: event.target.value })}
-            />
-          </div>
-        ))}
-        <div className="grid gap-1.5">
-          <Label htmlFor={`${prefix}secret`}>{t("Client secret")}</Label>
-          <Input
-            type="password"
-            autoComplete="new-password"
-            id={`${prefix}secret`}
-            maxLength={2048}
-            required={
-              (enabled && !provider?.hasSecret) ||
-              (!!provider && settings.client_id !== provider.client_id)
-            }
-            placeholder={provider?.hasSecret ? t("Leave blank to keep the current secret") : ""}
-            value={secret}
-            onChange={(event) => setSecret(event.target.value)}
-          />
-        </div>
-      </div>
-      <div className="grid gap-1.5 md:max-w-sm">
-        <Label>{t("Fallback role")}</Label>
-        <RoleMenu
-          roles={roles}
-          label={t("Fallback role")}
-          value={settings.fallback}
-          onChange={(fallback) => setSettings({ ...settings, fallback })}
-        />
-      </div>
-      <div className="grid gap-2">
-        <p className="text-sm text-muted-foreground">
-          {t("The first matching group sets the role. Otherwise the fallback applies.")}
-        </p>
-        {settings.rules.map((rule, i) => (
-          <div
-            key={rule.key}
-            className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto] gap-2 items-center"
-          >
-            <Input
-              aria-label={t("Group")}
-              placeholder={t("Group")}
-              value={rule.group}
-              maxLength={256}
-              required
-              onChange={(event) => changeRule(i, { group: event.target.value })}
-            />
-            <RoleMenu
-              roles={roles}
-              label={t("Role")}
-              value={rule.roleId}
-              onChange={(roleId) => changeRule(i, { roleId })}
-            />
-            <Button
-              type="button"
-              disabled={!i}
-              variant="ghost"
-              aria-label={t("Move rule up")}
-              onClick={() => moveUp(i)}
-            >
-              <HiOutlineArrowUp />
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              aria-label={t("Remove")}
-              onClick={() => changeRules(settings.rules.filter((_, j) => j !== i))}
-            >
-              <HiOutlineTrash />
-            </Button>
-          </div>
-        ))}
-        <Button
-          type="button"
-          variant="secondary"
-          className="justify-self-start"
-          disabled={settings.rules.length >= 64}
-          onClick={() =>
-            changeRules([
-              ...settings.rules,
-              { key: crypto.randomUUID(), group: "", roleId: settings.fallback },
-            ])
-          }
+      <DialogContent className="max-w-3xl">
+        <form
+          className="flex max-h-[90dvh] min-w-0 flex-col"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void save({
+              type: "provider.save",
+              id,
+              create: !provider,
+              settings,
+              secret,
+              enabled,
+            });
+          }}
         >
-          {t("Add group rule")}
-        </Button>
-      </div>
-      <Label className="flex items-center gap-2 leading-snug">
-        <Checkbox checked={enabled} onCheckedChange={(value) => setEnabled(value === true)} />
-        {t("Enable provider")}
-      </Label>
-      <p className="text-sm text-muted-foreground">
-        {t(
-          provider
-            ? "Saving signs out users of this provider."
-            : "Save first to get the redirect URI.",
-        )}
-      </p>
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={busy}>
-          {t("Save")}
-        </Button>
-        <Button type="button" variant="secondary" onClick={close}>
-          {t("Cancel")}
-        </Button>
-        {provider && (
-          <Button
-            type="button"
-            className="ms-auto"
-            disabled={busy}
-            variant="ghost"
-            onClick={() =>
-              confirm ? void save({ type: "provider.delete", id: provider.id }) : setConfirm(true)
-            }
-          >
-            {t(confirm ? "Confirm deletion" : "Delete")}
-          </Button>
-        )}
-      </div>
-    </form>
+          <DialogHeader>
+            <DialogTitle>{provider ? t("Edit provider") : t("Add OIDC provider")}</DialogTitle>
+            <DialogDescription>
+              {t("Choose a provider and register this application in its console.")}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogBody className="grid gap-4 overflow-y-auto border-y border-border">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {PROVIDER_PRESETS.map((preset) => (
+                <Button
+                  key={preset}
+                  type="button"
+                  variant="secondary"
+                  aria-pressed={settings.preset === preset}
+                  className="h-11 justify-start gap-2 border border-transparent px-2 aria-pressed:border-signal aria-pressed:bg-signal/10"
+                  onClick={() => choose(preset)}
+                >
+                  <ProviderLogo preset={preset} />
+                  <span className="truncate">
+                    <ProviderName preset={preset} />
+                  </span>
+                  {settings.preset === preset && (
+                    <HiOutlineCheck className="ms-auto shrink-0 text-signal" />
+                  )}
+                </Button>
+              ))}
+            </div>
+            <div className="grid gap-2 rounded-lg bg-muted/50 p-3 text-sm" aria-live="polite">
+              <p className="font-semibold">{guide.name}</p>
+              <ol className="list-decimal space-y-1 ps-5 break-words">
+                <li>{t(guide.setup)}</li>
+                <li>
+                  {t(
+                    "Use code flow with S256 PKCE, fragment response mode and client_secret_basic.",
+                  )}
+                </li>
+                <li>{t(guide.claims)}</li>
+              </ol>
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor={`${prefix}redirect`}>{t("Redirect URI")}</Label>
+              <div className="flex gap-2">
+                <Input
+                  dir="ltr"
+                  id={`${prefix}redirect`}
+                  value={redirect}
+                  readOnly
+                  onFocus={(event) => event.target.select()}
+                />
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(redirect);
+                      setCopied(true);
+                    } catch {
+                      document.getElementById(`${prefix}redirect`)?.focus();
+                    }
+                  }}
+                >
+                  {copied ? <HiOutlineCheck /> : <HiOutlineClipboardDocument />}
+                  {t(copied ? "Copied" : "Copy")}
+                </Button>
+              </div>
+            </div>
+            <div className="grid gap-4 md:grid-cols-2">
+              {fields.map(([key, label, max]) => (
+                <div key={key} className="grid gap-1.5">
+                  <Label htmlFor={prefix + key}>{t(label)}</Label>
+                  <Input
+                    id={prefix + key}
+                    dir={key === "name" ? "auto" : "ltr"}
+                    placeholder={key === "issuer" ? guide.issuer : ""}
+                    maxLength={max}
+                    required={key !== "scopes"}
+                    type={key === "issuer" ? "url" : "text"}
+                    readOnly={key === "issuer" && !!provider}
+                    value={settings[key]}
+                    onChange={(event) => setSettings({ ...settings, [key]: event.target.value })}
+                  />
+                </div>
+              ))}
+              <div className="grid gap-1.5">
+                <Label htmlFor={`${prefix}secret`}>{t("Client secret")}</Label>
+                <Input
+                  type="password"
+                  autoComplete="new-password"
+                  id={`${prefix}secret`}
+                  maxLength={2048}
+                  required={
+                    (enabled && !provider?.hasSecret) ||
+                    (!!provider && settings.client_id !== provider.client_id)
+                  }
+                  placeholder={
+                    provider?.hasSecret ? t("Leave blank to keep the current secret") : ""
+                  }
+                  value={secret}
+                  onChange={(event) => setSecret(event.target.value)}
+                />
+              </div>
+            </div>
+            <p className="text-sm text-muted-foreground">
+              {t(
+                "New users start as Employees. A Super Administrator can change their role in Users.",
+              )}
+            </p>
+            <Label className="flex items-center gap-2 leading-snug">
+              <Checkbox checked={enabled} onCheckedChange={(value) => setEnabled(value === true)} />
+              {t("Enable provider")}
+            </Label>
+            {provider && (
+              <p className="text-sm text-muted-foreground">
+                {t("Saving signs out users of this provider.")}
+              </p>
+            )}
+          </DialogBody>
+          {failed && (
+            <p role="alert" className="px-5 py-2 text-sm text-destructive">
+              {t("Check the settings and linked accounts, then try again.")}
+            </p>
+          )}
+          <DialogFooter className="flex-wrap">
+            <Button type="submit" disabled={busy}>
+              {t("Save")}
+            </Button>
+            <Button type="button" variant="secondary" onClick={close}>
+              {t("Cancel")}
+            </Button>
+            {provider && (
+              <Button
+                type="button"
+                className="ms-auto"
+                disabled={busy}
+                variant="ghost"
+                onClick={() =>
+                  confirm
+                    ? void save({ type: "provider.delete", id: provider.id })
+                    : setConfirm(true)
+                }
+              >
+                {t(confirm ? "Confirm deletion" : "Delete")}
+              </Button>
+            )}
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
 
 export function EnrollmentPanel({
   settings,
-  roles,
   command,
   busy,
 }: { settings: EnrollmentSettings } & Controls) {
@@ -309,7 +290,6 @@ export function EnrollmentPanel({
         )}
         {settings.requests.map((request) => {
           const provider = settings.providers.find((item) => item.id === request.provider_id);
-          const role = roles.find((item) => item.id === request.role_id);
           const decide = (approve: boolean) =>
             void command({ type: "registration.decide", id: request.id, approve });
           return (
@@ -323,7 +303,7 @@ export function EnrollmentPanel({
                   {request.first_name} {request.last_name}
                 </p>
                 <p className="text-muted-foreground">
-                  {provider?.name ?? t("Password")} · {role?.name}
+                  {provider?.name ?? t("Password")} · {t("Employee")}
                 </p>
               </div>
               <Button
@@ -348,11 +328,13 @@ export function EnrollmentPanel({
             disabled={editing !== undefined}
             onClick={() => setEditing(null)}
           >
+            <HiOutlinePlus />
             {t("Add OIDC provider")}
           </Button>
         </div>
         {settings.providers.map((provider) => (
           <div key={provider.id} className="flex items-center gap-3 border-t border-border pt-3">
+            <ProviderLogo preset={provider.preset} />
             <div className="min-w-0 flex-1 text-sm">
               <p className="font-medium">
                 {provider.name} · {t(provider.enabled ? "Active" : "Disabled")}
@@ -377,7 +359,6 @@ export function EnrollmentPanel({
           <ProviderForm
             provider={editing}
             command={command}
-            roles={roles.filter((role) => role.system_key !== "superAdmin")}
             busy={busy}
             close={() => setEditing(undefined)}
           />

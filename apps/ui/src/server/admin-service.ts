@@ -400,7 +400,7 @@ export class AdminService {
     const [accounts, roles, policies, audit, employees] = await Promise.all([
       this.pool.query(
         `SELECT a.id::text, a.email, a.employee_id::text, a.role_id::text, a.must_change_password,
-                a.provider_id, a.status, a.created_at, a.updated_at,
+                a.password_hash IS NOT NULL AS "hasPassword", a.status, a.created_at, a.updated_at,
                 COALESCE((SELECT jsonb_agg(jsonb_build_object('permission', permission, 'scope', scope)
                                            ORDER BY permission, scope)
                           FROM account_grants WHERE account_id = a.id), '[]'::jsonb) AS direct_grants
@@ -591,7 +591,7 @@ export class AdminService {
           system_key: string | null;
         }>(
           `SELECT a.employee_id::text, r.system_key FROM accounts a
-           JOIN roles r ON r.id = $1 WHERE a.id = $2 AND (a.provider_id IS NULL OR a.role_id = $1)`,
+           JOIN roles r ON r.id = $1 WHERE a.id = $2 AND (r.system_key IS DISTINCT FROM 'superAdmin' OR a.password_hash IS NOT NULL)`,
           [command.roleId, command.accountId],
         );
         if (
@@ -628,7 +628,7 @@ export class AdminService {
           );
       } else if (command.type === "user.password.reset") {
         const target = await client.query(
-          "SELECT 1 FROM accounts WHERE id = $1 AND provider_id IS NULL FOR UPDATE",
+          "SELECT 1 FROM accounts WHERE id = $1 AND password_hash IS NOT NULL FOR UPDATE",
           [command.accountId],
         );
         if (target.rowCount === 0) throw new AuthorizationDeniedError();
@@ -728,8 +728,6 @@ export class AdminService {
         const references = await client.query(
           `SELECT 1 FROM accounts WHERE role_id = $1
            UNION ALL SELECT 1 FROM role_grants WHERE role_id = $1
-           UNION ALL SELECT 1 FROM registrations WHERE role_id=$1
-           UNION ALL SELECT 1 FROM oidc_providers WHERE fallback=$1 OR rules @> jsonb_build_array(jsonb_build_object('roleId',$1::text))
            UNION ALL SELECT 1 FROM resource_policies
              WHERE read_audience @> jsonb_build_object('roleIds', jsonb_build_array($1::text))
                 OR write_audience @> jsonb_build_object('roleIds', jsonb_build_array($1::text))

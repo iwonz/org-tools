@@ -22,11 +22,20 @@ delay.
 
 [![Account sign in](screenshots/demo-authentication.png)](screenshots/demo-authentication.png)
 
-With the default registration policy and no enabled OIDC provider, sign in with email and password.
-The Registration tab in Administration controls password signup, pending requests and OIDC providers. The centered heading keeps
-the field labels and values aligned to logical start.
+The example shows email and password alongside three enabled OIDC providers.
+The Registration tab in Administration controls password signup, pending requests and OIDC providers.
+Inspect the provider dialog, its copyable callback and per-product instructions, and the Sign-in
+methods dialog in the account menu. Named providers show local product logos on all three surfaces.
+The login scenario decodes each logo before capture. The bounded raster comparison applies to
+individual icon boxes to accommodate small antialiasing differences.
+The Authentik, Authelia, Logto and Keycloak SVGs come from
+[Dashboard Icons](https://github.com/homarr-labs/dashboard-icons/tree/main/svg) with the
+[bundled license](../apps/ui/public/providers/LICENSE.txt). Auth0 and OpenID marks use Simple Icons
+through React Icons. Product names and marks belong to their owners and identify integrations.
 
-Capabilities: Email and password, Server session, Local authentication.
+The centered heading keeps the field labels and values aligned to logical start.
+
+Capabilities: Email and password, OIDC providers, Product logos.
 
 ## Administration
 

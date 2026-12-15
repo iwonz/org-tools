@@ -70,7 +70,10 @@ const normalizedEmail = (value: string | null): string | null => {
 
 const asNumber = (value: string | number): number => Number(value);
 
-const parseOrganizationState = (value: unknown): OrgToolsState => {
+const parseOrganizationState = (
+  value: unknown,
+  scope: "complete" | "projection" = "complete",
+): OrgToolsState => {
   if (typeof value !== "object" || value === null || Array.isArray(value)) throw new SyntaxError();
   const input = value as { employeeFieldDefinitions?: unknown; views?: unknown };
   if (!Array.isArray(input.views) || !Array.isArray(input.employeeFieldDefinitions))
@@ -114,7 +117,7 @@ const parseOrganizationState = (value: unknown): OrgToolsState => {
     ...structuredClone(defaultViewUi),
     viewId: view.id,
   }));
-  return parseOrgToolsState({ organization: value, ui: blank.ui });
+  return parseOrgToolsState({ organization: value, ui: blank.ui }, scope);
 };
 
 export const parseOrganizationDocument = (value: unknown): OrganizationDocument =>
@@ -263,8 +266,11 @@ export class OrganizationRepository {
     return parseDocumentRow(row);
   }
 
-  parseOrganization(value: unknown): OrganizationDocument {
-    return parseOrganizationDocument(value);
+  parseOrganization(
+    value: unknown,
+    scope: "complete" | "projection" = "complete",
+  ): OrganizationDocument {
+    return parseOrganizationState(value, scope).organization;
   }
 
   async readUi(accountId: AccountId): Promise<AccountUiState> {

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { SignInOptions } from "@org-tools/types";
+import type { ProviderLabel, SignInOptions } from "@org-tools/types";
 import type { PoolClient } from "pg";
 import {
   digestToken,
@@ -23,7 +23,6 @@ export type Application = {
   email: string;
   first_name: string;
   last_name: string;
-  role_id: string;
   provider_id: string | null;
   subject: string | null;
   password_hash: string | null;
@@ -32,8 +31,8 @@ export type Application = {
 export const signInOptions = async (): Promise<SignInOptions> => {
   const pool = getDatabasePool();
   const policy = await pool.query<Policy>("SELECT manual, approval FROM registration_policy");
-  const providers = await pool.query<{ id: string; name: string }>(
-    "SELECT id, name FROM oidc_providers WHERE enabled ORDER BY name,id",
+  const providers = await pool.query<ProviderLabel>(
+    "SELECT id, name, preset FROM oidc_providers WHERE enabled ORDER BY name,id",
   );
   return { ...readPolicy(policy.rows[0]), providers: providers.rows };
 };
@@ -49,7 +48,7 @@ export const lockPolicy = async (client: PoolClient) =>
       .rows[0],
   );
 
-export const rateLimitEnrollment = async (kind: "oidc" | "register", key?: string) => {
+export const rateLimitEnrollment = async (kind: "oidc" | "register" | "methods", key?: string) => {
   const allowed = await withDatabaseTransaction(async (client) => {
     if (!(await rateLimitBucket(client, `${kind}:instance`, 120, true))) return false;
     return (
@@ -82,7 +81,7 @@ export const enrollmentAudit = async (
   });
 
 const activate = async (client: PoolClient, request: Application, reviewed: boolean) => {
-  const { email, first_name, last_name, role_id, provider_id, subject, password_hash } = request;
+  const { email, first_name, last_name, provider_id, subject, password_hash } = request;
   await client.query("SELECT singleton FROM organization_documents WHERE singleton FOR UPDATE");
   const identity = await client.query<{ employee_id: string }>(
     "SELECT employee_id FROM employee_identities WHERE normalized_email=$1",
@@ -126,10 +125,16 @@ const activate = async (client: PoolClient, request: Application, reviewed: bool
   const id = randomUUID();
   await client.query(
     `INSERT INTO accounts
- (id,email,normalized_email,employee_id,role_id,password_hash,must_change_password,status,provider_id,subject)
- VALUES ($1,$2,$2,$3,$4,$5,FALSE,'active',$6,$7)`,
-    [id, email, employeeId, role_id, password_hash, provider_id, subject],
+ (id,email,normalized_email,employee_id,role_id,password_hash,must_change_password,status,sole_provider_id)
+ VALUES ($1,$2,$2,$3,$4,$5,FALSE,'active',$6)`,
+    [id, email, employeeId, EMPLOYEE_ROLE_ID, password_hash, provider_id],
   );
+  if (provider_id) {
+    await client.query(
+      "INSERT INTO account_identities(account_id,provider_id,subject) VALUES($1,$2,$3)",
+      [id, provider_id, subject],
+    );
+  }
   await client.query(
     "INSERT INTO account_ui_states(account_id,ui_json) SELECT $1,bootstrap_ui_json FROM organization_documents WHERE singleton",
     [id],
@@ -139,7 +144,7 @@ const activate = async (client: PoolClient, request: Application, reviewed: bool
 };
 
 const applyForAccount = async (client: PoolClient, request: Application, policy: Policy) => {
-  const { email, first_name, last_name, role_id, provider_id, subject, password_hash } = request;
+  const { email, first_name, last_name, provider_id, subject, password_hash } = request;
   const conflict = await client.query("SELECT 1 FROM accounts WHERE normalized_email=$1", [email]);
   if (conflict.rowCount) return null;
   const previous = await client.query<{
@@ -159,9 +164,9 @@ const applyForAccount = async (client: PoolClient, request: Application, policy:
   if (policy.approval) {
     const id = randomUUID();
     await client.query(
-      `INSERT INTO registrations (id,email,first_name,last_name,role_id,provider_id,subject,password_hash)
-    VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
-      [id, email, first_name, last_name, role_id, provider_id, subject, password_hash],
+      `INSERT INTO registrations (id,email,first_name,last_name,provider_id,subject,password_hash)
+    VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+      [id, email, first_name, last_name, provider_id, subject, password_hash],
     );
     await enrollmentAudit(client, "registration.request", [id]);
     return "pending";
@@ -194,7 +199,6 @@ export const registerPassword = async (value: unknown) => {
         last_name,
         password_hash,
         provider_id: null,
-        role_id: EMPLOYEE_ROLE_ID,
         subject: null,
       },
       policy,
@@ -232,30 +236,24 @@ export const signInFederated = async (provider: Provider, request: Application) 
     const { rows } = await client.query<{
       id: string;
       normalized_email: string;
-      role_id: string;
       status: string;
+      must_change_password: boolean;
     }>(
-      "SELECT id,normalized_email,role_id,status FROM accounts WHERE provider_id=$1 AND subject=$2 FOR UPDATE",
+      `SELECT a.id, a.normalized_email, a.status, a.must_change_password
+       FROM account_identities i JOIN accounts a ON a.id=i.account_id
+       WHERE i.provider_id=$1 AND i.subject=$2 FOR UPDATE OF a`,
       [provider.id, request.subject],
     );
     const account = rows[0];
     let id: string;
     if (account) {
-      if (account.normalized_email !== request.email || account.status !== "active")
+      if (
+        account.normalized_email !== request.email ||
+        account.status !== "active" ||
+        account.must_change_password
+      )
         throw new AuthenticationError("invalid_credentials");
       id = account.id;
-      if (account.role_id !== request.role_id) {
-        await client.query(
-          "UPDATE accounts SET role_id=$1,updated_at=clock_timestamp() WHERE id=$2",
-          [request.role_id, id],
-        );
-        await client.query(
-          "UPDATE sessions SET revoked_at=clock_timestamp() WHERE account_id=$1 AND revoked_at IS NULL",
-          [id],
-        );
-        await enrollmentAudit(client, "oidc.role", [id, request.role_id]);
-        await new OrganizationRepository().incrementSecurityRevision(client, "security");
-      }
     } else {
       const outcome = await applyForAccount(client, request, policy);
       if (!outcome) throw new AuthenticationError("invalid_credentials");

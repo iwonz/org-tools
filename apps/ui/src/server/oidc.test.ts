@@ -2,21 +2,16 @@ import { generateKeyPairSync, randomUUID, sign } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { parseAdminCommand } from "@/server/admin-service";
 import { authorizationUrl, exchangeCode } from "@/server/oidc";
-import { EMPLOYEE_ROLE_ID, MANAGER_ROLE_ID, SUPER_ADMIN_ROLE_ID } from "@/server/permissions";
-import { mappedRole, parseProviderSettings, sealSecret } from "@/server/provider-settings";
+import { SUPER_ADMIN_ROLE_ID } from "@/server/permissions";
+import { parseProviderSettings, sealSecret } from "@/server/provider-settings";
 
 const issuer = "https://login.example.test";
 const settings = {
+  preset: "custom" as const,
   issuer,
   name: "Example",
   client_id: "test-client",
-  groups_claim: "groups",
-  scopes: "groups",
-  fallback: EMPLOYEE_ROLE_ID,
-  rules: [
-    { group: "Managers", roleId: MANAGER_ROLE_ID },
-    { group: "Everyone", roleId: EMPLOYEE_ROLE_ID },
-  ],
+  scopes: "",
 };
 const flow = { nonce: randomUUID(), state: randomUUID(), verifier: randomUUID() + randomUUID() };
 const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
@@ -43,21 +38,19 @@ describe("OIDC enrollment", () => {
     vi.unstubAllEnvs();
   });
 
-  it("uses ordered rules and accepts absent groups", () => {
-    expect(mappedRole(settings, ["Everyone", "Managers"])).toBe(MANAGER_ROLE_ID);
-    for (const groups of [undefined, [], ["managers"], ["Other"]])
-      expect(mappedRole(settings, groups)).toBe(EMPLOYEE_ROLE_ID);
-    expect(() => mappedRole(settings, "Managers")).toThrow();
+  it("accepts a provider without role settings", () => {
+    expect(parseProviderSettings(settings)).toEqual(settings);
   });
 
-  it("rejects unsafe providers, ambiguous rules, elevated roles and extra privileges", () => {
+  it("rejects unsafe providers, obsolete group rules, elevated roles and extra privileges", () => {
     for (const change of [
+      { preset: "unknown" },
       { issuer: "http://login.example.test" },
       { issuer: `${issuer}?q=1` },
       { issuer: "https://user@login.example.test" },
       { fallback: SUPER_ADMIN_ROLE_ID },
       { rules: [{ group: "one", roleId: SUPER_ADMIN_ROLE_ID }] },
-      { rules: settings.rules.concat(settings.rules) },
+      { groups_claim: "groups" },
     ])
       expect(() => parseProviderSettings({ ...settings, ...change })).toThrow();
     expect(() =>
@@ -98,20 +91,40 @@ describe("OIDC enrollment", () => {
       authorization_endpoint: `${issuer}/authorize`,
       token_endpoint: `${issuer}/token`,
       jwks_uri: `${issuer}/keys`,
+      userinfo_endpoint: `${issuer}/userinfo`,
       response_types_supported: ["code"],
       subject_types_supported: ["public"],
       id_token_signing_alg_values_supported: ["RS256"],
     };
+    const elliptic = generateKeyPairSync("ec", { namedCurve: "secp384r1" });
+    let logto = false;
+    let infoSubject = claims.sub;
     vi.stubGlobal("fetch", async (url: string, options: RequestInit) => {
+      if (url === `${issuer}/userinfo`)
+        return Response.json({
+          sub: infoSubject,
+          email: claims.email,
+          email_verified: true,
+          groups: claims.groups,
+        });
       if (url === `${issuer}/.well-known/openid-configuration`) return Response.json(metadata);
+      const alg = logto ? "ES384" : "RS256";
       if (url === `${issuer}/keys`)
         return Response.json({
-          keys: [{ ...publicKey.export({ format: "jwk" }), kid: "test", alg: "RS256" }],
+          keys: [
+            {
+              ...(logto ? elliptic.publicKey : publicKey).export({ format: "jwk" }),
+              kid: "test",
+              alg,
+            },
+          ],
         });
       expect(url).toBe(`${issuer}/token`);
       expect(String(options.body)).toContain(`code_verifier=${flow.verifier}`);
-      const body = `${encode({ alg: "RS256", kid: "test" })}.${encode({ ...claims, ...changes })}`;
-      const signature = sign("RSA-SHA256", Buffer.from(body), privateKey);
+      const body = `${encode({ alg, kid: "test" })}.${encode({ ...claims, ...changes })}`;
+      const signature = logto
+        ? sign("sha384", Buffer.from(body), { key: elliptic.privateKey, dsaEncoding: "ieee-p1363" })
+        : sign("RSA-SHA256", Buffer.from(body), privateKey);
       if (corrupt) signature[0] = 1 ^ (signature[0] ?? 0);
       return Response.json({
         access_token: randomUUID(),
@@ -129,10 +142,12 @@ describe("OIDC enrollment", () => {
       exchangeCode(provider, new URLSearchParams({ state, code: "sample" }), flow);
     await expect(exchange()).resolves.toMatchObject({
       email: "taylor@example.test",
-      role_id: MANAGER_ROLE_ID,
       subject: "user",
       password_hash: null,
     });
+    expect(url.searchParams.get("scope")).toBe("openid email profile");
+    changes = { groups: "untrusted", role_id: SUPER_ADMIN_ROLE_ID };
+    expect(await exchange()).not.toHaveProperty("role_id");
     await expect(exchange(randomUUID())).rejects.toThrow();
     for (changes of [
       { email_verified: false },
@@ -142,6 +157,32 @@ describe("OIDC enrollment", () => {
       { exp: now - 600 },
     ])
       await expect(exchange()).rejects.toThrow();
+    changes = { email: undefined, email_verified: undefined, groups: undefined };
+    const authelia = () =>
+      exchangeCode(
+        { ...provider, preset: "authelia" },
+        new URLSearchParams({ state: flow.state, code: "sample" }),
+        flow,
+      );
+    await expect(authelia()).resolves.toMatchObject({
+      email: "taylor@example.test",
+      subject: "user",
+    });
+    infoSubject = "another";
+    await expect(authelia()).rejects.toThrow();
+    logto = true;
+    metadata.id_token_signing_alg_values_supported = ["ES384"];
+    changes = { groups: undefined, roles: ["Managers"] };
+    await expect(
+      exchangeCode(
+        { ...provider, preset: "logto" },
+        new URLSearchParams({ state: flow.state, code: "sample" }),
+        flow,
+      ),
+    ).resolves.toMatchObject({ email: "taylor@example.test", subject: "user" });
+    await expect(exchange()).rejects.toThrow();
+    logto = false;
+    metadata.id_token_signing_alg_values_supported = ["RS256"];
     changes = {};
     corrupt = true;
     await expect(exchange()).rejects.toThrow();

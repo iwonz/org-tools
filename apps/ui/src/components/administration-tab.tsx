@@ -43,7 +43,7 @@ import { PERMISSION_LABEL_KEYS, PERMISSION_SCOPE_LABEL_KEYS } from "@/i18n/secur
 import { useAppFormatter, useUiText } from "@/i18n/use-ui-text";
 
 type AdminAccount = {
-  provider_id: string | null;
+  hasPassword: boolean;
   direct_grants: PermissionGrant[];
   email: string;
   employee_id: string | null;
@@ -249,16 +249,18 @@ function UserEditor({
           <div className="grid gap-2 md:grid-cols-2">
             <div className="grid gap-1.5">
               <Label>{t("Role")}</Label>
-              <Select disabled={!!account.provider_id} onValueChange={setRoleId} value={roleId}>
+              <Select onValueChange={setRoleId} value={roleId}>
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {roles.map((role) => (
-                    <SelectItem key={role.id} value={role.id}>
-                      {role.name}
-                    </SelectItem>
-                  ))}
+                  {roles
+                    .filter((role) => account.hasPassword || role.system_key !== "superAdmin")
+                    .map((role) => (
+                      <SelectItem key={role.id} value={role.id}>
+                        {role.name}
+                      </SelectItem>
+                    ))}
                 </SelectContent>
               </Select>
             </div>
@@ -288,7 +290,7 @@ function UserEditor({
             >
               {t("Save")}
             </Button>
-            {!account.provider_id && (
+            {account.hasPassword && (
               <Button
                 onClick={() =>
                   void command({ accountId: account.id, type: "user.password.reset" }).then(
@@ -813,12 +815,7 @@ export function AdministrationTab() {
           </TabsTrigger>
         </TabsList>
         <TabsContent className="mt-5" value="registration">
-          <EnrollmentPanel
-            settings={data.enrollment}
-            roles={data.roles}
-            command={command}
-            busy={busy}
-          />
+          <EnrollmentPanel settings={data.enrollment} command={command} busy={busy} />
         </TabsContent>
         <TabsContent className="mt-5 grid gap-5" value="users">
           <section className="grid gap-4 rounded-lg border border-border p-4">

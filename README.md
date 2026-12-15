@@ -2,7 +2,7 @@
 
 Org Tools is a self-hosted organization editor for Employees, Units, staffing slots, visual
 structure, Calendar, and authorized data/image output. One installation serves one organization.
-Accounts use a password or configured OIDC provider. PostgreSQL stores organization, access, UI, session, and audit
+One profile can use [a password and several OIDC providers](docs/usage.md#sign-in-methods). PostgreSQL stores organization, access, UI, session, and audit
 data. The application sends no telemetry and loads no remote runtime assets.
 
 ## Run with Docker Compose
@@ -73,7 +73,7 @@ Neither check runs in the application or receives deployment data.
 ## Accounts and access
 
 The first account is a Super Administrator. **Administration** supports account creation,
-[registration review and OIDC group mapping](docs/usage.md#registration). Password signup starts
+[registration review and OIDC providers](docs/usage.md#registration). Password signup starts
 closed. Every ordinary account links to one Employee with the same email. Roles
 are reusable permission sets; direct grants can add permissions to one account. Manager scopes are
 derived from boss assignments in the system View and never arise automatically from the Employee

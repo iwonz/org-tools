@@ -377,15 +377,20 @@ export class OrgStore {
     return this.exportSession.excludedEmployeeIds;
   }
 
+  private stateScope: "complete" | "projection" = "complete";
+
   loadOrgToolsState(
     state: OrgToolsState,
     sourceFileName: string | null,
     sourceFileSizeBytes: number | null,
+    scope: "complete" | "projection" = "complete",
   ): void {
-    this.applyOrgToolsState(parseOrgToolsState(state), sourceFileName, sourceFileSizeBytes);
+    this.applyOrgToolsState(parseOrgToolsState(state, scope), sourceFileName, sourceFileSizeBytes);
+    this.stateScope = scope;
   }
 
   createBlankState(): void {
+    this.stateScope = "complete";
     this.applyOrgToolsState(createBlankOrgToolsState("system", this.locale), null, null);
   }
 
@@ -1571,10 +1576,13 @@ export class OrgStore {
   }
 
   createOrgToolsState(): OrgToolsState {
-    return parseOrgToolsState({
-      organization: this.createOrganizationState(),
-      ui: this.createDurableUiState(),
-    });
+    return parseOrgToolsState(
+      {
+        organization: this.createOrganizationState(),
+        ui: this.createDurableUiState(),
+      },
+      this.stateScope,
+    );
   }
 
   createOrganizationState(): OrgToolsState["organization"] {

@@ -1,13 +1,15 @@
 "use client";
 
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import {
   HiOutlineArrowRightOnRectangle,
   HiOutlineCog6Tooth,
   HiOutlineKey,
+  HiOutlineLink,
   HiOutlineUserCircle,
 } from "react-icons/hi2";
 import { useAuth } from "@/components/auth-context";
+import { SignInMethods } from "@/components/sign-in-methods";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -37,6 +39,14 @@ export function AccountMenu({
   const auth = useAuth();
   const t = useUiText();
   const [open, setOpen] = useState(false);
+  const [methods, setMethods] = useState<string | null>(null);
+  useEffect(() => {
+    const hash = window.location.hash;
+    if (hash === "#connected" || hash === "#connect-failed") {
+      setMethods(hash);
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+  }, []);
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [currentPassword, setCurrentPassword] = useState("");
   const [password, setPassword] = useState("");
@@ -91,7 +101,18 @@ export function AccountMenu({
               {t("Administration")}
             </Button>
           )}
-          {!auth.bootstrap?.account.federated && (
+          <Button
+            className="w-full justify-start"
+            variant="ghost"
+            onClick={() => {
+              setOpen(false);
+              setMethods("");
+            }}
+          >
+            <HiOutlineLink />
+            {t("Sign-in methods")}
+          </Button>
+          {auth.bootstrap?.account.hasPassword && (
             <Button
               className="w-full justify-start"
               onClick={() => {
@@ -114,6 +135,7 @@ export function AccountMenu({
           </Button>
         </PopoverContent>
       </Popover>
+      {methods !== null && <SignInMethods close={() => setMethods(null)} result={methods} />}
       <Dialog onOpenChange={setPasswordOpen} open={passwordOpen}>
         <DialogContent>
           <form onSubmit={submit}>

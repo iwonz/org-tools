@@ -120,7 +120,7 @@ const parseAccount = (
     role,
     summary: {
       ...account,
-      federated: row.password_hash === null,
+      hasPassword: row.password_hash !== null,
       effectiveGrants: [...roleGrants, ...directGrants],
       roleName: role.name,
       roleSystemKey: role.systemKey,
@@ -253,7 +253,7 @@ const issueSession = async (client: PoolClient, row: AccountRow): Promise<Issued
 
 export const issueFederatedSession = async (client: PoolClient, accountId: string) => {
   const { rows } = await client.query<AccountRow>(
-    `${ACCOUNT_SELECT} WHERE a.id = $1 AND a.status = 'active' AND a.provider_id IS NOT NULL`,
+    `${ACCOUNT_SELECT} WHERE a.id = $1 AND a.status = 'active' AND NOT a.must_change_password`,
     [accountId],
   );
   if (!rows[0]) throw new AuthenticationError("invalid_credentials");
@@ -491,7 +491,7 @@ export class AuthService {
     password: string,
   ): Promise<void> {
     const result = await this.pool.query<{ password_hash: string }>(
-      "SELECT password_hash FROM accounts WHERE id = $1 AND provider_id IS NULL",
+      "SELECT password_hash FROM accounts WHERE id = $1 AND password_hash IS NOT NULL",
       [session.account.id],
     );
     const current = result.rows[0];
@@ -509,6 +509,7 @@ export class AuthService {
         "UPDATE sessions SET revoked_at = clock_timestamp() WHERE account_id = $1 AND id <> $2",
         [session.account.id, session.sessionId],
       );
+      await client.query("DELETE FROM oidc_flows WHERE link_session_id=$1", [session.sessionId]);
       await audit(client, {
         action: "auth.password.change",
         actorAccountId: session.account.id,
@@ -521,7 +522,7 @@ export class AuthService {
 
   async verifyCurrentPassword(session: AuthenticatedSession, password: string): Promise<void> {
     const result = await this.pool.query<{ password_hash: string }>(
-      "SELECT password_hash FROM accounts WHERE id = $1 AND provider_id IS NULL",
+      "SELECT password_hash FROM accounts WHERE id = $1 AND password_hash IS NOT NULL",
       [session.account.id],
     );
     const current = result.rows[0];

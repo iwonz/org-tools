@@ -59,7 +59,10 @@ production policy omits it.
 ### Admission and federation
 
 Registration uses an installation policy row, independent pending requests, and nullable password
-hashes constrained to exactly one credential source per account. Activation locks the policy and
+hashes. The account_identities table maps unique provider/subject pairs to accounts and enforces
+one link per account and provider. A deferred foreign key protects the sole provider of a passwordless
+account. Setting a password clears that restriction and enables removal of any identity.
+Activation locks the policy and
 organization, links the unique normalized Employee email or validates a new card, initializes
 account UI and publishes revisions in one transaction. Pending and rejected requests have no
 account, session or projection. Bootstrap and explicit administrator creation remain independent.
@@ -71,7 +74,16 @@ the authorization code from the fragment, removes it from history and posts it t
 An independent HttpOnly Strict cookie binds a five-minute state to the browser. The server consumes
 that state once, checks the provider revision, S256 PKCE, nonce and signed ID token including
 issuer, audience, expiry and verified email. Only the issuer-bound subject resolves a returning user.
-The first matching group rule wins. Missing groups use the configured fallback. Role changes revoke
+Logto uses ES384 and all other presets use RS256. If Authelia needs UserInfo, its subject must
+match the signed ID token. A profile link additionally requires the current password, CSRF and
+the initiating live session at completion. The server distinguishes linking from login by the
+stored flow and never provisions during linking. All registrations start as Employees.
+Provider claims cannot change roles or grants.
+Projected Employee names and email can all be hidden or absent for a newly provisioned user.
+The client and patch parser validate projected rows by UUID. Complete identity checks run after
+merging hidden fields and before every persisted write.
+
+A Super Administrator can change roles and direct grants. These changes revoke
 older sessions. Each provider edit invalidates its flows and sessions. No directory poll runs.
 
 ## Authorization and projection

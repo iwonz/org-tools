@@ -174,7 +174,15 @@ for (const [locale, messages] of [
     await expect(administration).toContainText(messages.Ui["Allow password registration"]);
     await expect(administration).toContainText(messages.Ui["Pending registrations"]);
     await administration.getByRole("button", { name: messages.Ui["Add OIDC provider"] }).click();
-    await expect(administration).toContainText(messages.Ui["Fallback role"]);
+    const providerDialog = page.getByRole("dialog", { name: messages.Ui["Add OIDC provider"] });
+    await expect(providerDialog).toContainText(
+      messages.Ui[
+        "New users start as Employees. A Super Administrator can change their role in Users."
+      ],
+    );
+    await expect(providerDialog).toContainText(messages.Ui["Custom OIDC"]);
+    await providerDialog.getByRole("button", { name: messages.Ui.Cancel, exact: true }).click();
+    await expect(providerDialog).toHaveCount(0);
     await administration.getByRole("tab", { name: messages.Ui.Roles, exact: true }).click();
     await administration
       .getByRole("button", { name: messages.Ui["Add permission"], exact: true })
