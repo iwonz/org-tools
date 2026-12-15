@@ -18,9 +18,21 @@ import type { AuthenticatedSession } from "@/server/auth-service";
 import { AuthService } from "@/server/auth-service";
 import { parseAccessAudience } from "@/server/authorized-projection";
 import { assertActiveSession, getDatabasePool, withDatabaseTransaction } from "@/server/database";
+import { registrationEmail } from "@/server/enrollment";
 import { AuthorizationDeniedError } from "@/server/organization-authorization";
 import { appendAuditEvent, parseOrganizationDocument } from "@/server/organization-repository";
-import { isValidPermissionGrant } from "@/server/permissions";
+import {
+  EMPLOYEE_ROLE_ID,
+  isValidPermissionGrant,
+  MANAGER_ROLE_ID,
+  SUPER_ADMIN_ROLE_ID,
+} from "@/server/permissions";
+import {
+  boundedText,
+  identifier,
+  parseProviderSettings,
+  providerRoles,
+} from "@/server/provider-settings";
 import { loadRuntimeConfig } from "@/server/runtime-config";
 
 const gzipAsync = promisify(gzip);
@@ -78,6 +90,9 @@ export type BackupPayload = {
   accounts: unknown[];
   auditEvents: unknown[];
   employeeIdentities: unknown[];
+  providers: unknown[];
+  registrationPolicy: unknown[];
+  registrations: unknown[];
   organization: {
     bootstrapUi: unknown;
     createdAt: unknown;
@@ -130,7 +145,7 @@ const readPayload = async (client: PoolClient | Pool): Promise<BackupPayload> =>
     "SELECT employee_id::text, normalized_email, updated_at FROM employee_identities ORDER BY employee_id",
   );
   const accounts = await client.query(
-    "SELECT id::text, email, normalized_email, employee_id::text, role_id::text, password_hash, must_change_password, status, created_at, updated_at FROM accounts ORDER BY id",
+    "SELECT id::text, email, normalized_email, employee_id::text, role_id::text, password_hash, provider_id, subject, must_change_password, status, created_at, updated_at FROM accounts ORDER BY id",
   );
   const accountGrants = await client.query(
     "SELECT account_id::text, permission, scope FROM account_grants ORDER BY account_id, permission, scope",
@@ -151,6 +166,18 @@ const readPayload = async (client: PoolClient | Pool): Promise<BackupPayload> =>
     accounts: accounts.rows,
     auditEvents: auditEvents.rows,
     employeeIdentities: identities.rows,
+    providers: (
+      await client.query(
+        "SELECT id, issuer, name, client_id, groups_claim, scopes, rules, fallback FROM oidc_providers ORDER BY id",
+      )
+    ).rows,
+    registrationPolicy: (await client.query("SELECT manual, approval FROM registration_policy"))
+      .rows,
+    registrations: (
+      await client.query(
+        "SELECT id,email,first_name,last_name,role_id,provider_id,subject,password_hash,created_at FROM registrations ORDER BY id",
+      )
+    ).rows,
     organization,
     resourcePolicies: policies.rows,
     roleGrants: roleGrants.rows,
@@ -312,6 +339,79 @@ const validRevision = (value: unknown): boolean => {
   return typeof parsed === "number" && Number.isSafeInteger(parsed) && parsed >= 1;
 };
 
+const validateEnrollment = (
+  payload: BackupPayload,
+  accounts: Record<string, unknown>[],
+  roles: Map<string, string | null>,
+) => {
+  try {
+    const policies = asRows(payload.registrationPolicy, ["approval", "manual"], 1);
+    if (typeof policies[0]?.approval !== "boolean" || typeof policies[0].manual !== "boolean")
+      throw new SyntaxError();
+    const providerIds = new Set<string>();
+    const issuers = new Set<string>();
+    for (const { id, ...settings } of asRows(
+      payload.providers,
+      ["id", "issuer", "name", "client_id", "groups_claim", "scopes", "rules", "fallback"],
+      256,
+    )) {
+      const parsed = parseProviderSettings(settings);
+      if (
+        providerIds.has(identifier(id)) ||
+        issuers.has(parsed.issuer) ||
+        providerRoles(parsed).some((role) => !roles.has(role))
+      )
+        throw new SyntaxError();
+      providerIds.add(identifier(id));
+      issuers.add(parsed.issuer);
+    }
+    const registrations = asRows(
+      payload.registrations,
+      [
+        "id",
+        "email",
+        "first_name",
+        "last_name",
+        "role_id",
+        "provider_id",
+        "subject",
+        "password_hash",
+        "created_at",
+      ],
+      100000,
+    );
+    assertUnique(registrations.map((row) => identifier(row.id)));
+    assertUnique(registrations.map((row) => registrationEmail(row.email)));
+    for (const row of registrations) {
+      if (
+        registrationEmail(row.email) !== row.email ||
+        !roles.has(identifier(row.role_id)) ||
+        row.role_id === SUPER_ADMIN_ROLE_ID ||
+        (row.provider_id === null && row.role_id !== EMPLOYEE_ROLE_ID) ||
+        typeof row.created_at !== "string" ||
+        !Number.isFinite(Date.parse(row.created_at))
+      )
+        throw new SyntaxError();
+      boundedText(row.first_name, 120, true);
+      boundedText(row.last_name, 120, true);
+    }
+    const subjects: string[] = [];
+    for (const row of [...accounts, ...registrations]) {
+      if (row.provider_id === null) {
+        if (row.subject !== null || !isCurrentPasswordHash(row.password_hash))
+          throw new SyntaxError();
+      } else {
+        if (!providerIds.has(identifier(row.provider_id)) || row.password_hash !== null)
+          throw new SyntaxError();
+        subjects.push(`${String(row.provider_id)}:${boundedText(row.subject, 255)}`);
+      }
+    }
+    assertUnique(subjects);
+  } catch {
+    throw new Error("invalid_backup");
+  }
+};
+
 const validateBackupGraph = (
   payload: BackupPayload,
   organization: OrganizationDocument,
@@ -350,6 +450,12 @@ const validateBackupGraph = (
     throw new Error("invalid_backup");
   }
 
+  if (
+    systemRoleById.get(EMPLOYEE_ROLE_ID) !== "employee" ||
+    systemRoleById.get(MANAGER_ROLE_ID) !== "manager" ||
+    systemRoleById.get(SUPER_ADMIN_ROLE_ID) !== "superAdmin"
+  )
+    throw new Error("invalid_backup");
   const identityRows = asRows(payload.employeeIdentities, [
     "employee_id",
     "normalized_email",
@@ -380,6 +486,8 @@ const validateBackupGraph = (
       "must_change_password",
       "normalized_email",
       "password_hash",
+      "provider_id",
+      "subject",
       "role_id",
       "status",
       "updated_at",
@@ -413,11 +521,16 @@ const validateBackupGraph = (
         throw new Error("invalid_backup");
       }
     }
-    if (!isCurrentPasswordHash(row.password_hash)) throw new Error("invalid_backup");
+    if (
+      row.provider_id !== null &&
+      (systemKey === "superAdmin" || row.must_change_password !== false)
+    )
+      throw new Error("invalid_backup");
     if (typeof row.must_change_password !== "boolean") throw new Error("invalid_backup");
     if (row.status !== "active" && row.status !== "disabled") throw new Error("invalid_backup");
     if (systemKey === "superAdmin" && row.status === "active") activeSuperAdministrators += 1;
   }
+  validateEnrollment(payload, accounts, systemRoleById);
   assertUnique(normalizedAccountEmails);
   assertUnique(linkedEmployeeIds);
   if (activeSuperAdministrators < 1) throw new Error("missing_super_administrator");
@@ -599,6 +712,9 @@ export const validateBackupPayload = async (
     "accounts",
     "auditEvents",
     "employeeIdentities",
+    "providers",
+    "registrationPolicy",
+    "registrations",
     "organization",
     "resourcePolicies",
     "roleGrants",
@@ -635,7 +751,13 @@ export const validateBackupPayload = async (
 };
 
 const insertRows = async (client: PoolClient, table: string, rows: unknown[]): Promise<void> => {
-  const jsonColumns = new Set(["read_audience", "target_ids", "ui_json", "write_audience"]);
+  const jsonColumns = new Set([
+    "rules",
+    "read_audience",
+    "target_ids",
+    "ui_json",
+    "write_audience",
+  ]);
   for (const raw of rows) {
     if (typeof raw !== "object" || raw === null || Array.isArray(raw))
       throw new Error("invalid_backup");
@@ -721,6 +843,9 @@ export class BackupService {
         const recovery = await encryptBackup(await readPayload(client), passphrase);
         await writeFile(recoveryPath, recovery, { flag: "wx", mode: 0o600 });
         for (const table of [
+          "oidc_flows",
+          "registration_policy",
+          "registrations",
           "sessions",
           "login_rate_limits",
           "account_grants",
@@ -729,6 +854,7 @@ export class BackupService {
           "resource_policies",
           "server_events",
           "accounts",
+          "oidc_providers",
           "employee_identities",
           "role_grants",
           "roles",
@@ -752,6 +878,9 @@ export class BackupService {
         await insertRows(client, "roles", payload.roles);
         await insertRows(client, "role_grants", payload.roleGrants);
         await insertRows(client, "employee_identities", payload.employeeIdentities);
+        await insertRows(client, "registration_policy", payload.registrationPolicy);
+        await insertRows(client, "oidc_providers", payload.providers);
+        await insertRows(client, "registrations", payload.registrations);
         await insertRows(client, "accounts", payload.accounts);
         await insertRows(client, "account_grants", payload.accountGrants);
         await insertRows(client, "resource_policies", payload.resourcePolicies);

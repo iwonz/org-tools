@@ -56,6 +56,24 @@ capability restrictions, MIME sniffing protection, cross-origin opener/resource 
 framework signature header. Development adds only the script evaluation required by webpack; the
 production policy omits it.
 
+### Admission and federation
+
+Registration uses an installation policy row, independent pending requests, and nullable password
+hashes constrained to exactly one credential source per account. Activation locks the policy and
+organization, links the unique normalized Employee email or validates a new card, initializes
+account UI and publishes revisions in one transaction. Pending and rejected requests have no
+account, session or projection. Bootstrap and explicit administrator creation remain independent.
+
+OIDC uses server-only openid-client discovery with HTTPS endpoints on the issuer origin, bounded
+responses, no redirects or caching, and a confidential client using Basic authentication. After
+an explicit same-origin start, the browser visits the issuer. A provider-specific callback reads
+the authorization code from the fragment, removes it from history and posts it to the same origin.
+An independent HttpOnly Strict cookie binds a five-minute state to the browser. The server consumes
+that state once, checks the provider revision, S256 PKCE, nonce and signed ID token including
+issuer, audience, expiry and verified email. Only the issuer-bound subject resolves a returning user.
+The first matching group rule wins. Missing groups use the configured fallback. Role changes revoke
+older sessions. Each provider edit invalidates its flows and sessions. No directory poll runs.
+
 ## Authorization and projection
 
 An account has one role plus additive direct grants. Grants pair a permission with `self`,
@@ -104,8 +122,9 @@ organization persistence, or shared `/api/state`.
 
 ## Backup and delivery
 
-Backup snapshots organization and security tables except sessions, CSRF, setup token, and rate
-limits. JSON is validated, gzip compressed, and encrypted with AES-256-GCM using an Argon2id key.
+Backup includes registration settings, provider definitions, pending requests and identity links.
+It excludes client secrets, provider enablement, login flows, sessions, CSRF, setup token and rate
+limits. Restore leaves all providers disabled. JSON is validated, gzip compressed, and encrypted with AES-256-GCM using an Argon2id key.
 Restore validates a detached graph, takes an exclusive maintenance lock, writes an external
 encrypted recovery backup, replaces all data in one transaction, and revokes sessions.
 

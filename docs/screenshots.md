@@ -22,7 +22,8 @@ delay.
 
 [![Account sign in](screenshots/demo-authentication.png)](screenshots/demo-authentication.png)
 
-Sign in to the local organization with an email address and password. The centered heading keeps
+With the default registration policy and no enabled OIDC provider, sign in with email and password.
+The Registration tab in Administration controls password signup, pending requests and OIDC providers. The centered heading keeps
 the field labels and values aligned to logical start.
 
 Capabilities: Email and password, Server session, Local authentication.

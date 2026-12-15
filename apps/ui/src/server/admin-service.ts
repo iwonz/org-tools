@@ -19,6 +19,12 @@ import {
 import { type AuthenticatedSession, AuthService } from "@/server/auth-service";
 import { parseAccessAudience } from "@/server/authorized-projection";
 import { assertActiveSession, getDatabasePool, withDatabaseTransaction } from "@/server/database";
+import {
+  type EnrollmentCommand,
+  manageEnrollment,
+  parseEnrollmentCommand,
+  readEnrollment,
+} from "@/server/enrollment-admin";
 import { AuthorizationDeniedError } from "@/server/organization-authorization";
 import {
   appendAuditEvent,
@@ -28,6 +34,7 @@ import {
 import { isValidPermissionGrant, SUPER_ADMIN_ROLE_ID } from "@/server/permissions";
 
 type AdminCommand =
+  | EnrollmentCommand
   | { employeeId: string | null; email: string; roleId: RoleId; type: "user.create" }
   | {
       accountId: AccountId;
@@ -189,7 +196,7 @@ export const parseAdminCommand = (value: unknown): AdminCommand => {
       write: parseAudienceInput(input.write),
     };
   }
-  throw new SyntaxError();
+  return parseEnrollmentCommand(input);
 };
 
 const assertSuperAdmin = (session: AuthenticatedSession): void => {
@@ -393,7 +400,7 @@ export class AdminService {
     const [accounts, roles, policies, audit, employees] = await Promise.all([
       this.pool.query(
         `SELECT a.id::text, a.email, a.employee_id::text, a.role_id::text, a.must_change_password,
-                a.status, a.created_at, a.updated_at,
+                a.provider_id, a.status, a.created_at, a.updated_at,
                 COALESCE((SELECT jsonb_agg(jsonb_build_object('permission', permission, 'scope', scope)
                                            ORDER BY permission, scope)
                           FROM account_grants WHERE account_id = a.id), '[]'::jsonb) AS direct_grants
@@ -425,6 +432,7 @@ export class AdminService {
     return {
       accounts: accounts.rows,
       audit: audit.rows,
+      enrollment: await readEnrollment(this.pool),
       employees: employees.rows.map((identity) => {
         const employee = snapshot.organization.employees.find(
           (candidate) => candidate.id === identity.id,
@@ -506,6 +514,28 @@ export class AdminService {
     return withDatabaseTransaction(async (client) => {
       await assertActiveSession(client, session.account.id, session.sessionId);
       let temporaryPassword: string | undefined;
+      if (
+        command.type === "provider.save" ||
+        command.type === "provider.delete" ||
+        command.type === "registration.policy" ||
+        command.type === "registration.decide"
+      ) {
+        const targetIds = await manageEnrollment(client, command);
+        await appendAuditEvent(client, {
+          action:
+            command.type === "registration.decide"
+              ? command.approve
+                ? "registration.approve"
+                : "registration.reject"
+              : command.type,
+          actorAccountId: session.account.id,
+          correlationId,
+          result: "succeeded",
+          targetIds,
+        });
+        await touchSecurity(client);
+        return {};
+      }
       if (command.type === "user.create") {
         if (!isPlausibleAccountEmail(command.email)) throw new SyntaxError();
         const normalizedEmail = normalizeAccountEmail(command.email);
@@ -561,7 +591,7 @@ export class AdminService {
           system_key: string | null;
         }>(
           `SELECT a.employee_id::text, r.system_key FROM accounts a
-           JOIN roles r ON r.id = $1 WHERE a.id = $2`,
+           JOIN roles r ON r.id = $1 WHERE a.id = $2 AND (a.provider_id IS NULL OR a.role_id = $1)`,
           [command.roleId, command.accountId],
         );
         if (
@@ -597,9 +627,10 @@ export class AdminService {
             [command.accountId],
           );
       } else if (command.type === "user.password.reset") {
-        const target = await client.query("SELECT 1 FROM accounts WHERE id = $1 FOR UPDATE", [
-          command.accountId,
-        ]);
+        const target = await client.query(
+          "SELECT 1 FROM accounts WHERE id = $1 AND provider_id IS NULL FOR UPDATE",
+          [command.accountId],
+        );
         if (target.rowCount === 0) throw new AuthorizationDeniedError();
         temporaryPassword = createTemporaryPassword();
         await client.query(
@@ -697,6 +728,8 @@ export class AdminService {
         const references = await client.query(
           `SELECT 1 FROM accounts WHERE role_id = $1
            UNION ALL SELECT 1 FROM role_grants WHERE role_id = $1
+           UNION ALL SELECT 1 FROM registrations WHERE role_id=$1
+           UNION ALL SELECT 1 FROM oidc_providers WHERE fallback=$1 OR rules @> jsonb_build_array(jsonb_build_object('roleId',$1::text))
            UNION ALL SELECT 1 FROM resource_policies
              WHERE read_audience @> jsonb_build_object('roleIds', jsonb_build_array($1::text))
                 OR write_audience @> jsonb_build_object('roleIds', jsonb_build_array($1::text))

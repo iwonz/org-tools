@@ -2,7 +2,7 @@
 
 ## Data boundary
 
-Org Tools is self-hosted. Browsers communicate only with the configured same-origin server;
+Org Tools is self-hosted. Application requests use the configured same-origin server.
 PostgreSQL and the backup directory are deployment-owned. The runtime has no telemetry, analytics
 SDK, remote logging, remote sync, remote fonts, or remote image fetches. Reverse proxies must keep
 PostgreSQL private and expose only the application over HTTPS.
@@ -10,6 +10,13 @@ PostgreSQL private and expose only the application over HTTPS.
 The browser does not persist organization snapshots in cookies, local storage, IndexedDB, Cache
 Storage, service workers, or browser files. A session cookie contains only an opaque random token.
 Theme and locale are the only non-sensitive browser preferences outside PostgreSQL.
+
+A selected OIDC sign-in redirects the browser to the configured issuer. Only this explicit action
+permits discovery, code exchange and key retrieval. No local password, organization data or session
+is sent. Verified email and subject identify the applicant, given and family names can initialize a
+card, and group membership resolves one role. Raw tokens and group lists are discarded. Only Super
+Administrators can view pending requests. Rejection deletes the request and any stored password hash.
+Encrypted Backup excludes provider credentials and transient login state.
 
 ## Access boundary
 

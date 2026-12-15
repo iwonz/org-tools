@@ -5,6 +5,7 @@ import {
   openBlankState,
   replaceWithSyntheticState,
   resetServerState,
+  waitForAccountUi,
 } from "./helpers.js";
 
 const configuredOrigin = () =>
@@ -50,6 +51,7 @@ test("@core @regression @state writes organization and per-account UI automatica
   await organizationWrite;
   await modelDialog.getByRole("button", { name: "Close", exact: true }).first().click();
   await page.reload({ waitUntil: "domcontentloaded" });
+  await waitForAccountUi(page);
   await expect(page.locator('[data-demo-id="employees-list"]')).toContainText("Persisted display");
   await expect(
     page.locator('[data-demo-id="employees-list"] [data-employee-display-content]').first(),
@@ -64,6 +66,7 @@ test("@core @regression @state writes organization and per-account UI automatica
   await page.getByRole("tab", { name: "Calendar", exact: true }).click();
   await uiWrite;
   await page.reload({ waitUntil: "domcontentloaded" });
+  await waitForAccountUi(page);
   await expect(page.getByRole("tab", { name: "Calendar", exact: true })).toHaveAttribute(
     "aria-selected",
     "true",

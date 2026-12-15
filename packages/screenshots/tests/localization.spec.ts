@@ -13,6 +13,7 @@ import {
   localeStorageKey,
   openAdministration,
   resetServerState,
+  waitForAccountUi,
 } from "./helpers.js";
 
 type Messages = typeof enMessages;
@@ -39,6 +40,7 @@ test("@regression @localization honors a supported locale from the current accou
   await page.addInitScript((key) => window.localStorage.removeItem(key), localeStorageKey);
   await page.goto(await resetServerState(page, "ar"), { waitUntil: "domcontentloaded" });
 
+  await waitForAccountUi(page);
   await expect(page.locator("html")).toHaveAttribute("lang", "ar");
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   await expect(page.getByRole("tab", { name: arMessages.Ui.Editor, exact: true })).toBeVisible();
@@ -59,6 +61,7 @@ test("@regression @localization falls back to English for unsupported browser lo
   await page.addInitScript((key) => window.localStorage.removeItem(key), localeStorageKey);
   await page.goto(await resetServerState(page), { waitUntil: "domcontentloaded" });
 
+  await waitForAccountUi(page);
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(page.getByRole("tab", { name: enMessages.Ui.Editor, exact: true })).toBeVisible();
   expect(await page.evaluate((key) => window.localStorage.getItem(key), localeStorageKey)).toBe(
@@ -123,6 +126,7 @@ for (const [locale, messages] of [
     await seedLocale(page, locale);
     await page.goto(await resetServerState(page, locale), { waitUntil: "domcontentloaded" });
 
+    await waitForAccountUi(page);
     await expect(page.locator("html")).toHaveAttribute("lang", locale);
     await expect(page.locator("html")).toHaveAttribute("dir", locale === "ar" ? "rtl" : "ltr");
     await expect(page.getByRole("tab", { name: messages.Ui.Employees, exact: true })).toBeVisible();
@@ -137,13 +141,20 @@ for (const [locale, messages] of [
     ).toHaveCount(0);
     await openAdministration(page);
     const administration = page.locator('[data-demo-id="administration-tab"]');
-    for (const label of ["Users", "Roles", "Access", "Audit", "Backup and Restore"] as const) {
+    for (const label of [
+      "Users",
+      "Roles",
+      "Access",
+      "Audit",
+      "Backup and Restore",
+      "Registration",
+    ] as const) {
       await expect(
         administration.getByRole("tab", { name: messages.Ui[label], exact: true }),
       ).toBeVisible();
     }
     const tabsList = administration.locator('[data-demo-id="administration-tabs-list"]');
-    await expect(tabsList.locator("svg")).toHaveCount(5);
+    await expect(tabsList.locator("svg")).toHaveCount(6);
     await expect(tabsList).toHaveCSS("justify-content", "flex-start");
     const [administrationBox, tabsBox] = await Promise.all([
       administration.boundingBox(),
@@ -159,6 +170,11 @@ for (const [locale, messages] of [
     expect(locale === "ar" ? distanceToRight : distanceToLeft).toBeLessThan(
       locale === "ar" ? distanceToLeft : distanceToRight,
     );
+    await administration.getByRole("tab", { name: messages.Ui.Registration, exact: true }).click();
+    await expect(administration).toContainText(messages.Ui["Allow password registration"]);
+    await expect(administration).toContainText(messages.Ui["Pending registrations"]);
+    await administration.getByRole("button", { name: messages.Ui["Add OIDC provider"] }).click();
+    await expect(administration).toContainText(messages.Ui["Fallback role"]);
     await administration.getByRole("tab", { name: messages.Ui.Roles, exact: true }).click();
     await administration
       .getByRole("button", { name: messages.Ui["Add permission"], exact: true })
@@ -205,6 +221,7 @@ for (const [locale, messages] of [
       await seedLocale(authenticationPage, locale);
       await authenticationPage.goto("/", { waitUntil: "domcontentloaded" });
       const loginForm = authenticationPage.locator('[data-demo-id="login-form"]');
+      await expect(loginForm).toBeVisible({ timeout: 30_000 });
       await expect(loginForm).toContainText(messages.Ui["Sign in"]);
       await expect(loginForm.locator('[data-demo-id="auth-heading"]')).toHaveCSS(
         "text-align",
@@ -237,6 +254,7 @@ test("@regression @localization centers Login and Setup headings while keeping f
   );
   await page.goto("/", { waitUntil: "domcontentloaded" });
   const setup = page.locator('[data-demo-id="setup-form"]');
+  await expect(setup).toBeVisible({ timeout: 30_000 });
   await expect(setup.locator('[data-demo-id="auth-heading"]')).toHaveCSS("text-align", "center");
   await expect(setup.getByText("Setup token", { exact: true })).toHaveCSS("text-align", "start");
 
@@ -246,6 +264,7 @@ test("@regression @localization centers Login and Setup headings while keeping f
   );
   await page.reload({ waitUntil: "domcontentloaded" });
   const login = page.locator('[data-demo-id="login-form"]');
+  await expect(login).toBeVisible({ timeout: 30_000 });
   await expect(login.locator('[data-demo-id="auth-heading"]')).toHaveCSS("text-align", "center");
   await expect(login.getByText("Email", { exact: true })).toHaveCSS("text-align", "start");
 });

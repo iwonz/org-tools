@@ -48,6 +48,50 @@ physically deleted.
 Changing a linked email requires the administrator's current password. The account and Employee
 email change atomically and other sessions for that account are revoked.
 
+### Registration
+
+In **Administration → Registration**, a Super Administrator can enable **Allow password
+registration** (off by default). This controls self-service signup only. Existing users, explicit
+account creation, local recovery and initial setup remain available. The separate approval switch
+starts on and covers both new password users and first-time OIDC users.
+
+Review **Pending registrations** and independently verify the identity of each password applicant.
+Org Tools does not send email or check mailbox ownership. Approve to activate or reject to remove
+the request. Pending users have no access. Changing the switches leaves existing requests pending.
+After approval, the applicant signs in again. Activation links the unclaimed Employee with the same
+normalized email or creates a card with the supplied names and email. Existing accounts are never
+merged automatically. Password signup grants the Employee role.
+
+**Turning off approval while password registration is open lets anyone who can reach the site
+read Employee-visible data.** An unverified signup cannot claim an existing card in this mode.
+Enable review and ask the person to reapply or create the account yourself.
+
+### Configure an OIDC provider
+
+1. Register a confidential web client with a trusted issuer. Require authorization code flow,
+   S256 PKCE, fragment response mode, client secret Basic authentication and a signed RS256 ID
+   token. Use HTTPS discovery with authorization, token and JWKS endpoints on the issuer origin.
+2. Select **Add OIDC provider**, enter the display name, exact issuer URL and client ID. Save
+   with **Enable provider** unchecked. Copy the displayed redirect URI verbatim to that client.
+   Each issuer has its own callback. The issuer is fixed after creation.
+3. Configure the ID token to include a stable subject, email and boolean `email_verified: true`.
+   Given and family names are optional. For role mapping, provide a top-level array of group
+   strings in the ID token. Set **Groups claim** to its key (default `groups`). Additional
+   scopes are space-separated. Org Tools already requests `openid email profile`.
+4. Select a fallback (initially Employee). Add optional exact, case-sensitive group rules.
+   The first matching rule wins. Missing groups, an empty list or no match selects the fallback.
+   The Super Administrator role is unavailable. Restrict which users may access the client at
+   the issuer because the fallback admits users without a group.
+5. Edit the provider, enter its client secret, enable it and save. Test in a private window.
+   Keep a local Super Administrator available. Saving changes signs out that provider's users.
+   Disable a provider to stop access. Delete it only when no requests or accounts refer to it.
+
+Roles refresh at each OIDC login. Access granted directly by administrators remains in effect.
+Changes at the issuer between sign-ins do not end local sessions. Revoke sessions or deactivate
+the account locally for immediate removal. Provider accounts cannot use a password or reset one.
+A changed email must be reconciled by a Super Administrator. Rotate the client secret by entering
+a replacement. Re-enter it after changing the application database password or restoring a Backup.
+
 ### Roles
 
 Roles group permissions and valid scopes. Administration presents localized task names for every
@@ -77,7 +121,9 @@ investigation without exposing secrets or hidden field values.
 
 Enter the current administrator password and a passphrase of 15–128 Unicode code points to create
 an encrypted `.org-tools-backup`. It includes organization, account password hashes, roles, grants,
-policies, per-account UI, and audit. It excludes sessions, CSRF, setup token, and rate-limit state.
+policies, per-account UI, and audit. It includes provider settings,
+identity links, registration policy and pending requests. It excludes client secrets, sign-in flows,
+sessions, CSRF, setup token and rate-limit state. Restored providers start disabled.
 
 Restore requires the same reauthentication and passphrase. Org Tools decrypts and validates the
 whole candidate before mutation, verifies references and an active Super Administrator, creates an

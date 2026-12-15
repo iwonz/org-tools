@@ -41,7 +41,7 @@ type AccountRow = {
   employee_id: string | null;
   id: string;
   must_change_password: boolean;
-  password_hash: string;
+  password_hash: string | null;
   role_grants: PermissionGrant[] | null;
   role_id: string;
   role_name: string;
@@ -120,6 +120,7 @@ const parseAccount = (
     role,
     summary: {
       ...account,
+      federated: row.password_hash === null,
       effectiveGrants: [...roleGrants, ...directGrants],
       roleName: role.name,
       roleSystemKey: role.systemKey,
@@ -170,7 +171,7 @@ const audit = async (
     targetIds: input.targetIds ?? [],
   });
 
-const rateLimitBucket = async (
+export const rateLimitBucket = async (
   client: PoolClient,
   key: string,
   failureLimit: number,
@@ -248,6 +249,15 @@ const issueSession = async (client: PoolClient, row: AccountRow): Promise<Issued
     sessionId,
     sessionToken,
   };
+};
+
+export const issueFederatedSession = async (client: PoolClient, accountId: string) => {
+  const { rows } = await client.query<AccountRow>(
+    `${ACCOUNT_SELECT} WHERE a.id = $1 AND a.status = 'active' AND a.provider_id IS NOT NULL`,
+    [accountId],
+  );
+  if (!rows[0]) throw new AuthenticationError("invalid_credentials");
+  return issueSession(client, rows[0]);
 };
 
 export class AuthService {
@@ -359,7 +369,10 @@ export class AuthService {
         input.password,
       );
       const failed =
-        !plausibleEmail || !account || !verification.valid || account.status !== "active";
+        !plausibleEmail ||
+        !account?.password_hash ||
+        !verification.valid ||
+        account.status !== "active";
       const instanceAllowed = await rateLimitBucket(
         client,
         "login:instance",
@@ -381,7 +394,7 @@ export class AuthService {
         });
         return { error: "rate_limited" };
       }
-      if (!account || !verification.valid || account.status !== "active") {
+      if (!account?.password_hash || !verification.valid || account.status !== "active") {
         await audit(client, {
           action: "auth.login",
           actorAccountId: account?.id ?? null,
@@ -478,7 +491,7 @@ export class AuthService {
     password: string,
   ): Promise<void> {
     const result = await this.pool.query<{ password_hash: string }>(
-      "SELECT password_hash FROM accounts WHERE id = $1",
+      "SELECT password_hash FROM accounts WHERE id = $1 AND provider_id IS NULL",
       [session.account.id],
     );
     const current = result.rows[0];
@@ -508,7 +521,7 @@ export class AuthService {
 
   async verifyCurrentPassword(session: AuthenticatedSession, password: string): Promise<void> {
     const result = await this.pool.query<{ password_hash: string }>(
-      "SELECT password_hash FROM accounts WHERE id = $1",
+      "SELECT password_hash FROM accounts WHERE id = $1 AND provider_id IS NULL",
       [session.account.id],
     );
     const current = result.rows[0];

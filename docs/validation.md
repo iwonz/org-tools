@@ -46,7 +46,7 @@ goal rather than a test timeout.
 ./bin/org-tools validate full
 ```
 
-It adds the complete 47-scenario browser catalog, the large Editor timing run, migration/restart,
+It adds the complete browser catalog, the large Editor timing run, migration/restart,
 two complete 56-frame gallery passes with equal SHA-256 hashes, and production image inspection.
 Use it manually for validation-infrastructure work and releases. GitHub runs the same evidence every
 night, on manual dispatch, and for `release-please--*` pull requests.

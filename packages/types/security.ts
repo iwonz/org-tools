@@ -148,6 +148,42 @@ export type Role = {
   systemKey: SystemRoleKey | null;
 };
 
+export type SignInOptions = {
+  manual: boolean;
+  approval: boolean;
+  providers: { id: string; name: string }[];
+};
+
+export type ProviderSettings = {
+  name: string;
+  issuer: string;
+  client_id: string;
+  groups_claim: string;
+  scopes: string;
+  fallback: RoleId;
+  rules: { group: string; roleId: RoleId }[];
+};
+
+export type EnrollmentSettings = {
+  manual: boolean;
+  approval: boolean;
+  providers: (ProviderSettings & {
+    id: string;
+    enabled: boolean;
+    hasSecret: boolean;
+    redirect: string;
+  })[];
+  requests: {
+    id: string;
+    email: string;
+    first_name: string;
+    last_name: string;
+    provider_id: string | null;
+    role_id: RoleId;
+    created_at: string;
+  }[];
+};
+
 export type Account = {
   createdAt: string;
   directGrants: PermissionGrant[];
@@ -161,6 +197,7 @@ export type Account = {
 };
 
 export type AccountSummary = Omit<Account, "directGrants"> & {
+  federated?: boolean;
   directGrants: PermissionGrant[];
   effectiveGrants: PermissionGrant[];
   roleName: string;

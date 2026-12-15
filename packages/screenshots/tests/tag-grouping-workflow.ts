@@ -7,6 +7,7 @@ import {
   expectUsedColorPalette,
   replaceStateFromFile,
   syntheticStatePath,
+  waitForAccountUi,
 } from "./helpers.js";
 
 export async function pointerMoveTag(page: Page, handle: Locator, target: Locator, y = 4) {
@@ -72,7 +73,7 @@ export async function exerciseTagGrouping(page: Page) {
     mimeType: "application/json",
     name: "synthetic-grouping.json",
   });
-  await page.reload({ waitUntil: "domcontentloaded" });
+  await waitForAccountUi(page);
   await page.getByRole("tab", { name: "Editor", exact: true }).click();
   const card = page.locator('fieldset[aria-label="Canvas Unit Product"]');
   const rows = card.locator("[data-org-editor-employee-id]");

@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import type { OrgToolsState, SessionBootstrap } from "@org-tools/types";
 import type { Locator, Page } from "@playwright/test";
 import { expect } from "./browser-test.js";
-import { replaceStateFromFile, syntheticStatePath } from "./helpers.js";
+import { replaceStateFromFile, syntheticStatePath, waitForAccountUi } from "./helpers.js";
 
 const required = <T>(value: T | null | undefined): T => {
   if (value == null) throw new Error("Missing synthetic value");
@@ -15,7 +15,7 @@ async function importState(page: Page, state: OrgToolsState) {
     mimeType: "application/json",
     name: "refined-synthetic.json",
   });
-  await page.reload({ waitUntil: "domcontentloaded" });
+  await waitForAccountUi(page);
 }
 
 export async function exportState(page: Page): Promise<OrgToolsState> {

@@ -91,17 +91,19 @@ export function AccountMenu({
               {t("Administration")}
             </Button>
           )}
-          <Button
-            className="w-full justify-start"
-            onClick={() => {
-              setOpen(false);
-              setPasswordOpen(true);
-            }}
-            variant="ghost"
-          >
-            <HiOutlineKey />
-            {t("Change password")}
-          </Button>
+          {!auth.bootstrap?.account.federated && (
+            <Button
+              className="w-full justify-start"
+              onClick={() => {
+                setOpen(false);
+                setPasswordOpen(true);
+              }}
+              variant="ghost"
+            >
+              <HiOutlineKey />
+              {t("Change password")}
+            </Button>
+          )}
           <Button
             className="w-full justify-start"
             onClick={() => void auth.logout()}

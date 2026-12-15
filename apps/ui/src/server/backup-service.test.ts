@@ -26,6 +26,8 @@ const payload = (): BackupPayload => {
         normalized_email: "administrator@example.test",
         password_hash:
           "$argon2id$v=19$m=65536,t=3,p=1$DNfRdh53srGeRpHlv6ER+w$lPb5uew6fp2gn5vvgQ7hKXlHUJq8ch/xKoUZlE/ZPMc",
+        provider_id: null,
+        subject: null,
         role_id: SUPER_ADMIN_ROLE_ID,
         status: "active",
         updated_at: timestamp,
@@ -33,6 +35,9 @@ const payload = (): BackupPayload => {
     ],
     auditEvents: [],
     employeeIdentities: [],
+    providers: [],
+    registrations: [],
+    registrationPolicy: [{ manual: false, approval: true }],
     organization: {
       bootstrapUi: state.ui,
       createdAt: timestamp,
@@ -106,6 +111,48 @@ describe("encrypted Backup", () => {
     const invalid = payload();
     (invalid.accounts[0] as { status: string }).status = "disabled";
     await expect(validateBackupPayload(invalid, 1)).rejects.toThrow("missing_super_administrator");
+  });
+
+  it("validates provider mappings and excludes live credentials and flows", async () => {
+    const source = payload();
+    const provider = {
+      id: randomUUID(),
+      issuer: "https://login.example.test",
+      name: "Example",
+      client_id: "client",
+      groups_claim: "groups",
+      scopes: "",
+      rules: [],
+      fallback: "00000000-0000-4000-8000-000000000002",
+    };
+    source.providers = [provider];
+    source.registrations = [
+      {
+        id: randomUUID(),
+        email: "new@example.test",
+        first_name: "",
+        last_name: "",
+        provider_id: provider.id,
+        subject: "pending",
+        password_hash: null,
+        role_id: provider.fallback,
+        created_at: new Date().toISOString(),
+      },
+    ];
+    await expect(validateBackupPayload(source, 1)).resolves.toBeDefined();
+    for (const change of [
+      { fallback: SUPER_ADMIN_ROLE_ID },
+      { rules: [{ group: "Test", roleId: randomUUID() }] },
+      { client_secret: randomUUID() },
+      { id: randomUUID() },
+    ]) {
+      await expect(
+        validateBackupPayload({ ...source, providers: [{ ...provider, ...change }] }, 1),
+      ).rejects.toThrow("invalid_backup");
+    }
+    await expect(
+      validateBackupPayload(Object.assign({}, source, { flows: [] }), 1),
+    ).rejects.toThrow();
   });
 
   it("rejects weakened credentials and write audiences broader than read audiences", async () => {
