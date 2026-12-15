@@ -41,11 +41,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - name: Initialize isolated environment
-        run: |
-          ./bin/org-tools env init
-          sed -i 's|^ORG_TOOLS_POSTGRES_DATA_PATH=.*|ORG_TOOLS_POSTGRES_DATA_PATH=/tmp/org-tools-full-static/postgres|' .env
-          sed -i 's|^ORG_TOOLS_BACKUP_PATH=.*|ORG_TOOLS_BACKUP_PATH=/tmp/org-tools-full-static/backups|' .env
-          mkdir -p /tmp/org-tools-full-static/postgres /tmp/org-tools-full-static/backups
+        run: ./bin/org-tools env init
       - name: Start runtime and apply migrations
         run: ./bin/org-tools dev -d
       - name: Probe runtime
@@ -78,16 +74,10 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - name: Initialize isolated environment
-        run: |
-          ./bin/org-tools env init
-          sed -i 's|^ORG_TOOLS_POSTGRES_DATA_PATH=.*|ORG_TOOLS_POSTGRES_DATA_PATH=/tmp/org-tools-full-browser-${{ matrix.shard }}/postgres|' .env
-          sed -i 's|^ORG_TOOLS_BACKUP_PATH=.*|ORG_TOOLS_BACKUP_PATH=/tmp/org-tools-full-browser-${{ matrix.shard }}/backups|' .env
-          mkdir -p /tmp/org-tools-full-browser-${{ matrix.shard }}/postgres /tmp/org-tools-full-browser-${{ matrix.shard }}/backups
-      - name: Start isolated runtime
-        run: ./bin/org-tools dev -d
+        run: ./bin/org-tools env init
       - name: Run complete isolated browser shard
         run: >-
-          ./bin/org-tools run env
+          ./bin/org-tools validate exec env
           ORG_TOOLS_TEST_UPSTREAM_ORIGIN=http://app:3000
           ORG_TOOLS_E2E_ISOLATED_SHARD=1
           ORG_TOOLS_E2E_SHARD_ID=${{ matrix.shard }}
@@ -113,27 +103,19 @@ jobs:
             test-results/performance-${{ matrix.shard }}.json
           if-no-files-found: ignore
           retention-days: 14
-      - if: always()
-        run: ./bin/org-tools down
 
   gallery:
     name: Full deterministic gallery
     needs: eligibility
     if: needs.eligibility.outputs.run == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v6
       - name: Initialize isolated environment
-        run: |
-          ./bin/org-tools env init
-          sed -i 's|^ORG_TOOLS_POSTGRES_DATA_PATH=.*|ORG_TOOLS_POSTGRES_DATA_PATH=/tmp/org-tools-full-gallery/postgres|' .env
-          sed -i 's|^ORG_TOOLS_BACKUP_PATH=.*|ORG_TOOLS_BACKUP_PATH=/tmp/org-tools-full-gallery/backups|' .env
-          mkdir -p /tmp/org-tools-full-gallery/postgres /tmp/org-tools-full-gallery/backups
-      - name: Start isolated runtime
-        run: ./bin/org-tools dev -d
+        run: ./bin/org-tools env init
       - name: Generate and compare both gallery passes
-        run: ./bin/org-tools run pnpm screenshots:verify
+        run: ./bin/org-tools validate gallery
       - if: always()
         uses: actions/upload-artifact@v7
         with:
@@ -145,8 +127,6 @@ jobs:
             test-results/screenshot-stability
           if-no-files-found: ignore
           retention-days: 14
-      - if: always()
-        run: ./bin/org-tools down
 
   image:
     name: Full production image

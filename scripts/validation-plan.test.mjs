@@ -105,19 +105,22 @@ describe("validation impact planner", () => {
     expect(plan).toMatchObject({ build: true, full: false, runtime: true });
   });
 
-  it("selects Full Regression only when evidence infrastructure changes", () => {
-    const plan = createValidationPlan([".github/workflows/ci.yml"]);
-    expect(plan.browserTags).toEqual(ALL_BROWSER_TAGS);
-    expect(plan).toMatchObject({
-      audit: true,
-      build: true,
-      full: true,
-      image: true,
-      migrations: true,
-      runtime: true,
-      screenshotAll: true,
-    });
-  });
+  it.each([".github/workflows/ci.yml", "bin/org-tools"])(
+    "selects Full Regression for %s",
+    (path) => {
+      const plan = createValidationPlan([path]);
+      expect(plan.browserTags).toEqual(ALL_BROWSER_TAGS);
+      expect(plan).toMatchObject({
+        audit: true,
+        build: true,
+        full: true,
+        image: true,
+        migrations: true,
+        runtime: true,
+        screenshotAll: true,
+      });
+    },
+  );
 
   it("uses every Core domain rather than Full for unknown paths", () => {
     const plan = createValidationPlan(["new-area/contract.data"]);

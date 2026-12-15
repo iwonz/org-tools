@@ -9,6 +9,11 @@ random_secret() {
   od -An -N32 -tx1 /dev/urandom | tr -d ' \n'
 }
 
+create_postgres_mount() {
+  # The entrypoint switches UID before accessing the private cluster below this mount.
+  mkdir -m 711 "$1"
+}
+
 init_environment() {
   if [ -e "$environment_file" ]; then
     echo ".env already exists; it was not changed." >&2
@@ -16,8 +21,11 @@ init_environment() {
   fi
   umask 077
   storage_root="${HOME:?HOME is required}/.org-tools"
-  mkdir -p "$storage_root/postgres" "$storage_root/backups"
-  chmod 700 "$storage_root" "$storage_root/postgres" "$storage_root/backups"
+  mkdir -p "$storage_root/backups"
+  chmod 700 "$storage_root" "$storage_root/backups"
+  if [ ! -d "$storage_root/postgres" ]; then
+    create_postgres_mount "$storage_root/postgres"
+  fi
   cat >"$environment_file" <<EOF
 ORG_TOOLS_IMAGE=ghcr.io/iwonz/org-tools:latest
 ORG_TOOLS_PORT=3000
@@ -126,15 +134,19 @@ create_validation_environment() {
   validation_port=${ORG_TOOLS_VALIDATION_PORT:-3101}
   case "$validation_port" in ''|*[!0-9]*) invalid_environment "ORG_TOOLS_VALIDATION_PORT must be numeric." ;; esac
   [ "${#validation_port}" -le 5 ] && [ "$validation_port" -ge 1 ] && [ "$validation_port" -le 65535 ] || invalid_environment "ORG_TOOLS_VALIDATION_PORT must be between 1 and 65535."
-  mkdir -p "$validation_root/postgres" "$validation_root/backups"
+  create_postgres_mount "$validation_root/postgres"
+  mkdir -m 700 "$validation_root/backups"
+  validation_image=org-tools:validation
   validation_environment_file="$validation_root/.env"
   awk \
     -v backup_path="$validation_root/backups" \
     -v database_path="$validation_root/postgres" \
+    -v image="$validation_image" \
     -v origin="http://localhost:3000" \
     -v port="$validation_port" \
     'BEGIN { FS = OFS = "=" }
      $1 == "ORG_TOOLS_PORT" { $2 = port }
+     $1 == "ORG_TOOLS_IMAGE" { $2 = image }
      $1 == "ORG_TOOLS_PUBLIC_ORIGIN" { $2 = origin }
      $1 == "ORG_TOOLS_POSTGRES_DATA_PATH" { $2 = database_path }
      $1 == "ORG_TOOLS_BACKUP_PATH" { $2 = backup_path }
@@ -160,25 +172,40 @@ install_validation_cleanup() {
       docker rm -f $remaining_validation_containers >/dev/null 2>&1 || true
     fi
     compose_dev down --remove-orphans >/dev/null 2>&1 || true
+    # On Linux the container UIDs own the temporary cluster and backup files.
+    if [ -d "$validation_root/postgres/18" ] && [ "$(uname -s)" = Linux ]; then
+      docker run --rm --network none \
+        --mount "type=bind,source=$validation_root/postgres,target=/postgres" \
+        --mount "type=bind,source=$validation_root/backups,target=/backups" \
+        alpine:3.22 chown -R "$(id -u):$(id -g)" /postgres /backups
+    fi
     rm -rf "$validation_root"
   }
   trap cleanup_validation EXIT
   trap 'cleanup_validation; exit 130' INT TERM
 }
 
+build_validation_image() {
+  if [ "${validation_image_built:-0}" = 0 ]; then
+    docker build --tag "$validation_image" --file "$repository_root/Dockerfile" "$repository_root"
+    validation_image_built=1
+  fi
+}
+
 start_validation_runtime() {
-  compose_dev down >/dev/null 2>&1 || true
-  ORG_TOOLS_KEEP_DEV_STACK=1 "$repository_root/bin/org-tools-dev-check"
+  build_validation_image
+  compose up --wait --wait-timeout 120 -d
 }
 
 inspect_validation_image() {
-  docker build --tag org-tools:validation --file "$repository_root/Dockerfile" "$repository_root"
-  "$repository_root/bin/org-tools-image-check" org-tools:validation
+  build_validation_image
+  "$repository_root/bin/org-tools-image-check" "$validation_image"
 }
 
 restart_validation_runtime() {
-  compose_dev restart app
-  ORG_TOOLS_KEEP_DEV_STACK=1 "$repository_root/bin/org-tools-dev-check"
+  compose restart app
+  compose up --wait --wait-timeout 120 -d
+  compose_dev run --rm --no-deps toolbox pnpm dev:check
 }
 
 case "${1:-}" in
@@ -213,7 +240,7 @@ case "${1:-}" in
     shift
     validation_stage=${1:-}
     if [ -z "$validation_stage" ]; then
-      echo "Usage: ./bin/org-tools validate {fast|changed|full|gallery} [validation arguments]" >&2
+      echo "Usage: ./bin/org-tools validate {fast|changed|full|gallery|exec} [validation arguments]" >&2
       exit 2
     fi
     shift
@@ -222,14 +249,23 @@ case "${1:-}" in
       fast)
         compose_dev run --rm --no-deps toolbox pnpm validate:fast "$@"
         ;;
-      changed)
+      changed|full|gallery|exec)
         create_validation_environment
         install_validation_cleanup
         compose_dev down >/dev/null 2>&1 || true
+        compose_dev build toolbox
+        ;;
+      *)
+        echo "Unknown validation profile: $validation_stage" >&2
+        exit 2
+        ;;
+    esac
+    case "$validation_stage" in
+      changed)
         if compose_dev run --rm --no-deps toolbox node scripts/validation-runtime-required.mjs "$@"; then
           start_validation_runtime
         fi
-        compose_dev run --rm --no-deps -e ORG_TOOLS_SKIP_DEV_PROBE=1 toolbox pnpm validate:changed "$@"
+        compose_dev run --rm --no-deps toolbox pnpm validate:changed "$@"
         if compose_dev run --rm --no-deps toolbox node scripts/validation-migration-required.mjs "$@"; then
           restart_validation_runtime
         fi
@@ -238,22 +274,20 @@ case "${1:-}" in
         fi
         ;;
       full)
-        create_validation_environment
-        install_validation_cleanup
         start_validation_runtime
-        compose_dev run --rm --no-deps -e ORG_TOOLS_SKIP_DEV_PROBE=1 toolbox pnpm validate:full "$@"
+        compose_dev run --rm --no-deps toolbox pnpm validate:full "$@"
         restart_validation_runtime
         inspect_validation_image
         ;;
-      gallery)
-        create_validation_environment
-        install_validation_cleanup
+      gallery|exec)
+        if [ "$validation_stage" = gallery ]; then
+          set -- pnpm screenshots:verify "$@"
+        elif [ "$#" -eq 0 ]; then
+          echo "Usage: ./bin/org-tools validate exec <command> [arguments]" >&2
+          exit 2
+        fi
         start_validation_runtime
-        compose_dev run --rm --no-deps toolbox pnpm screenshots:verify "$@"
-        ;;
-      *)
-        echo "Usage: ./bin/org-tools validate {fast|changed|full|gallery} [validation arguments]" >&2
-        exit 2
+        compose_dev run --rm --no-deps toolbox "$@"
         ;;
     esac
     ;;
@@ -271,7 +305,7 @@ case "${1:-}" in
     exec "$repository_root/bin/org-tools-docker-run" "$@"
     ;;
   *)
-    echo "Usage: ./bin/org-tools {env {init|validate}|up|down|logs|dev|run|validate {fast|changed|full|gallery}|migrate|docker-run|reset-super-admin-password}" >&2
+    echo "Usage: ./bin/org-tools {env {init|validate}|up|down|logs|dev|run|validate {fast|changed|full|gallery|exec}|migrate|docker-run|reset-super-admin-password}" >&2
     exit 2
     ;;
 esac

@@ -216,3 +216,19 @@ dependencies explicitly, and Dependabot SHALL continue to monitor npm, Docker, a
 #### Scenario: Advisory affects a runtime dependency
 - **WHEN** the registry reports a high or critical advisory in the installed production graph
 - **THEN** validation blocks delivery until a patched resolution or separately reviewed change is committed
+
+### Requirement: PostgreSQL can traverse generated storage
+
+The launcher SHALL keep the enclosing storage directory private and prepare a searchable PostgreSQL
+mount root without granting non-owners directory listing or write access. Readiness MUST require
+the server to accept TCP connections after initialization.
+
+#### Scenario: Initialize a Linux bind mount
+
+- **WHEN** the host user and database process have different IDs
+- **THEN** the database process can reach its private nested cluster and migrations wait for TCP readiness
+
+#### Scenario: Reuse an environment
+
+- **WHEN** initialization encounters an existing environment file
+- **THEN** it preserves the configured paths, data, and permissions

@@ -11,6 +11,38 @@ function serviceBlock(source, serviceName) {
 }
 
 describe("Compose application security", () => {
+  it("waits for the final PostgreSQL TCP listener in both launchers", async () => {
+    const production = await readFile("compose.yaml", "utf8");
+    const raw = await readFile("bin/org-tools-docker-run", "utf8");
+    for (const source of [serviceBlock(production, "db"), raw]) {
+      expect(source).toContain("pg_isready -h 127.0.0.1 -U");
+    }
+  });
+
+  it("keeps static CI independent of database and migration startup", async () => {
+    const ci = await readFile(".github/workflows/ci.yml", "utf8");
+    const job = serviceBlock(ci, "static");
+    expect(job).toContain("./bin/org-tools validate fast");
+    expect(job).toContain("run --rm --no-deps toolbox pnpm security:audit");
+    expect(job).not.toContain("./bin/org-tools run ");
+  });
+
+  it("uses an isolated built server for browser and screenshot jobs", async () => {
+    for (const [workflow, gallery] of [
+      ["ci", "screenshots"],
+      ["full-regression", "gallery"],
+    ]) {
+      const source = await readFile(`.github/workflows/${workflow}.yml`, "utf8");
+      for (const job of ["browser", gallery]) {
+        const body = serviceBlock(source, job);
+        expect(body).toContain("./bin/org-tools validate ");
+        expect(body).not.toContain("./bin/org-tools dev");
+      }
+      expect(serviceBlock(source, gallery)).toContain("ubuntu-24.04-arm");
+      expect(source).toContain("./bin/org-tools-dev-check");
+    }
+  });
+
   it("limits the development write exception without weakening production", async () => {
     const [productionSource, developmentSource] = await Promise.all([
       readFile("compose.yaml", "utf8"),

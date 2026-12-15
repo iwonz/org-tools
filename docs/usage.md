@@ -7,6 +7,14 @@ Create `.env` and external storage with `./bin/org-tools env init`, then run
 setup token from `.env`, an email, and a password of 15–128 Unicode code points. This one-time form
 creates the first Super Administrator. Later visits show email/password sign in.
 
+On Linux, the PostgreSQL 18 image changes user before opening its nested cluster. The generated
+`~/.org-tools` parent is private (`0700`). Only the mount root `~/.org-tools/postgres` grants
+traversal (`0711`). If an older default installation reports `Permission denied` for
+`/var/lib/postgresql/18`, verify the parent is private and the configured mount is the default.
+Run `chmod 711 "$HOME/.org-tools/postgres"` on that directory alone and restart the stack.
+Keep the cluster itself at `0700`. For custom storage, grant the database user search permission
+on the mount root according to the host's access policy. Initialization preserves existing storage.
+
 Sign-in remains valid for 31 days. Activity does not extend that fixed period. Sign-out, account
 deactivation, an administrative password reset or session revocation, and Restore end affected
 sessions immediately. After an upgrade, the next successful authenticated request aligns an older

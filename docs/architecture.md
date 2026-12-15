@@ -24,6 +24,11 @@ Org Tools is one Next.js standalone application backed by PostgreSQL.
 
 ## Persistence and concurrency
 
+The host owns the PostgreSQL mount root. The image owns the nested cluster. The generated private
+storage parent protects the mount on the host, while the mount grants search permission to the
+container user. Both launchers check the final TCP listener before running migrations. The
+temporary initialization server accepts Unix socket connections only.
+
 The organization document remains JSONB because Editor operations replace connected structures
 atomically. Accounts, roles, grants, sessions, policies, Employee identity, audit, rate limits, UI
 state, and server events are normalized tables. Employee identities are updated in the same
@@ -164,10 +169,13 @@ untracked paths to owned runtime, Core browser, screenshot, migration, audit, an
 Unknown product paths select all Core domains; validation-infrastructure changes select Full. The
 planner is explanatory rather than an authorization boundary.
 
-Ordinary CI runs Fast and the dependency audit, then parallel affected build/runtime, Core browser,
-screenshot, and image jobs. Nightly, manual, and Release Please Full Regression partitions all
-browser scenarios over four independent Compose/PostgreSQL instances, repeats performance timing,
-generates the complete gallery twice, proves migration/restart, and inspects the production image.
+Ordinary CI runs Fast and the dependency audit in a toolbox with service dependencies disabled.
+Dedicated runtime jobs exercise the development server. Browser and gallery jobs wait for the built
+standalone application and migrated database in an isolated Compose project. Core CI selects
+build/runtime, browser, screenshot, and image jobs. Nightly, manual, and Release Please Full
+Regression partitions all browser scenarios over four independent Compose/PostgreSQL instances,
+repeats performance timing, generates the complete gallery twice, proves migration/restart, and
+inspects the production image.
 The stable aggregate job requires every selected evidence job. CI and Container builds use separate
 bounded BuildKit write scopes. See `docs/validation.md` for commands and timing methodology.
 

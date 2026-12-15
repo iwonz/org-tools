@@ -5,6 +5,11 @@ The screenshot catalog is generated from the production application and declared
 current scenarios. Every scenario uses synthetic data, a fixed clock, local fonts, reduced motion,
 and no external requests.
 
+Generate reference files with `./bin/org-tools validate gallery` on ARM64. Both GitHub gallery
+jobs use the same Linux ARM64 rendering target. Chromium repaints entire tiles to keep rotated
+canvas edges consistent across captures. Keep the exact PNG comparison when investigating
+differences from another architecture.
+
 The production server suite authenticates a synthetic Super Administrator and resets PostgreSQL
 through protected organization/UI endpoints before each workflow. Every page is monitored for
 unexpected console warnings and errors, uncaught page errors, failed application requests, and

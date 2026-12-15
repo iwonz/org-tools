@@ -32,6 +32,8 @@ export default defineConfig({
         "--disable-dev-shm-usage",
         "--disable-gpu",
         "--disable-lcd-text",
+        // Repaint complete tiles so rotated canvas edges do not depend on prior invalidations.
+        "--disable-partial-raster",
         "--font-render-hinting=none",
       ],
     },

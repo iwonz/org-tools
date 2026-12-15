@@ -49,6 +49,7 @@ const isKnownDocumentation = (path) =>
   path.startsWith("openspec/");
 
 const isValidationInfrastructure = (path) =>
+  path === "bin/org-tools" ||
   path === ".github/workflows/ci.yml" ||
   path === ".github/workflows/full-regression.yml" ||
   path === "packages/screenshots/playwright.config.ts" ||
@@ -323,7 +324,7 @@ export function formatValidationPlan(plan) {
   const selected = [
     ...plan.fastGates,
     ...(plan.audit ? ["dependency-security-audit"] : []),
-    ...(plan.runtime ? ["development-runtime"] : []),
+    ...(plan.runtime ? ["isolated-runtime"] : []),
     ...(plan.build ? ["production-build", "full-publication-scan"] : []),
     ...(plan.migrations ? ["migration-and-restart"] : []),
     ...(plan.full ? ["browser:full"] : plan.browserTags.map((tag) => `browser:${tag}`)),
@@ -338,7 +339,7 @@ export function formatValidationPlan(plan) {
   ];
   const skipped = [
     ...(!plan.audit ? ["dependency-security-audit"] : []),
-    ...(!plan.runtime ? ["development-runtime"] : []),
+    ...(!plan.runtime ? ["isolated-runtime"] : []),
     ...(!plan.build ? ["production-build", "full-publication-scan"] : []),
     ...(!plan.migrations ? ["migration-and-restart"] : []),
     ...(plan.browserTags.length === 0 ? ["browser-feedback"] : []),

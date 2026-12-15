@@ -13,9 +13,9 @@ parallel:
 ./bin/org-tools validate fast
 ```
 
-Fast makes no registry request and starts no browser or database. The target is 15 seconds in a
-warm toolbox. The dependency audit still runs in ordinary CI, and Changed adds it when a package
-manifest or lockfile changes.
+Fast makes no registry request and starts no browser or database. The static CI job runs Fast and
+the separate dependency audit with Compose service dependencies disabled. Fast targets 15 seconds
+in a warm toolbox. Changed includes the audit when a package manifest or lockfile changes.
 
 **Changed** combines the merge-base diff with staged, unstaged, and untracked paths. It always runs
 Fast, explains every selected and skipped gate, then adds only owned evidence:
@@ -37,7 +37,10 @@ that option so staged, unstaged, untracked, and committed changes are all consid
 
 The wrapper uses a dedicated `org-tools-validation` Compose project, port `3101` by default, and
 temporary PostgreSQL and Backup bind directories. Cleanup cannot open or alter the configured
-development database. An ordinary Changed run targets five minutes or less; this is an observation
+development database. Stateful checks build the production image from the checkout, wait for
+migrations and HTTP readiness, and run commands in a separate toolbox. The runtime jobs in CI
+also exercise development startup against the storage layout created by `env init`.
+An ordinary Changed run targets five minutes or less; this is an observation
 goal rather than a test timeout.
 
 **Full Regression** is the exhaustive profile:
@@ -69,8 +72,8 @@ JSON as a data-free artifact.
 Affected capture is one pass selected by manifest module or scenario ID:
 
 ```sh
-ORG_TOOLS_SCREENSHOT_MODULES=editor ./bin/org-tools run pnpm screenshots:verify:affected
-ORG_TOOLS_SCREENSHOT_IDS=editor-image-export ./bin/org-tools run pnpm screenshots:verify:affected
+./bin/org-tools validate exec env ORG_TOOLS_SCREENSHOT_MODULES=editor pnpm screenshots:verify:affected
+./bin/org-tools validate exec env ORG_TOOLS_SCREENSHOT_IDS=editor-image-export pnpm screenshots:verify:affected
 ```
 
 Full gallery verification remains available independently:
@@ -78,6 +81,11 @@ Full gallery verification remains available independently:
 ```sh
 ./bin/org-tools validate gallery
 ```
+
+The `validate exec` profile runs the supplied command in a toolbox against a fresh production
+stack and removes the temporary storage on exit. Use it for individual browser scenarios too.
+Both CI gallery jobs use native Linux ARM64 Chromium for the reference PNGs. Bitmap rasterization
+can differ across CPU architectures even with the same browser version and bundled fonts.
 
 Every capture waits for local fonts, embedded images, and consecutive visual stability. Full keeps
 exactly 56 declared PNGs and compares two SHA-256 manifests. Ordinary work visually reviews only

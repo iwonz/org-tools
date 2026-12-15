@@ -54,9 +54,11 @@ jobs:
           docker compose --env-file .env -f compose.yaml -f compose.dev.yaml
           build toolbox
       - name: Fast validation
-        run: ./bin/org-tools run pnpm validate:fast
+        run: ./bin/org-tools validate fast
       - name: Dependency security audit
-        run: ./bin/org-tools run pnpm security:audit
+        run: >-
+          docker compose --env-file .env -f compose.yaml -f compose.dev.yaml
+          run --rm --no-deps toolbox pnpm security:audit
 
   runtime:
     name: Affected build and runtime
@@ -67,11 +69,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - name: Initialize isolated environment
-        run: |
-          ./bin/org-tools env init
-          sed -i 's|^ORG_TOOLS_POSTGRES_DATA_PATH=.*|ORG_TOOLS_POSTGRES_DATA_PATH=/tmp/org-tools-ci-runtime/postgres|' .env
-          sed -i 's|^ORG_TOOLS_BACKUP_PATH=.*|ORG_TOOLS_BACKUP_PATH=/tmp/org-tools-ci-runtime/backups|' .env
-          mkdir -p /tmp/org-tools-ci-runtime/postgres /tmp/org-tools-ci-runtime/backups
+        run: ./bin/org-tools env init
       - name: Start isolated runtime and apply migrations
         run: ./bin/org-tools dev -d
       - if: needs.plan.outputs.runtime == 'true'
@@ -95,18 +93,12 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - name: Initialize isolated environment
-        run: |
-          ./bin/org-tools env init
-          sed -i 's|^ORG_TOOLS_POSTGRES_DATA_PATH=.*|ORG_TOOLS_POSTGRES_DATA_PATH=/tmp/org-tools-ci-browser/postgres|' .env
-          sed -i 's|^ORG_TOOLS_BACKUP_PATH=.*|ORG_TOOLS_BACKUP_PATH=/tmp/org-tools-ci-browser/backups|' .env
-          mkdir -p /tmp/org-tools-ci-browser/postgres /tmp/org-tools-ci-browser/backups
-      - name: Start isolated runtime
-        run: ./bin/org-tools dev -d
+        run: ./bin/org-tools env init
       - name: Run affected Core domains
         env:
           BROWSER_GREP: ${{ needs.plan.outputs.browser_grep }}
         run: >-
-          ./bin/org-tools run env ORG_TOOLS_TEST_UPSTREAM_ORIGIN=http://app:3000
+          ./bin/org-tools validate exec env ORG_TOOLS_TEST_UPSTREAM_ORIGIN=http://app:3000
           ORG_TOOLS_PERFORMANCE_MODE=structural pnpm test:browser --grep "$BROWSER_GREP"
       - if: failure()
         uses: actions/upload-artifact@v7
@@ -117,25 +109,17 @@ jobs:
             test-results/screenshots
           if-no-files-found: ignore
           retention-days: 7
-      - if: always()
-        run: ./bin/org-tools down
 
   screenshots:
     name: Affected screenshots
     needs: plan
     if: needs.plan.outputs.screenshots == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
       - name: Initialize isolated environment
-        run: |
-          ./bin/org-tools env init
-          sed -i 's|^ORG_TOOLS_POSTGRES_DATA_PATH=.*|ORG_TOOLS_POSTGRES_DATA_PATH=/tmp/org-tools-ci-screenshots/postgres|' .env
-          sed -i 's|^ORG_TOOLS_BACKUP_PATH=.*|ORG_TOOLS_BACKUP_PATH=/tmp/org-tools-ci-screenshots/backups|' .env
-          mkdir -p /tmp/org-tools-ci-screenshots/postgres /tmp/org-tools-ci-screenshots/backups
-      - name: Start isolated runtime
-        run: ./bin/org-tools dev -d
+        run: ./bin/org-tools env init
       - name: Generate selected screenshot modules once
         env:
           SCREENSHOT_MODULES: ${{ needs.plan.outputs.screenshot_modules }}
@@ -143,7 +127,7 @@ jobs:
           if [ "$SCREENSHOT_MODULES" = '*' ]; then
             SCREENSHOT_MODULES='access,administration,authentication,calendar,download,editor,employees,language,teams,theme'
           fi
-          ./bin/org-tools run env ORG_TOOLS_SCREENSHOT_MODULES="$SCREENSHOT_MODULES" pnpm screenshots:verify:affected
+          ./bin/org-tools validate exec env ORG_TOOLS_SCREENSHOT_MODULES="$SCREENSHOT_MODULES" pnpm screenshots:verify:affected
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
@@ -154,8 +138,6 @@ jobs:
             test-results/screenshots
           if-no-files-found: ignore
           retention-days: 7
-      - if: always()
-        run: ./bin/org-tools down
 
   image:
     name: Affected production image
