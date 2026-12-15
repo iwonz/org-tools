@@ -4,6 +4,15 @@ Contributions must preserve the self-hosted privacy boundary, server-enforced ac
 synthetic public data, English engineering artifacts, six complete product catalogs, and accessible
 UI conventions.
 
+## Public contributions
+
+Org Tools is an independent, general-purpose open source project. Use fictional names,
+`example.test` email addresses, and reserved `555-01xx` phone numbers. Keep private affiliations,
+internal domains, aliases, and identifiers out of examples, tests, docs, and review discussions.
+Keep licenses, credits, and the names of supported integrations accurate. Check screenshots and
+their metadata before publishing. Review your Git author and committer details and use a public
+handle and your host's no-reply email address to protect your contact information.
+
 ## Prepare
 
 1. Install Docker and Git.

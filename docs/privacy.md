@@ -71,8 +71,13 @@ copy before its atomic replacement and then revokes all sessions.
 
 ## Publication
 
-The tracked worktree, Docker exclusion contract, production build, image filesystem, and history are
+The tracked worktree, Docker exclusion contract, production build, image filesystem, and image history are
 scanned for `.env`, credentials, database files, dumps, backups, generated reports, and real
 organization data. The locked dependency graph is audited during validation, and dead files or
 dependencies fail the hygiene gate. Public fixtures use fictional names, `example.test`, reserved
 phone numbers, and embedded assets. GHCR images contain only production code and local assets.
+
+Unit tests check literal email domains in test sources and screenshot fixtures. Failures identify
+the file without printing contact values. Contributors also review rendered examples, media
+metadata, and Git attribution. These conventions apply to published examples. Deployments can
+use their own contact domains.

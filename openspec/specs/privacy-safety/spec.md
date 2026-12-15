@@ -181,3 +181,19 @@ Tag preferences SHALL contain IDs only, without copied labels or hidden field va
 - **WHEN** an authenticated account changes an image visibility control
 - **THEN** the existing same-origin UI endpoint stores only that account's normalized IDs and boolean
 - **AND** no organization revision, remote request, or telemetry event is created
+
+### Requirement: Public examples use fictional identities
+
+The project SHALL present itself as an independent open source product. Examples SHALL use
+fictional identities, `example.test` email addresses, and reserved phone numbers. Contributor
+guidance MUST cover public attribution, required credits, and review of visual materials.
+
+#### Scenario: Example email validation
+
+- **WHEN** a test source or screenshot fixture contains a literal email outside `example.test`
+- **THEN** the fixture check fails with the file path and omits the contact value
+
+#### Scenario: Contributor prepares public materials
+
+- **WHEN** a contributor follows the publication guide
+- **THEN** the guide covers fictional examples, public Git identity, image content and metadata, and attribution for supported integrations
