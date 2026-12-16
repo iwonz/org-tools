@@ -1,13 +1,17 @@
 # syntax=docker/dockerfile:1.7
-FROM node:22.22.0-bookworm-slim AS base
+FROM node:26.14.0-bookworm-slim AS base
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV PNPM_HOME=/pnpm
 ENV PATH=$PNPM_HOME:$PATH
-RUN corepack enable && corepack prepare pnpm@11.24.0 --activate
 WORKDIR /workspace
+COPY package.json ./
+RUN --mount=type=cache,id=npm,target=/root/.npm \
+    manager="$(node -p 'require("./package.json").packageManager')" \
+    && npm install --global --no-audit --no-fund --ignore-scripts "$manager" \
+    && test "pnpm@$(pnpm --version)" = "$manager"
 
 FROM base AS dependencies
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/ui/package.json apps/ui/package.json
 COPY packages/types/package.json packages/types/package.json
 COPY packages/screenshots/package.json packages/screenshots/package.json
@@ -26,7 +30,7 @@ FROM dependencies AS build
 COPY . .
 RUN pnpm --filter @org-tools/ui build
 
-FROM node:22.22.0-bookworm-slim AS runtime
+FROM node:26.14.0-bookworm-slim AS runtime
 ENV HOSTNAME=0.0.0.0
 ENV NODE_ENV=production
 ENV PORT=3000
