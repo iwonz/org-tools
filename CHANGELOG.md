@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.1.2](https://github.com/iwonz/org-tools/compare/v1.1.1...v1.1.2) (2026-12-16)
+
+
+### Bug Fixes
+
+* **ci:** restore the Next cache before Compose and update Vite for tests ([a67ce13](https://github.com/iwonz/org-tools/commit/a67ce131c498e216aba2eb6e4352e870983759bf))
+* **ci:** wait for the deferred editor and isolate large fixture cleanup ([397068f](https://github.com/iwonz/org-tools/commit/397068ff587231c42938892471075339c9cf439e))
+
+
+### Performance Improvements
+
+* speed up development, tab loading and native image builds ([d3fcdac](https://github.com/iwonz/org-tools/commit/d3fcdac8fda668cc33d672b9e98f1f99fca674c0))
+
 ## [1.1.1](https://github.com/iwonz/org-tools/compare/v1.1.0...v1.1.1) (2026-12-16)
 
 
