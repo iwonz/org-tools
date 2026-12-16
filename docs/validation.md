@@ -8,7 +8,9 @@ commands and wall times without organization values or credentials.
 Run `./bin/org-tools env init` once, then `./bin/org-tools dev -d`. The launcher builds missing
 images from a content key and reuses them on subsequent launches. Application source is mounted
 for hot reload. A change to a dependency input triggers an image build on the next launch.
-CI restores the Next compiler cache by runner architecture, build recipe, lockfile and Next configuration.
+CI restores the Next compiler cache before Compose mounts development output. This lets the runner
+extract files with its normal permissions. Keys cover architecture, build recipe, lockfile and Next
+configuration.
 Docker production builds use a separate platform-scoped BuildKit cache.
 Run `./bin/org-tools-dev-check` to wait for the initial compilation and verify the UI in Chromium.
 

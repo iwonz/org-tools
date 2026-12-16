@@ -10,3 +10,9 @@
 - [x] 2.2 Publish native platform digests and a verified combined index with workflow tests and documentation.
 - [x] 2.3 Run Changed and Full, browser and gallery checks, inspect differences and verify publication safety.
 - [x] 2.4 Sync specs, archive and validate strictly before delivery.
+
+## 3. Warm CI cache
+
+- [x] 3.1 Restore the compiler cache before Compose in both workflows and test ordering.
+- [x] 3.2 Refresh the Vite override used by Vitest and verify the dependency audit.
+- [x] 3.3 Revalidate the full plan, synchronize the scenario and verify publication.

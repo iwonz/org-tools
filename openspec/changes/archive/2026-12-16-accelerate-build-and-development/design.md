@@ -28,3 +28,6 @@ A failed or cancelled build must not start stale code or publish a partial tag. 
 images, repeated startup, offline dependency reuse and explicit cleanup without touching external
 storage. Exercise both compilers, hot reload, isolated migrations, browser diagnostics and both
 gallery passes. Check both registry revisions after publication.
+
+Restore the host compiler cache before Compose creates the development volume mount point.
+This keeps extraction under the runner user without granting broader filesystem permissions.

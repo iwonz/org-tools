@@ -43,6 +43,19 @@ describe("Compose application security", () => {
     expect(job).not.toContain("./bin/org-tools dev");
   });
 
+  it("restores the host compiler cache before Docker creates the Next mount point", async () => {
+    for (const [workflow, job] of [
+      ["ci", "runtime"],
+      ["full-regression", "static"],
+    ]) {
+      const source = await readFile(`.github/workflows/${workflow}.yml`, "utf8");
+      const steps = serviceBlock(source, job);
+      const restore = steps.indexOf("path: apps/ui/.next/cache");
+      expect(restore).toBeGreaterThan(steps.indexOf("actions/checkout@"));
+      expect(restore).toBeLessThan(steps.indexOf("./bin/org-tools dev -d"));
+    }
+  });
+
   it("uses an isolated built server for browser and screenshot jobs", async () => {
     for (const [workflow, gallery] of [
       ["ci", "screenshots"],

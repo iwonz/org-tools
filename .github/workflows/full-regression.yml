@@ -42,6 +42,13 @@ jobs:
       - uses: actions/checkout@v7
       - name: Initialize isolated environment
         run: ./bin/org-tools env init
+      - name: Reuse Next compiler cache
+        uses: actions/cache@v6
+        with:
+          path: apps/ui/.next/cache
+          key: next-${{ runner.arch }}-${{ hashFiles('Dockerfile', 'pnpm-lock.yaml', 'apps/ui/next.config.ts', 'apps/ui/.browserslistrc') }}-${{ github.sha }}
+          restore-keys: |
+            next-${{ runner.arch }}-${{ hashFiles('Dockerfile', 'pnpm-lock.yaml', 'apps/ui/next.config.ts', 'apps/ui/.browserslistrc') }}-
       - name: Start runtime and apply migrations
         run: ./bin/org-tools dev -d
       - name: Probe runtime
@@ -50,13 +57,6 @@ jobs:
         run: ./bin/org-tools run pnpm validate:fast
       - name: Dependency security audit
         run: ./bin/org-tools run pnpm security:audit
-      - name: Reuse Next compiler cache
-        uses: actions/cache@v6
-        with:
-          path: apps/ui/.next/cache
-          key: next-${{ runner.arch }}-${{ hashFiles('Dockerfile', 'pnpm-lock.yaml', 'apps/ui/next.config.ts', 'apps/ui/.browserslistrc') }}-${{ github.sha }}
-          restore-keys: |
-            next-${{ runner.arch }}-${{ hashFiles('Dockerfile', 'pnpm-lock.yaml', 'apps/ui/next.config.ts', 'apps/ui/.browserslistrc') }}-
       - name: Production build
         run: ./bin/org-tools run pnpm build
       - name: Publication scan

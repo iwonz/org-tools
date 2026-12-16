@@ -17,3 +17,7 @@ and default to Turbopack with a webpack fallback. The launcher MUST preserve val
 #### Scenario: Unsupported compiler
 - **WHEN** a launcher request specifies an unsupported compiler
 - **THEN** the launcher rejects it before starting services
+
+#### Scenario: Restore a warm compiler cache on a hosted runner
+- **WHEN** a prior build has a matching cache
+- **THEN** the runner restores the cache before any Compose mount can create root-owned output
