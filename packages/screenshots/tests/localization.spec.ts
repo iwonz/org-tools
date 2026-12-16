@@ -106,6 +106,7 @@ test("@core @regression @localization switches the authenticated interface in pl
     .toBe("ru");
 
   await page.reload({ waitUntil: "domcontentloaded" });
+  await waitForAccountUi(page);
   await expect(page.locator("html")).toHaveAttribute("lang", "ru");
   await expect(page.getByRole("tab", { name: ruMessages.Ui.Editor, exact: true })).toBeVisible();
 });

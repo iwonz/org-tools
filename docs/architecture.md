@@ -6,6 +6,8 @@ Org Tools is one Next.js standalone application backed by PostgreSQL.
   migrations.
 - React and React DOM use the same installed release. Upgrade both packages and their TypeScript
   declarations together so server rendering and client hydration use compatible APIs.
+- Radix Dialog, Alert Dialog, Popover and Select share focus and dismissal handlers. Upgrade these
+  components together so a nested portal registers with the same focus scope as its parent.
 - The UI uses one MobX runtime with matching React bindings. Stores track replacement of viewport
   and settings objects by reference. Shallow collections track membership without recursively
   converting employee and canvas records.
