@@ -301,3 +301,11 @@ expose legacy State or Employee Import controls, tabs, mapping, or duplicate-rev
 #### Scenario: Open authorized output
 - **WHEN** an account activates Data Download or an Editor export it can use
 - **THEN** the focused output surface contains only resources from its authorized projection
+
+### Requirement: Modal primitives share compatible focus context
+
+Dialog, alert dialog, popover and select SHALL share compatible focus and dismissal layers.
+
+#### Scenario: Interact with a nested control
+- **WHEN** a user opens a dialog and interacts with a portalled control
+- **THEN** focus follows the active layer and the provider emits no context warning
