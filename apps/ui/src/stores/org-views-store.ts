@@ -9,7 +9,7 @@ import type {
   UnitId,
   ViewId,
 } from "@org-tools/types";
-import { makeAutoObservable, observable } from "mobx";
+import { makeAutoObservable, observableRef, observableShallow } from "mobx";
 
 import { LocalizedError, uiMessage } from "@/i18n/messages";
 import { createUuid } from "@/lib/employee-data";
@@ -134,12 +134,12 @@ export class OrgViewsStore {
     makeAutoObservable(
       this,
       {
-        clipboard: observable.ref,
+        clipboard: observableRef,
         clipboardController: false,
-        documentRevisionByViewId: observable.shallow,
-        editorByViewId: observable.shallow,
+        documentRevisionByViewId: observableShallow,
+        editorByViewId: observableShallow,
         onViewDocumentChange: false,
-        viewRecords: observable.shallow,
+        viewRecords: observableShallow,
       },
       { autoBind: true },
     );

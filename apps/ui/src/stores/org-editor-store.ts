@@ -21,7 +21,7 @@ import type {
   OrgEditorViewSettings,
   ViewId,
 } from "@org-tools/types";
-import { makeAutoObservable, observable } from "mobx";
+import { makeAutoObservable, observableRef, observableShallow } from "mobx";
 
 import { createUuid } from "@/lib/employee-data";
 import {
@@ -645,19 +645,19 @@ export class OrgEditorStore {
     makeAutoObservable(
       this,
       {
-        canvasElements: observable.shallow,
+        canvasElements: observableShallow,
         clipboardController: false,
         commandDepth: false,
-        distributionModeUnitIds: observable.shallow,
-        localClipboard: observable.ref,
+        distributionModeUnitIds: observableShallow,
+        localClipboard: observableRef,
         onDocumentChange: false,
-        redoStack: observable.shallow,
-        resolvedLiveEmployeeIdsByUnitId: observable.shallow,
-        selectedItems: observable.shallow,
-        settings: observable.ref,
-        undoStack: observable.shallow,
-        units: observable.shallow,
-        viewport: observable.ref,
+        redoStack: observableShallow,
+        resolvedLiveEmployeeIdsByUnitId: observableShallow,
+        selectedItems: observableShallow,
+        settings: observableRef,
+        undoStack: observableShallow,
+        units: observableShallow,
+        viewport: observableRef,
         viewId: false,
       },
       { autoBind: true },

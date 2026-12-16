@@ -5,7 +5,7 @@ import type {
   OrgToolsDownloadState,
   UnitId,
 } from "@org-tools/types";
-import { makeAutoObservable, observable } from "mobx";
+import { makeAutoObservable, observableRef, observableShallow } from "mobx";
 import {
   createDefaultExportJsonFieldNames,
   defaultExportEmployeeFieldKeys,
@@ -99,18 +99,18 @@ export class ExportSessionStore {
     makeAutoObservable(
       this,
       {
-        excludedEmployeeIds: observable.shallow,
-        excludedJsonTagKeys: observable.shallow,
-        excludedJsonUnitIds: observable.shallow,
-        jsonFieldNames: observable.ref,
-        jsonTagFieldOrder: observable.shallow,
-        jsonTopLevelFieldOrder: observable.shallow,
-        jsonUnitFieldOrder: observable.shallow,
-        selectedEmployeeFieldKeys: observable.shallow,
-        selectedCustomEmployeeFieldIds: observable.shallow,
-        selectedJsonTagFieldKeys: observable.shallow,
-        selectedJsonUnitFieldKeys: observable.shallow,
-        selections: observable.shallow,
+        excludedEmployeeIds: observableShallow,
+        excludedJsonTagKeys: observableShallow,
+        excludedJsonUnitIds: observableShallow,
+        jsonFieldNames: observableRef,
+        jsonTagFieldOrder: observableShallow,
+        jsonTopLevelFieldOrder: observableShallow,
+        jsonUnitFieldOrder: observableShallow,
+        selectedEmployeeFieldKeys: observableShallow,
+        selectedCustomEmployeeFieldIds: observableShallow,
+        selectedJsonTagFieldKeys: observableShallow,
+        selectedJsonUnitFieldKeys: observableShallow,
+        selections: observableShallow,
       },
       { autoBind: true },
     );

@@ -22,7 +22,7 @@ import type {
   UnitId,
   ViewId,
 } from "@org-tools/types";
-import { makeAutoObservable, observable, reaction } from "mobx";
+import { makeAutoObservable, observableRef, observableShallow, reaction } from "mobx";
 import { LocalizedError, uiMessage } from "@/i18n/messages";
 import { buildOrganizationStructureWithResolution } from "@/lib/build-organization-structure";
 import {
@@ -185,28 +185,28 @@ export class OrgStore {
     makeAutoObservable(
       this,
       {
-        employeeUnitContextsByEmployeeId: observable.ref,
-        employeeUnitMembershipsByEmployeeId: observable.ref,
-        expandedUnitIds: observable.shallow,
-        unitsUi: observable.ref,
-        employeesUi: observable.ref,
-        editorUi: observable.ref,
-        editorImageExportPreferences: observable.ref,
-        calendarUi: observable.ref,
-        downloadUi: observable.ref,
-        exportSession: observable.ref,
-        fallbackEditor: observable.ref,
-        orgViews: observable.ref,
-        activeViewOrgStructure: observable.ref,
-        downloadViewOrgStructure: observable.ref,
+        employeeUnitContextsByEmployeeId: observableRef,
+        employeeUnitMembershipsByEmployeeId: observableRef,
+        expandedUnitIds: observableShallow,
+        unitsUi: observableRef,
+        employeesUi: observableRef,
+        editorUi: observableRef,
+        editorImageExportPreferences: observableRef,
+        calendarUi: observableRef,
+        downloadUi: observableRef,
+        exportSession: observableRef,
+        fallbackEditor: observableRef,
+        orgViews: observableRef,
+        activeViewOrgStructure: observableRef,
+        downloadViewOrgStructure: observableRef,
         isApplyingState: false,
         viewModelCache: false,
-        uiOrgStructure: observable.ref,
-        organizationEmployees: observable.shallow,
-        employeeDisplayFormats: observable.ref,
-        employeeDisplayLineGaps: observable.ref,
-        employeeFieldDefinitions: observable.shallow,
-        tagDefinitions: observable.shallow,
+        uiOrgStructure: observableRef,
+        organizationEmployees: observableShallow,
+        employeeDisplayFormats: observableRef,
+        employeeDisplayLineGaps: observableRef,
+        employeeFieldDefinitions: observableShallow,
+        tagDefinitions: observableShallow,
       },
       { autoBind: true },
     );
