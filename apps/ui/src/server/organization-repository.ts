@@ -10,6 +10,10 @@ import type {
 import type { Pool, PoolClient } from "pg";
 
 import { createBlankOrgToolsState, parseOrgToolsState, parseOrgToolsUiState } from "@/lib/org-file";
+import {
+  organizationBusinessHash,
+  organizationWithoutUpdateTimestamps,
+} from "@/lib/organization-equality";
 import { assertActiveSession, getDatabasePool, withDatabaseTransaction } from "@/server/database";
 
 type DocumentRow = {
@@ -33,7 +37,21 @@ export const isIdempotentOrganizationRetry = (input: {
 }): boolean =>
   input.expectedRevision < input.current.revision &&
   input.expectedSecurityRevision === input.current.securityRevision &&
-  isDeepStrictEqual(input.candidate, input.current.organization);
+  isDeepStrictEqual(
+    organizationWithoutUpdateTimestamps(input.candidate),
+    organizationWithoutUpdateTimestamps(input.current.organization),
+  );
+
+export const canRebaseOrganizationRetry = async (input: {
+  current: OrganizationSnapshot;
+  expectedOrganizationHash: string | undefined;
+  expectedRevision: number;
+  expectedSecurityRevision: number;
+}): Promise<boolean> =>
+  input.expectedOrganizationHash !== undefined &&
+  input.expectedRevision < input.current.revision &&
+  input.expectedSecurityRevision === input.current.securityRevision &&
+  input.expectedOrganizationHash === (await organizationBusinessHash(input.current.organization));
 
 export class OrganizationConflictError extends Error {
   constructor(
@@ -52,7 +70,10 @@ const normalizedEmail = (value: string | null): string | null => {
 
 const asNumber = (value: string | number): number => Number(value);
 
-const parseOrganizationState = (value: unknown): OrgToolsState => {
+const parseOrganizationState = (
+  value: unknown,
+  scope: "complete" | "projection" = "complete",
+): OrgToolsState => {
   if (typeof value !== "object" || value === null || Array.isArray(value)) throw new SyntaxError();
   const input = value as { employeeFieldDefinitions?: unknown; views?: unknown };
   if (!Array.isArray(input.views) || !Array.isArray(input.employeeFieldDefinitions))
@@ -96,7 +117,7 @@ const parseOrganizationState = (value: unknown): OrgToolsState => {
     ...structuredClone(defaultViewUi),
     viewId: view.id,
   }));
-  return parseOrgToolsState({ organization: value, ui: blank.ui });
+  return parseOrgToolsState({ organization: value, ui: blank.ui }, scope);
 };
 
 export const parseOrganizationDocument = (value: unknown): OrganizationDocument =>
@@ -119,6 +140,18 @@ const readRow = async (client: PoolClient, lock = false): Promise<DocumentRow> =
   const row = result.rows[0];
   if (!row) throw new Error("Organization document is missing.");
   return row;
+};
+
+export const readOrganizationSnapshot = async (
+  database: Pool | PoolClient,
+): Promise<OrganizationSnapshot> => {
+  const result = await database.query<DocumentRow>(
+    `SELECT organization_json, bootstrap_ui_json, revision, security_revision
+     FROM organization_documents WHERE singleton = TRUE`,
+  );
+  const row = result.rows[0];
+  if (!row) throw new Error("Organization document is missing.");
+  return parseDocumentRow(row);
 };
 
 const syncEmployeeIdentities = async (
@@ -233,8 +266,11 @@ export class OrganizationRepository {
     return parseDocumentRow(row);
   }
 
-  parseOrganization(value: unknown): OrganizationDocument {
-    return parseOrganizationDocument(value);
+  parseOrganization(
+    value: unknown,
+    scope: "complete" | "projection" = "complete",
+  ): OrganizationDocument {
+    return parseOrganizationState(value, scope).organization;
   }
 
   async readUi(accountId: AccountId): Promise<AccountUiState> {
@@ -285,6 +321,7 @@ export class OrganizationRepository {
   async replaceOrganization(input: {
     actorAccountId: AccountId;
     correlationId: string;
+    expectedOrganizationHash?: string;
     expectedRevision: number;
     expectedSecurityRevision: number;
     organization: unknown;
@@ -309,7 +346,15 @@ export class OrganizationRepository {
         ) {
           return current;
         }
-        throw new OrganizationConflictError(current.revision, current.securityRevision);
+        const canRebase = await canRebaseOrganizationRetry({
+          current,
+          expectedOrganizationHash: input.expectedOrganizationHash,
+          expectedRevision: input.expectedRevision,
+          expectedSecurityRevision: input.expectedSecurityRevision,
+        });
+        if (!canRebase) {
+          throw new OrganizationConflictError(current.revision, current.securityRevision);
+        }
       }
       await syncEmployeeIdentities(client, candidate);
       const currentViewIds = new Set(current.organization.views.map((view) => view.id));

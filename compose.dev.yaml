@@ -24,21 +24,26 @@ services:
     command: ["pnpm", "--filter", "@org-tools/ui", "exec", "next", "dev", "--webpack", "--hostname", "0.0.0.0", "--port", "3000"]
     image: org-tools-dev
     environment:
+      CI: "true"
       NODE_ENV: development
     read_only: false
     user: "0:0"
+    cap_add: ["DAC_OVERRIDE"]
     volumes:
       - type: bind
         source: .
         target: /workspace
       - type: volume
-        source: dev_node_modules
+        source: dev_ui_next
+        target: /workspace/apps/ui/.next
+      - type: volume
+        source: dev_app_node_modules
         target: /workspace/node_modules
       - type: volume
-        source: dev_ui_node_modules
+        source: dev_app_ui_node_modules
         target: /workspace/apps/ui/node_modules
       - type: volume
-        source: dev_types_node_modules
+        source: dev_app_types_node_modules
         target: /workspace/packages/types/node_modules
   toolbox:
     image: org-tools-dev
@@ -53,6 +58,9 @@ services:
         condition: service_completed_successfully
     environment:
       CI: "true"
+      GIT_CONFIG_COUNT: "1"
+      GIT_CONFIG_KEY_0: safe.directory
+      GIT_CONFIG_VALUE_0: /workspace
       NODE_ENV: test
       PLAYWRIGHT_BROWSERS_PATH: /ms-playwright
       ORG_TOOLS_TEST_UPSTREAM_ORIGIN: http://app:3000
@@ -89,8 +97,12 @@ services:
         target: /ms-playwright
 
 volumes:
+  dev_app_node_modules:
+  dev_app_types_node_modules:
+  dev_app_ui_node_modules:
   dev_node_modules:
   dev_playwright:
   dev_screenshots_node_modules:
   dev_types_node_modules:
+  dev_ui_next:
   dev_ui_node_modules:

@@ -2,7 +2,7 @@
 
 Org Tools is a self-hosted organization editor for Employees, Units, staffing slots, visual
 structure, Calendar, and authorized data/image output. One installation serves one organization.
-Accounts use email and password; PostgreSQL stores organization, access, UI, session, and audit
+One profile can use [a password and several OIDC providers](docs/usage.md#sign-in-methods). PostgreSQL stores organization, access, UI, session, and audit
 data. The application sends no telemetry and loads no remote runtime assets.
 
 ## Run with Docker Compose
@@ -45,16 +45,36 @@ starts the same non-root application image with the same external bind paths.
 ./bin/org-tools run pnpm lint
 ./bin/org-tools run pnpm typecheck
 ./bin/org-tools run pnpm test:unit
+./bin/org-tools run pnpm architecture:check
+./bin/org-tools run pnpm hygiene:dead-code
+./bin/org-tools validate fast
+./bin/org-tools validate changed --base origin/main
 ```
 
-`compose.dev.yaml` supplies hot reload and a toolbox container. Schema migrations run separately
-under the database owner; the web process has only the restricted application role and refuses to
-start when migrations are pending or unknown.
+`compose.dev.yaml` supplies hot reload and a toolbox container. Its application build cache and
+dependency tree use disposable project-scoped volumes, while toolbox production builds remain
+available in the checkout for validation. Development startup reconciles those dependency volumes
+non-interactively when tracked dependency inputs change, so the volumes do not need manual removal.
+Schema migrations run separately under the database owner; the web process has only the restricted
+application role and refuses to start when migrations are pending or unknown.
+
+The changed validator explains and runs conservative affected feedback during development. Ordinary
+CI repeats fast security and affected Core evidence; nightly, manual, and release CI owns exhaustive
+browser, performance, gallery, migration, publication, and image checks. See
+[Validation](docs/validation.md) for profiles, architecture boundaries, and measured results.
+
+The maintained hygiene gate rejects unreachable files and dependencies, and the architecture gate
+rejects production import cycles and reverse layer dependencies. CI security audit checks the
+complete locked dependency graph at moderate severity or higher. A narrow, tested,
+time-limited exception covers the unpatched dev-only `braces` advisory in OpenSpec and expires on
+2026-11-05; production paths, changed dependency paths, or a published fix still fail validation.
+Neither check runs in the application or receives deployment data.
 
 ## Accounts and access
 
-The first account is a Super Administrator. Additional accounts are created in **Administration**
-and, except Super Administrators, are linked one-to-one to an Employee with the same email. Roles
+The first account is a Super Administrator. **Administration** supports account creation,
+[registration review and OIDC providers](docs/usage.md#registration). Password signup starts
+closed. Every ordinary account links to one Employee with the same email. Roles
 are reusable permission sets; direct grants can add permissions to one account. Manager scopes are
 derived from boss assignments in the system View and never arise automatically from the Employee
 role. Resource policies can restrict fields, Tags, Units, staffing slots, and custom Views. The
@@ -73,7 +93,9 @@ upgrade procedure. Never copy a live data directory between major versions.
 
 Images are published as `ghcr.io/iwonz/org-tools`: `edge` and `sha-*` track `main`; stable releases
 publish `X.Y.Z`, `X.Y`, `X`, and `latest` for `linux/amd64` and `linux/arm64`. Release Please owns
-SemVer release PRs, `CHANGELOG.md`, GitHub Releases, and generated release notes.
+SemVer release PRs, `CHANGELOG.md`, GitHub Releases, and generated release notes. A reviewed release
+PR is merged manually; the Release workflow then dispatches the existing Container workflow for the
+created tag so the versioned image is published even with GitHub's token event suppression.
 
 ## Screenshots and documentation
 
@@ -87,5 +109,5 @@ SemVer release PRs, `CHANGELOG.md`, GitHub Releases, and generated release notes
 
 The [56-frame gallery](docs/screenshots.md) documents maintained workflows. More:
 [Usage](docs/usage.md) · [Architecture](docs/architecture.md) · [Privacy](docs/privacy.md) ·
-[Performance](docs/performance.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) ·
+[Performance](docs/performance.md) · [Validation](docs/validation.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) ·
 [License](LICENSE)

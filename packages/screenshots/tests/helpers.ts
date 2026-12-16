@@ -252,10 +252,10 @@ const readStateFile = async (file: StateFilePayload | string): Promise<OrgToolsS
 export async function replaceStateFromFile(
   page: Page,
   file: StateFilePayload | string,
+  returnToPage = true,
 ): Promise<void> {
   const state = await readStateFile(file);
   const returnUrl = page.url();
-  await authenticateSuperAdministrator(page);
   if (returnUrl.startsWith("http://") || returnUrl.startsWith("https://")) {
     await page.goto("/api/health/live", { waitUntil: "domcontentloaded" });
     await page.waitForTimeout(500);
@@ -277,6 +277,7 @@ export async function replaceStateFromFile(
   });
   if (!uiWrite.ok()) throw new Error(JSON.stringify(await uiWrite.json()));
   if (
+    returnToPage &&
     (returnUrl.startsWith("http://") || returnUrl.startsWith("https://")) &&
     !returnUrl.endsWith("/api/health/live")
   ) {
@@ -351,6 +352,15 @@ export async function expectLocalRequestsOnly(page: Page): Promise<() => Promise
   };
 }
 
+// DOMContentLoaded precedes session hydration and locale selection on a cold application load.
+export async function waitForAccountUi(page: Page): Promise<void> {
+  await expect(page.locator('[data-demo-id="app-shell"]')).toHaveAttribute(
+    "data-state-pending",
+    "false",
+    { timeout: 30_000 },
+  );
+}
+
 export async function openBlankState(page: Page): Promise<void> {
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
   await page.clock.setFixedTime(new Date("2026-07-31T12:00:00.000Z"));
@@ -359,6 +369,7 @@ export async function openBlankState(page: Page): Promise<void> {
     locale: "en",
   });
   await page.goto(await resetServerState(page), { waitUntil: "domcontentloaded" });
+  await waitForAccountUi(page);
   await expect(page.getByRole("tab", { name: "Editor", exact: true })).toHaveAttribute(
     "aria-selected",
     "true",
@@ -366,10 +377,22 @@ export async function openBlankState(page: Page): Promise<void> {
   await expect(page.locator("html")).not.toHaveClass(/dark/);
 }
 
+export async function openAdministration(page: Page): Promise<void> {
+  await page.locator('[data-demo-id="account-menu"]').click();
+  const administrationAction = page.locator('[data-demo-id="account-administration"]');
+  await expect(administrationAction).toBeVisible();
+  await administrationAction.click();
+  await expect(administrationAction).toHaveCount(0);
+  await expect(page.locator('[data-demo-id="administration-tab"]')).toBeVisible();
+}
+
 export async function replaceWithSyntheticState(page: Page): Promise<void> {
-  await replaceStateFromFile(page, syntheticStatePath);
+  await replaceStateFromFile(page, syntheticStatePath, false);
   await page.goto("/", { waitUntil: "domcontentloaded" });
-  await expect(page.getByText("Product", { exact: true }).first()).toBeVisible();
+  await waitForAccountUi(page);
+  await expect(page.getByRole("group", { name: "Canvas Unit Product", exact: true })).toBeVisible({
+    timeout: 30_000,
+  });
 }
 
 export async function stabilizeForScreenshot(page: Page): Promise<void> {
@@ -384,20 +407,57 @@ export async function stabilizeForScreenshot(page: Page): Promise<void> {
       activeElement.blur();
     }
   });
-  await page.addStyleTag({
-    content: `
-      *, *::before, *::after {
-        animation-duration: 0s !important;
-        caret-color: transparent !important;
-        transition-duration: 0s !important;
-      }
-      [data-slot="scroll-area-scrollbar"] {
-        display: none !important;
-      }
-    `,
-  });
   await page.evaluate(async () => {
+    const styleId = "org-tools-screenshot-stability";
+    if (!document.getElementById(styleId)) {
+      const style = document.createElement("style");
+      style.id = styleId;
+      style.textContent = `
+        *, *::before, *::after {
+          animation-duration: 0s !important;
+          caret-color: transparent !important;
+          transition-duration: 0s !important;
+        }
+        [data-slot="scroll-area-scrollbar"] {
+          display: none !important;
+        }
+      `;
+      document.head.append(style);
+    }
     await document.fonts.ready;
+    await Promise.all(
+      [...document.images].map(
+        (image) =>
+          new Promise<void>((resolve, reject) => {
+            const decode = () =>
+              void image
+                .decode()
+                .catch(() => undefined)
+                .finally(resolve);
+            if (image.complete) {
+              decode();
+              return;
+            }
+            const timeoutId = window.setTimeout(() => {
+              cleanup();
+              reject(new Error(`Image did not reach a completed state: ${image.currentSrc}`));
+            }, 5_000);
+            const cleanup = () => {
+              window.clearTimeout(timeoutId);
+              image.removeEventListener("load", onComplete);
+              image.removeEventListener("error", onComplete);
+            };
+            const onComplete = () => {
+              cleanup();
+              decode();
+            };
+            image.addEventListener("load", onComplete, { once: true });
+            image.addEventListener("error", onComplete, { once: true });
+          }),
+      ),
+    );
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+    );
   });
-  await page.waitForTimeout(1_500);
 }

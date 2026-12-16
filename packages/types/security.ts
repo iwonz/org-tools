@@ -50,12 +50,24 @@ export const PERMISSIONS = [
   "calendar.read",
   "dataDownload.create",
   "editorImageExport.create",
+  "editorImageExport.exportAs",
   "backup.create",
   "backup.restore",
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
 export type PermissionScope = "self" | "managedDirect" | "managedSubtree" | "all";
+
+export const SUPER_ADMIN_ONLY_PERMISSIONS = [
+  "editorImageExport.exportAs",
+] as const satisfies readonly Permission[];
+
+export const ASSIGNABLE_PERMISSIONS = PERMISSIONS.filter(
+  (permission) =>
+    !SUPER_ADMIN_ONLY_PERMISSIONS.includes(
+      permission as (typeof SUPER_ADMIN_ONLY_PERMISSIONS)[number],
+    ),
+);
 
 export const PERMISSION_SCOPES = Object.fromEntries(
   PERMISSIONS.map((permission) => {
@@ -74,6 +86,7 @@ export const PERMISSION_SCOPES = Object.fromEntries(
       "calendar.read",
       "dataDownload.create",
       "editorImageExport.create",
+      "editorImageExport.exportAs",
       "backup.create",
       "backup.restore",
     ].includes(permission);
@@ -135,6 +148,54 @@ export type Role = {
   systemKey: SystemRoleKey | null;
 };
 
+export const PROVIDER_PRESETS = [
+  "authentik",
+  "authelia",
+  "logto",
+  "keycloak",
+  "auth0",
+  "custom",
+] as const;
+export type ProviderPreset = (typeof PROVIDER_PRESETS)[number];
+export type ProviderLabel = { id: string; name: string; preset: ProviderPreset };
+export type SignInMethod = ProviderLabel & {
+  connected: boolean;
+  enabled: boolean;
+};
+
+export type SignInOptions = {
+  manual: boolean;
+  approval: boolean;
+  providers: ProviderLabel[];
+};
+
+export type ProviderSettings = {
+  preset: ProviderPreset;
+  name: string;
+  issuer: string;
+  client_id: string;
+  scopes: string;
+};
+
+export type EnrollmentSettings = {
+  manual: boolean;
+  approval: boolean;
+  providers: (ProviderSettings & {
+    id: string;
+    enabled: boolean;
+    hasSecret: boolean;
+    redirect: string;
+  })[];
+  requests: {
+    id: string;
+    email: string;
+    first_name: string;
+    last_name: string;
+    provider_id: string | null;
+    created_at: string;
+  }[];
+};
+
 export type Account = {
   createdAt: string;
   directGrants: PermissionGrant[];
@@ -148,6 +209,7 @@ export type Account = {
 };
 
 export type AccountSummary = Omit<Account, "directGrants"> & {
+  hasPassword?: boolean;
   directGrants: PermissionGrant[];
   effectiveGrants: PermissionGrant[];
   roleName: string;
@@ -185,6 +247,31 @@ export type AuthorizedOrganizationProjection = {
   employees: AuthorizedEmployee[];
   tags: EmployeeTagDefinition[];
   views: OrgToolsViewDocument[];
+};
+
+export type EditorImageExportSubjectSummary = {
+  accountId: AccountId;
+  displayName: string;
+  email: string;
+  roleName: string;
+};
+
+export type EditorImageExportSubjectsResponse = {
+  subjects: EditorImageExportSubjectSummary[];
+};
+
+export type EditorImageExportProjectionRequest = {
+  accountId: AccountId;
+  rootUnitId?: UnitId;
+  viewId: ViewId;
+};
+
+export type EditorImageExportProjectionResponse = {
+  available: boolean;
+  organizationRevision: number;
+  projection: AuthorizedOrganizationProjection;
+  securityRevision: number;
+  subject: EditorImageExportSubjectSummary;
 };
 
 export type EffectiveAccess = {

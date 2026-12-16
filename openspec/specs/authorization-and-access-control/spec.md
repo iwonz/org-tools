@@ -1,7 +1,8 @@
 # authorization-and-access-control Specification
 
 ## Purpose
-TBD - created by archiving change enterprise-auth-access-control. Update Purpose after archive.
+Define server-enforced roles, additive permission grants, Manager scopes, resource policies,
+least-data authorized projections, and Super Administrator invariants.
 ## Requirements
 ### Requirement: Effective access combines one role and additive direct grants
 Every account SHALL have exactly one role and MAY have direct grants. A grant SHALL contain one
@@ -104,8 +105,9 @@ non-enumerating responses.
 ### Requirement: Administration exposes users, roles, access, and audit safely
 Only a Super Administrator SHALL see or use Administration. Users SHALL support creation, linking,
 role assignment, direct grants, temporary reset, session revoke, deactivation, promotion, and
-demotion. Roles SHALL expose valid grants and effective access. Access SHALL edit supported resource
-policies. Audit SHALL provide indexed filters and bounded pagination without secret values.
+demotion. Roles SHALL expose valid grants and effective access through localized user-facing
+permission and scope labels while retaining exact internal identifiers. Access SHALL edit supported
+resource policies. Audit SHALL provide indexed filters and bounded pagination without secret values.
 
 #### Scenario: Ordinary account opens Administration
 - **WHEN** a non-Super-Administrator navigates to or directly calls an Administration route
@@ -115,3 +117,87 @@ policies. Audit SHALL provide indexed filters and bounded pagination without sec
 - **WHEN** an authorized resource editor saves a policy within its inherited boundary
 - **THEN** the policy, security revision, affected projections, sessions, and audit update atomically
 
+#### Scenario: Submit a localized grant
+- **WHEN** a Super Administrator selects localized permission and scope labels and saves a role or direct grant
+- **THEN** the server receives and validates the unchanged `Permission` and `PermissionScope` identifiers
+
+### Requirement: Alternate image-export access is reserved to Super Administrator
+The permission registry SHALL contain a global `editorImageExport.exportAs` permission. The
+immutable Super Administrator bypass SHALL satisfy it, while role grants, direct grants,
+Administration commands, Backup input, and PostgreSQL constraints MUST reject storing that
+permission for any account or role.
+
+#### Scenario: Super Administrator requests another account's export projection
+- **WHEN** a Super Administrator with image-export access selects an active account
+- **THEN** the server authorizes an export-only projection using the selected account's exact role, direct grants, Employee relation, Manager relations, and resource policies
+
+#### Scenario: Attempt to grant export-as
+- **WHEN** an Administration or Restore request includes `editorImageExport.exportAs` in a role or direct grant
+- **THEN** the complete request is rejected without changing access data
+
+### Requirement: Export subjects are active accounts
+The export-as API SHALL accept only an active real account as its access subject. Unknown,
+disabled, and inaccessible subject identifiers MUST return the same unavailable-resource response,
+and the target's own image-export permission MUST NOT affect the acting Super Administrator's
+export.
+
+#### Scenario: Select a disabled or guessed account
+- **WHEN** the actor submits a disabled or unknown account ID
+- **THEN** the response does not distinguish the cases and no projection is returned
+
+#### Scenario: Select a viewer without export permission
+- **WHEN** the acting Super Administrator selects an active viewer who cannot independently export images
+- **THEN** the output uses that viewer's read model while the action remains authorized and attributed to the Super Administrator
+
+### Requirement: Administration grants have deterministic order
+Administration account and role read models SHALL return permission grants ordered by permission and scope so equivalent PostgreSQL contents produce the same API and visual presentation across clean instances.
+
+#### Scenario: Equivalent grant sets from clean databases
+- **WHEN** two clean instances contain the same role or account grant set
+- **THEN** their Administration responses and rendered grant order are identical
+
+### Requirement: PNG content preferences cannot widen the selected subject projection
+The Tag selector SHALL contain only Tag definitions present in the currently selected Editor image
+export source. The acting account's persisted exclusions MAY further reduce that source but MUST NOT
+restore, name, count, or otherwise reveal a Tag, Employee, Unit, Staffing Slot, field, or canvas
+attachment absent from the selected subject's authorized projection. No additional permission is
+required to reduce image content.
+
+#### Scenario: Export as a restricted account
+- **WHEN** a Super Administrator selects an account that cannot read one or more Tags
+- **THEN** those Tags are absent from selector options, counts, Preview, Copy, and Save
+- **AND** the administrator's session and organization projection remain unchanged
+
+#### Scenario: Project persisted preferences
+- **WHEN** persisted exclusions contain a Tag that is no longer readable or no longer exists
+- **THEN** the account UI response omits that ID without exposing its label or existence
+
+### Requirement: Super Administrators control admission and federated roles
+Only Super Administrators SHALL configure registration and OIDC providers, review requests and change existing roles. Every new password or OIDC registration SHALL receive the Employee role at activation, including pending registrations from before the upgrade. Existing roles MUST be preserved on upgrade. Neither provider settings nor claims SHALL assign roles. Provider changes SHALL revoke affected sessions.
+
+#### Scenario: Assign and retain a role
+- **WHEN** a Super Administrator assigns a Manager or custom role to a provisioned user who then signs in again through any provider
+- **THEN** that role is retained regardless of the user's group membership
+
+#### Scenario: Reject invalid administration
+- **WHEN** a caller lacks authority, submits a role mapping, or a decision conflicts with an existing account
+- **THEN** the transaction fails without partial changes
+
+### Requirement: Provider setup is guided and role ownership is stable
+Administration SHALL offer custom OIDC and branded provider presets in a dialog with specific instructions, locally bundled logos and a redirect URI. All sign-in methods SHALL preserve the administrator-assigned role and grants.
+
+#### Scenario: Configure a provider
+- **WHEN** a Super Administrator selects a product
+- **THEN** the dialog displays that product's issuer example, setup steps and relevant defaults without contacting the issuer
+
+#### Scenario: Cancel or reject configuration
+- **WHEN** the user cancels the dialog or submits an invalid preset
+- **THEN** no provider changes are saved
+
+#### Scenario: Use a second identity
+- **WHEN** a user signs in with an extra provider that supplies different groups
+- **THEN** the existing profile role remains unchanged
+
+#### Scenario: Access a provisioned profile with hidden email and no supplied names
+- **WHEN** the authorized projection omits the only identifying field of one or more Employees
+- **THEN** the application loads them by unique UUID without exposing hidden fields and the server still validates complete identities before committing

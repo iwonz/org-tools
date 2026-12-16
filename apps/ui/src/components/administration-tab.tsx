@@ -2,23 +2,31 @@
 
 import type {
   AccessAudience,
+  EnrollmentSettings,
   Permission,
   PermissionGrant,
   PermissionScope,
   ResourcePolicyKind,
 } from "@org-tools/types";
-import { PERMISSION_SCOPES, PERMISSIONS } from "@org-tools/types/security";
+import { ASSIGNABLE_PERMISSIONS, PERMISSION_SCOPES } from "@org-tools/types/security";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  HiOutlineArchiveBoxArrowDown,
   HiOutlineArrowPath,
+  HiOutlineClipboardDocumentList,
+  HiOutlineIdentification,
+  HiOutlineKey,
   HiOutlineMagnifyingGlass,
   HiOutlinePencilSquare,
   HiOutlinePlus,
+  HiOutlineShieldCheck,
   HiOutlineTrash,
+  HiOutlineUsers,
   HiOutlineXMark,
 } from "react-icons/hi2";
 import { useAuth } from "@/components/auth-context";
 import { BackupRestorePanel } from "@/components/backup-restore-panel";
+import { EnrollmentPanel } from "@/components/enrollment-panel";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -31,9 +39,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { PERMISSION_LABEL_KEYS, PERMISSION_SCOPE_LABEL_KEYS } from "@/i18n/security-labels";
 import { useAppFormatter, useUiText } from "@/i18n/use-ui-text";
 
 type AdminAccount = {
+  hasPassword: boolean;
   direct_grants: PermissionGrant[];
   email: string;
   employee_id: string | null;
@@ -67,6 +77,7 @@ type AdminResource = {
 };
 
 type AdminData = {
+  enrollment: EnrollmentSettings;
   accounts: AdminAccount[];
   audit: Array<{
     action: string;
@@ -105,7 +116,7 @@ function GrantEditor({
 }) {
   const t = useUiText();
   const add = () => {
-    const permission = PERMISSIONS.find(
+    const permission = ASSIGNABLE_PERMISSIONS.find(
       (candidate) => !grants.some((grant) => grant.permission === candidate),
     );
     if (!permission) return;
@@ -134,7 +145,7 @@ function GrantEditor({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {PERMISSIONS.map((permission) => (
+              {ASSIGNABLE_PERMISSIONS.map((permission) => (
                 <SelectItem
                   disabled={grants.some(
                     (candidate, candidateIndex) =>
@@ -143,7 +154,7 @@ function GrantEditor({
                   key={permission}
                   value={permission}
                 >
-                  {permission}
+                  {t(PERMISSION_LABEL_KEYS[permission])}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -163,7 +174,7 @@ function GrantEditor({
             <SelectContent>
               {PERMISSION_SCOPES[grant.permission].map((scope) => (
                 <SelectItem key={scope} value={scope}>
-                  {scope}
+                  {t(PERMISSION_SCOPE_LABEL_KEYS[scope])}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -182,7 +193,7 @@ function GrantEditor({
       ))}
       <Button
         className="w-fit"
-        disabled={disabled || grants.length === PERMISSIONS.length}
+        disabled={disabled || grants.length === ASSIGNABLE_PERMISSIONS.length}
         onClick={add}
         size="sm"
         type="button"
@@ -243,11 +254,13 @@ function UserEditor({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {roles.map((role) => (
-                    <SelectItem key={role.id} value={role.id}>
-                      {role.name}
-                    </SelectItem>
-                  ))}
+                  {roles
+                    .filter((role) => account.hasPassword || role.system_key !== "superAdmin")
+                    .map((role) => (
+                      <SelectItem key={role.id} value={role.id}>
+                        {role.name}
+                      </SelectItem>
+                    ))}
                 </SelectContent>
               </Select>
             </div>
@@ -277,18 +290,20 @@ function UserEditor({
             >
               {t("Save")}
             </Button>
-            <Button
-              onClick={() =>
-                void command({ accountId: account.id, type: "user.password.reset" }).then(
-                  (result) => setTemporaryPassword(result?.temporaryPassword ?? null),
-                )
-              }
-              size="sm"
-              type="button"
-              variant="secondary"
-            >
-              {t("Reset password")}
-            </Button>
+            {account.hasPassword && (
+              <Button
+                onClick={() =>
+                  void command({ accountId: account.id, type: "user.password.reset" }).then(
+                    (result) => setTemporaryPassword(result?.temporaryPassword ?? null),
+                  )
+                }
+                size="sm"
+                type="button"
+                variant="secondary"
+              >
+                {t("Reset password")}
+              </Button>
+            )}
             <Button
               onClick={() => void command({ accountId: account.id, type: "user.sessions.revoke" })}
               size="sm"
@@ -391,12 +406,13 @@ function RoleEditor({
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
           {role.grants.map((grant) => (
-            <code
+            <span
               className="rounded bg-muted px-2 py-1 text-xs"
               key={`${grant.permission}:${grant.scope}`}
             >
-              {grant.permission} · {grant.scope}
-            </code>
+              {t(PERMISSION_LABEL_KEYS[grant.permission])} ·{" "}
+              {t(PERMISSION_SCOPE_LABEL_KEYS[grant.scope])}
+            </span>
           ))}
         </div>
       </article>
@@ -505,7 +521,7 @@ function AudienceEditor({
                 onChange({ ...audience, relations: toggle(audience.relations, relation) })
               }
             />
-            {relation}
+            {t(PERMISSION_SCOPE_LABEL_KEYS[relation])}
           </label>
         ))}
         {roles
@@ -764,13 +780,43 @@ export function AdministrationTab() {
         </div>
       )}
       <Tabs defaultValue="users">
-        <TabsList className="max-w-full overflow-x-auto">
-          <TabsTrigger value="users">{t("Users")}</TabsTrigger>
-          <TabsTrigger value="roles">{t("Roles")}</TabsTrigger>
-          <TabsTrigger value="access">{t("Access")}</TabsTrigger>
-          <TabsTrigger value="audit">{t("Audit")}</TabsTrigger>
-          <TabsTrigger value="backup">{t("Backup and Restore")}</TabsTrigger>
+        <TabsList
+          className="max-w-full self-start justify-start overflow-x-auto rtl:self-end"
+          data-demo-id="administration-tabs-list"
+        >
+          <TabsTrigger value="users">
+            <HiOutlineUsers aria-hidden="true" className="size-4 shrink-0" />
+            {t("Users")}
+          </TabsTrigger>
+          <TabsTrigger value="roles">
+            <HiOutlineIdentification aria-hidden="true" className="size-4 shrink-0" />
+            {t("Roles")}
+          </TabsTrigger>
+          <TabsTrigger value="access">
+            <HiOutlineShieldCheck aria-hidden="true" className="size-4 shrink-0" />
+            {t("Access")}
+          </TabsTrigger>
+          <TabsTrigger value="audit">
+            <HiOutlineClipboardDocumentList aria-hidden="true" className="size-4 shrink-0" />
+            {t("Audit")}
+          </TabsTrigger>
+          <TabsTrigger value="backup">
+            <HiOutlineArchiveBoxArrowDown aria-hidden="true" className="size-4 shrink-0" />
+            {t("Backup and Restore")}
+          </TabsTrigger>
+          <TabsTrigger value="registration">
+            <HiOutlineKey aria-hidden="true" className="size-4 shrink-0" />
+            {t("Registration")}
+            {data.enrollment.requests.length > 0 && (
+              <span className="rounded-full bg-signal px-1.5 text-xs text-background">
+                {data.enrollment.requests.length}
+              </span>
+            )}
+          </TabsTrigger>
         </TabsList>
+        <TabsContent className="mt-5" value="registration">
+          <EnrollmentPanel settings={data.enrollment} command={command} busy={busy} />
+        </TabsContent>
         <TabsContent className="mt-5 grid gap-5" value="users">
           <section className="grid gap-4 rounded-lg border border-border p-4">
             <h2 className="font-semibold">{t("Create user")}</h2>

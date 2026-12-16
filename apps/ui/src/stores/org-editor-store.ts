@@ -15,7 +15,9 @@ import type {
   OrgEditorStaffingSlotId,
   OrgEditorState,
   OrgEditorUnit,
+  OrgEditorUnitConfiguration,
   OrgEditorUnitId,
+  OrgEditorUnitMemberAssignment,
   OrgEditorViewSettings,
   ViewId,
 } from "@org-tools/types";
@@ -94,25 +96,7 @@ export type OrgEditorEmployeeAssignment = {
   unitId: OrgEditorUnitId;
 };
 
-export type OrgEditorUnitMemberAssignment = {
-  employeeId: EmployeeId;
-  position: string | null;
-};
-
-export type OrgEditorUnitConfiguration =
-  | {
-      assignments: OrgEditorUnitMemberAssignment[];
-      bossEmployeeId: EmployeeId | null;
-      membershipMode: "manual";
-      name: string;
-    }
-  | {
-      bossEmployeeId: EmployeeId | null;
-      liveFilter: EmployeeLiveFilterRule;
-      membershipMode: "live";
-      name: string;
-      positionOverrides: OrgEditorEmployeePosition[];
-    };
+export type { OrgEditorUnitConfiguration, OrgEditorUnitMemberAssignment } from "@org-tools/types";
 
 type OrgEditorSnapshotCommand = {
   after: OrgEditorHistorySnapshot;
@@ -626,6 +610,7 @@ const areHistorySnapshotsEqual = (
   areUnitsEqual(firstSnapshot.units, secondSnapshot.units);
 
 const areViewSettingsEqual = (a: OrgEditorViewSettings, b: OrgEditorViewSettings) =>
+  areEmployeeIdsEqual(a.excludedEmployeeTagIds ?? [], b.excludedEmployeeTagIds ?? []) &&
   a.groupByTag === b.groupByTag &&
   a.showTagCloud === b.showTagCloud &&
   a.distributedColor === b.distributedColor &&
@@ -1517,6 +1502,7 @@ export class OrgEditorStore {
 
   setViewSettings(patch: Partial<OrgEditorViewSettings>): void {
     const settings = { ...this.settings, ...patch };
+    if (!settings.excludedEmployeeTagIds?.length) delete settings.excludedEmployeeTagIds;
     if (areViewSettingsEqual(this.settings, settings)) return;
     this.runCommand("Change View settings", () => {
       this.settings = settings;

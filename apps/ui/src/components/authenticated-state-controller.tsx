@@ -1,7 +1,6 @@
 "use client";
 
 import type {
-  AuthorizedEmployee,
   AuthorizedOrganizationProjection,
   OrgToolsState,
   SessionBootstrap,
@@ -14,28 +13,11 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useAuth } from "@/components/auth-context";
 import { useAppLocale } from "@/components/locale-provider";
 import { StateRuntimeContext } from "@/components/state-runtime-context";
+import { hydrateAuthorizedEmployee } from "@/lib/authorized-projection-client";
 import { installAuthorizedTemplateValues } from "@/lib/custom-employee-fields";
 import { createBlankOrgToolsState, parseOrgToolsState } from "@/lib/org-file";
+import { organizationBusinessHash, organizationBusinessJson } from "@/lib/organization-equality";
 import { useOrgStore } from "@/stores/org-store-context";
-
-const hydrateEmployee = (
-  employee: AuthorizedEmployee,
-): OrgToolsState["organization"]["employees"][number] => ({
-  avatarBase64Url: employee.avatarBase64Url ?? null,
-  birthday: employee.birthday ?? null,
-  createdAt: employee.createdAt,
-  customFieldValues: employee.customFieldValues ?? {},
-  email: employee.email ?? null,
-  firstName: employee.firstName ?? "",
-  gender: employee.gender ?? "unspecified",
-  id: employee.id,
-  lastName: employee.lastName ?? "",
-  phone: employee.phone ?? null,
-  profileUrl: employee.profileUrl ?? null,
-  tags: employee.tags ?? [],
-  updatedAt: employee.updatedAt,
-  username: employee.username ?? null,
-});
 
 const hydrateState = (bootstrap: SessionBootstrap): OrgToolsState => {
   const blank = createBlankOrgToolsState(bootstrap.ui.theme, bootstrap.ui.locale);
@@ -47,11 +29,11 @@ const hydrateState = (bootstrap: SessionBootstrap): OrgToolsState => {
     : [...projection.views, blankSystemView];
   const organization: OrgToolsState["organization"] = {
     ...projection,
-    employees: projection.employees.map(hydrateEmployee),
+    employees: projection.employees.map(hydrateAuthorizedEmployee),
     views,
   };
   try {
-    return parseOrgToolsState({ organization, ui: bootstrap.ui });
+    return parseOrgToolsState({ organization, ui: bootstrap.ui }, "projection");
   } catch {
     const ui = {
       ...blank.ui,
@@ -59,7 +41,7 @@ const hydrateState = (bootstrap: SessionBootstrap): OrgToolsState => {
       sidebarCollapsed: bootstrap.ui.sidebarCollapsed,
       theme: bootstrap.ui.theme,
     };
-    return parseOrgToolsState({ organization, ui });
+    return parseOrgToolsState({ organization, ui }, "projection");
   }
 };
 
@@ -133,7 +115,7 @@ export const AuthenticatedStateController = observer(function AuthenticatedState
       installAuthorizedTemplateValues(bootstrap.projection.employees);
       const state = hydrateState(bootstrap);
       applyingRef.current = true;
-      store.loadOrgToolsState(state, null, null);
+      store.loadOrgToolsState(state, null, null, "projection");
       store.resetChangeTracking();
       committedOrganizationJsonByStore.set(store, JSON.stringify(state.organization));
       organizationSequenceRef.current = store.organizationChangeSequence;
@@ -235,6 +217,7 @@ export const AuthenticatedStateController = observer(function AuthenticatedState
     }
     organizationWriteActiveRef.current = true;
     organizationWriteQueuedRef.current = true;
+    let conflictRetryCount = 0;
     setPending(true);
     try {
       while (organizationWriteQueuedRef.current) {
@@ -244,9 +227,17 @@ export const AuthenticatedStateController = observer(function AuthenticatedState
         if (!bootstrap) return;
         const organization = store.createOrgToolsState().organization;
         const organizationJson = JSON.stringify(organization);
-        if (organizationJson === committedOrganizationJsonByStore.get(store)) continue;
+        const committedOrganizationJson = committedOrganizationJsonByStore.get(store);
+        if (organizationJson === committedOrganizationJson) continue;
+        const expectedOrganizationHash =
+          bootstrap.access.isSuperAdmin && committedOrganizationJson
+            ? await organizationBusinessHash(
+                JSON.parse(committedOrganizationJson) as OrgToolsState["organization"],
+              )
+            : undefined;
         const response = await fetch("/api/commands", {
           body: JSON.stringify({
+            expectedOrganizationHash,
             expectedOrganizationRevision: revisionRef.current,
             expectedSecurityRevision: securityRevisionRef.current,
             organization,
@@ -256,6 +247,33 @@ export const AuthenticatedStateController = observer(function AuthenticatedState
           method: "POST",
         });
         if (!response.ok) {
+          if (response.status === 409 && conflictRetryCount < 2) {
+            const serverBootstrap = await readSessionBootstrap();
+            const committedOrganization = committedOrganizationJson
+              ? (JSON.parse(committedOrganizationJson) as OrgToolsState["organization"])
+              : null;
+            const serverOrganization = hydrateState(serverBootstrap).organization;
+            if (
+              committedOrganization &&
+              serverBootstrap.securityRevision === securityRevisionRef.current &&
+              organizationBusinessJson(committedOrganization) ===
+                organizationBusinessJson(serverOrganization)
+            ) {
+              conflictRetryCount += 1;
+              revisionRef.current = serverBootstrap.organizationRevision;
+              securityRevisionRef.current = serverBootstrap.securityRevision;
+              const rebasedBootstrap = {
+                ...serverBootstrap,
+                ui: store.createDurableUiState(),
+              };
+              latestBootstrapRef.current = rebasedBootstrap;
+              locallyCommittedBootstrapRef.current = rebasedBootstrap;
+              installAuthorizedTemplateValues(serverBootstrap.projection.employees);
+              updateAuthBootstrap(rebasedBootstrap);
+              organizationWriteQueuedRef.current = true;
+              continue;
+            }
+          }
           organizationWriteQueuedRef.current = false;
           await refreshOrganization();
           throw new Error("write_failed");

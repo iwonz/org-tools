@@ -172,6 +172,7 @@ import type { OrgEditorSourceIndex } from "@/lib/org-editor";
 import {
   buildOrgEditorUnitSummaryById,
   buildOrgEditorUnitTagSummary,
+  buildViewDisplayUnits,
   createOrgEditorSelectedItemKey,
   createOrgEditorUnitTagFooterLayout,
   findOrgEditorEmployeeRowIndex,
@@ -242,6 +243,7 @@ import {
   transformOrgEditorCanvasElements,
 } from "@/lib/org-editor-canvas";
 import { loadOrgEditorCanvasImageFile } from "@/lib/org-editor-canvas-image";
+import type { OrgEditorImageExportSource } from "@/lib/org-editor-image-export-source";
 import {
   advanceEditorRenderWindow,
   createLatestFrameScheduler,
@@ -3110,15 +3112,18 @@ export const OrgStructureEditorTab = observer(() => {
   const resolvedLiveEmployeeIdsByUnitId = editor.resolvedLiveEmployeeIdsByUnitId;
   const displayUnits = useMemo(
     () =>
-      editor.units.map((unit) =>
-        unit.liveFilter === null
-          ? unit
-          : {
-              ...unit,
-              employeeIds: resolvedLiveEmployeeIdsByUnitId.get(unit.id) ?? [],
-            },
+      buildViewDisplayUnits(
+        editor.units,
+        resolvedLiveEmployeeIdsByUnitId,
+        employeeById,
+        viewSettings.excludedEmployeeTagIds,
       ),
-    [editor.units, resolvedLiveEmployeeIdsByUnitId],
+    [
+      editor.units,
+      resolvedLiveEmployeeIdsByUnitId,
+      employeeById,
+      viewSettings.excludedEmployeeTagIds,
+    ],
   );
   const distributionModeUnitIdSet = useMemo(
     () => new Set(editor.distributionModeUnitIds),
@@ -3289,6 +3294,36 @@ export const OrgStructureEditorTab = observer(() => {
       employeesById: employeeById,
     }),
     [employeeById],
+  );
+  const imageExportSource = useMemo<OrgEditorImageExportSource>(
+    () => ({
+      canvasElements: editor.canvasElements,
+      customEmployeeFieldDefinitions: store.employeeFieldDefinitions,
+      distributionEnabledUnitIds: distributionModeUnitIdSet,
+      distributionUnitIdsByEmployeeId,
+      employeeById,
+      layoutMode: editor.layoutMode,
+      sourceIndex,
+      tagDefinitions: store.tagDefinitions,
+      tagOrder,
+      units: displayUnits,
+      viewId: store.activeOrgViewId,
+      viewSettings,
+    }),
+    [
+      displayUnits,
+      distributionModeUnitIdSet,
+      distributionUnitIdsByEmployeeId,
+      editor.canvasElements,
+      editor.layoutMode,
+      employeeById,
+      sourceIndex,
+      store.activeOrgViewId,
+      store.employeeFieldDefinitions,
+      store.tagDefinitions,
+      tagOrder,
+      viewSettings,
+    ],
   );
   const exportUnit = exportUnitId ? (unitById.get(exportUnitId) ?? null) : null;
   const noteUnit = noteUnitId ? (unitById.get(noteUnitId) ?? null) : null;
@@ -6669,6 +6704,7 @@ export const OrgStructureEditorTab = observer(() => {
               canRename={canUpdateView}
               canUpdateSettings={canEditLayout}
               settings={viewSettings}
+              tags={store.tagDefinitions}
               onSettingsChange={editor.setViewSettings}
               onCreate={store.createOrgView}
               onDelete={store.deleteOrgView}
@@ -6984,35 +7020,21 @@ export const OrgStructureEditorTab = observer(() => {
         />
       )}
       <OrgEditorExportDialog
-        canvasElements={editor.canvasElements}
-        distributionEnabledUnitIds={distributionModeUnitIdSet}
-        distributionUnitIdsByEmployeeId={distributionUnitIdsByEmployeeId}
-        viewSettings={viewSettings}
         employeeById={employeeById}
-        layoutMode={editor.layoutMode}
+        imageSource={imageExportSource}
         onOpenChange={(open) => {
           if (!open) setExportUnitId(null);
         }}
         open={Boolean(exportUnit)}
         sourceIndex={sourceIndex}
-        tagDefinitions={store.tagDefinitions}
-        tagOrder={tagOrder}
         unit={exportUnit}
         units={displayUnits}
       />
       <OrgEditorViewImageExportDialog
-        canvasElements={editor.canvasElements}
-        distributionEnabledUnitIds={distributionModeUnitIdSet}
-        distributionUnitIdsByEmployeeId={distributionUnitIdsByEmployeeId}
-        employeeById={employeeById}
-        layoutMode={editor.layoutMode}
         onOpenChange={setViewImageExportOpen}
         open={viewImageExportOpen}
-        tagDefinitions={store.tagDefinitions}
-        tagOrder={tagOrder}
-        units={displayUnits}
+        source={imageExportSource}
         viewName={store.activeOrgView?.name ?? "Org Tools"}
-        viewSettings={viewSettings}
       />
 
       {noteUnit && (

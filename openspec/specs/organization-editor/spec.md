@@ -763,7 +763,7 @@ SHALL request weight 700, including local synthesis for the regular-only Bebas N
 - **THEN** System, Georgia, Bebas Neue, Lobster, and Montserrat are offered and the chosen local family drives draft, resting DOM, measurement, and PNG
 
 #### Scenario: Load preceding canvas text state
-- **WHEN** an immediately preceding exact plain Text or no-run Sticker shape is loaded from SQLite or explicit State import
+- **WHEN** an explicitly supported preceding plain Text or no-run Sticker shape exists in an authenticated organization document
 - **THEN** it loads without a corruption error and normalizes to the current Text defaults or an empty Sticker run list without adding Undo history
 
 #### Scenario: Reject invalid rich text
@@ -972,13 +972,13 @@ IME, partial formatting, and Escape/blur semantics, and commit at most once.
 - **AND** no remote font request, telemetry, or organization-data persistence occurs
 
 ### Requirement: Large annotated Editor Views have a measurable performance contract
-The maintained large Editor scenario SHALL cover 20,000 Employees, 4,000 expanded Units, at least
-1,200 Text, Sticker, and Arrow elements, attachments, and maximum-size rich text in both server and
-Pages runtimes. Local test diagnostics SHALL expose numeric render, layout, measurement, and
-invalidation counts without organization content, persistence, or network transmission. After
-warm-up, the scenario SHALL target 60 frames per second, gate the 95th-percentile animation-frame
-interval at 33 milliseconds, reject an interaction pause above 100 milliseconds, and gate the
-95th-percentile long-text input-to-next-paint delay at 50 milliseconds.
+The maintained authenticated-server Editor scenario SHALL cover 20,000 Employees, 4,000 expanded
+Units, at least 1,200 Text, Sticker, and Arrow elements, attachments, and maximum-size rich text.
+Local test diagnostics SHALL expose numeric render, layout, measurement, and invalidation counts
+without organization content, persistence, or network transmission. After warm-up, the scenario
+SHALL target 60 frames per second, gate the 95th-percentile animation-frame interval at 33
+milliseconds, reject an interaction pause above 100 milliseconds, and gate the 95th-percentile
+long-text input-to-next-paint delay at 50 milliseconds.
 
 #### Scenario: Large View interaction regression test
 - **WHEN** automated browser coverage pans, zooms, edits long rich text, and transforms canvas
@@ -1386,3 +1386,50 @@ An expanded Editor Unit without visible Employee or Staffing Slot rows SHALL res
 #### Scenario: Export empty Unit geometry
 - **WHEN** an expanded empty Unit is included in a full-View or scoped PNG
 - **THEN** its 128-pixel card bounds, hierarchy spacing, connections, and anchors match the DOM while the Edit Unit action or Live message is omitted
+
+### Requirement: One selected source drives complete Editor PNG geometry
+Editor PNG derivation SHALL package Employees, authorized Template values, field definitions, Tags,
+Units, Live memberships, Staffing Slots, Canvas elements, View settings, summaries, and distribution
+input into one selected source. Full-View and scoped renders MUST NOT combine collections from
+different account projections or revisions.
+
+#### Scenario: Render a filtered View
+- **WHEN** the selected account has narrower field, Tag, Unit, Slot, Employee, or View access than the acting Super Administrator
+- **THEN** image rows, summaries, bounds, attachments, and drawing plans are recomputed solely from the selected projection
+
+#### Scenario: Security revision changes during preview
+- **WHEN** organization or security revision changes while an alternate source is loading or displayed
+- **THEN** stale work is cancelled, image actions remain disabled, and the selected source is rebuilt before another render
+
+#### Scenario: Preserve transient distribution presentation
+- **WHEN** the acting administrator exports with distribution presentation enabled
+- **THEN** distribution inputs are intersected with Units and Employees present in the selected projection before geometry or drawing
+
+### Requirement: Current Editor documents use the authenticated server boundary
+The Editor SHALL load strict organization and View documents only from the authenticated PostgreSQL
+runtime. Parsing MUST NOT expose SQLite, legacy State Import, Open Position, Analytics, or
+browser-only source readers. Explicitly specified value-level canvas normalization remains part of
+the current parser contract.
+
+#### Scenario: Load an authorized current View
+- **WHEN** the server returns a valid current authorized projection
+- **THEN** Editor geometry, history, DOM, and PNG use the authorized document and its specified canonical normalization
+
+#### Scenario: Submit a removed top-level Editor shape
+- **WHEN** a mutation contains a removed resource field or misses a required current field
+- **THEN** strict validation rejects the complete candidate atomically
+
+### Requirement: Editor PNG planning derives geometry from visible export content
+The shared Editor PNG renderer SHALL apply image-only Tag and Staffing Slot visibility before row,
+summary, footer, attachment, hierarchy, and image-bound calculations. Full-View and Unit/subtree
+exports MUST use the same filtered planning model and MUST preserve the existing authorized source,
+row grouping order, density, typography, and visual styling for retained content.
+
+#### Scenario: Filter a Slot-only Unit
+- **WHEN** an expanded Unit contains only Staffing Slots and image export suppresses Slots
+- **THEN** the Unit uses the existing expanded-empty geometry without transient empty-state chrome
+- **AND** DOM state and the persistent View document remain unchanged
+
+#### Scenario: Filter a wrapped Tag surface
+- **WHEN** removing a Tag reduces the number of wrapped visual rows
+- **THEN** Employee/Slot row geometry, Unit bounds, connections, and Canvas anchors consume the reduced image-only height

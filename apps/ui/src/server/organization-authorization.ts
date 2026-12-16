@@ -310,9 +310,17 @@ const assertUnitChanges = (
     if (nextUnits.has(id)) continue;
     assert(hasPermission(access, "unit.delete", { unitId: id }));
   }
+  const { excludedEmployeeTagIds: previousExclusions = [], ...previousSettings } =
+    current.structure.settings;
+  const { excludedEmployeeTagIds: nextExclusions = [], ...nextSettings } =
+    candidate.structure.settings;
   if (
     changed(current.structure.canvasElements, candidate.structure.canvasElements) ||
-    changed(current.structure.settings, candidate.structure.settings)
+    changed(previousSettings, nextSettings) ||
+    changed(
+      previousExclusions.filter((id) => !deletedTagIds.has(id)),
+      nextExclusions,
+    )
   ) {
     assert(
       hasPermission(

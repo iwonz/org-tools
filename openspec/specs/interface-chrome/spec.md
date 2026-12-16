@@ -144,23 +144,6 @@ visibility, and bounded scrolling SHALL remain unchanged.
 - **THEN** all tags remain visible, the virtualizer remeasures the content, and adjacent rows do not
   overlap
 
-### Requirement: Global transfer actions use focused modal workflows
-Import SHALL open one responsive modal with State and Employees tabs, thematic icons before labels,
-stable control geometry, and no navigation or shell movement. It SHALL expose file selection,
-representative preview, mapping, options, review, and Apply inside the modal. Global Export SHALL
-continue to download the complete State directly without opening a modal.
-
-#### Scenario: Open Import modal
-- **WHEN** a sidebar Import action is activated in compact or expanded mode
-- **THEN** focus moves into its modal and returns to the trigger on close
-
-#### Scenario: Narrow transfer modal
-- **WHEN** the viewport is 390 px wide
-- **THEN** tabs, mapping controls, counts, policies, and footer actions remain contained and usable
-
-#### Scenario: Large match review
-- **WHEN** Employee Import contains thousands of existing matches
-- **THEN** one bounded scroll area renders virtualized rows with visible per-row policy controls
 
 ### Requirement: Download source and selection panes remain geometrically stable
 At 768 px and wider, Data Download SHALL render source and selected-Employee panes at equal width.
@@ -251,16 +234,40 @@ rendering organization data.
 ### Requirement: Navigation reflects account access
 The responsive sidebar SHALL preserve its compact and expanded geometry and current workflow order,
 remove State Import/Export, and add an account menu. Administration SHALL appear only for a Super
-Administrator. Workflow actions SHALL render only when their command is permitted. Editor SHALL
-retain its full-height canvas behavior.
+Administrator inside that account menu and SHALL NOT occupy a product-navigation item. Workflow
+actions SHALL render only when their command is permitted. Editor SHALL retain its full-height
+canvas behavior. The sidebar footer SHALL order account, theme, and language controls from top to
+bottom.
 
 #### Scenario: Render an Employee account
 - **WHEN** an authenticated Employee opens the shell
-- **THEN** only readable destinations and permitted actions appear and Administration is absent
+- **THEN** only readable destinations and permitted actions appear and Administration is absent from both product navigation and the account menu
 
 #### Scenario: Render a Super Administrator
-- **WHEN** a Super Administrator opens the shell
-- **THEN** Administration exposes Users, Roles, Access, and Audit with localized thematic icons
+- **WHEN** a Super Administrator opens the account menu
+- **THEN** a localized Administration action opens Users, Roles, Access, Audit, and Backup without adding Administration to product navigation
+
+#### Scenario: Restore an inaccessible Administration tab
+- **WHEN** an account without Super Administrator access restores `administration` as its active UI tab
+- **THEN** the shell selects the first readable product destination and does not request Administration data
+
+### Requirement: Administration and authentication surfaces use consistent alignment
+Administration SHALL align its icon-bearing tab list to logical start while preserving horizontal
+overflow. The account password dialog SHALL use standard horizontal body padding. Login and Setup
+SHALL center their icon, title, and description while preserving logical-start field and error
+alignment.
+
+#### Scenario: Open Administration in LTR and RTL
+- **WHEN** a Super Administrator opens Administration in an LTR or RTL locale
+- **THEN** the tabs align to logical start, show a thematic leading icon, and remain horizontally reachable at narrow widths
+
+#### Scenario: Change the current password
+- **WHEN** an account opens the password dialog on desktop or mobile
+- **THEN** every field has the standard dialog body inset and remains keyboard accessible
+
+#### Scenario: Open Login or Setup
+- **WHEN** an unauthenticated installation renders Login or Setup
+- **THEN** the heading group is centered while labels, inputs, errors, and entered values remain aligned to logical start
 
 ### Requirement: Logged-out and forced-password states are isolated
 Setup, Login, and forced-password screens SHALL contain no organization navigation or values. They
@@ -281,3 +288,16 @@ remain above ordinary interaction layers.
 #### Scenario: Open Restore confirmation
 - **WHEN** a Super Administrator reviews a valid detached Backup candidate
 - **THEN** the destructive confirmation traps focus, keeps its bounded summary visible, and remains above shell and canvas controls
+
+### Requirement: Current transfer actions use permission-aware focused workflows
+Backup/Restore SHALL remain inside Super Administrator Administration, while Data Download and Editor
+export SHALL use their existing focused surfaces and effective permissions. These workflows MUST NOT
+expose legacy State or Employee Import controls, tabs, mapping, or duplicate-review chrome.
+
+#### Scenario: Open complete recovery
+- **WHEN** a Super Administrator activates Backup or Restore
+- **THEN** focus enters the Administration workflow and returns to its trigger on close or completion
+
+#### Scenario: Open authorized output
+- **WHEN** an account activates Data Download or an Editor export it can use
+- **THEN** the focused output surface contains only resources from its authorized projection

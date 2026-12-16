@@ -26,6 +26,7 @@ const payload = (): BackupPayload => {
         normalized_email: "administrator@example.test",
         password_hash:
           "$argon2id$v=19$m=65536,t=3,p=1$DNfRdh53srGeRpHlv6ER+w$lPb5uew6fp2gn5vvgQ7hKXlHUJq8ch/xKoUZlE/ZPMc",
+        sole_provider_id: null,
         role_id: SUPER_ADMIN_ROLE_ID,
         status: "active",
         updated_at: timestamp,
@@ -33,6 +34,10 @@ const payload = (): BackupPayload => {
     ],
     auditEvents: [],
     employeeIdentities: [],
+    providers: [],
+    accountIdentities: [],
+    registrations: [],
+    registrationPolicy: [{ manual: false, approval: true }],
     organization: {
       bootstrapUi: state.ui,
       createdAt: timestamp,
@@ -74,6 +79,16 @@ const payload = (): BackupPayload => {
 describe("encrypted Backup", () => {
   it("round trips an authenticated compressed payload", async () => {
     const source = payload();
+    source.uiStates[0] = {
+      ...(source.uiStates[0] as Record<string, unknown>),
+      ui_json: {
+        ...(source.organization.bootstrapUi as Record<string, unknown>),
+        editorImageExport: {
+          excludedTagIds: ["00000000-0000-4000-8000-000000000211"],
+          hideStaffingSlots: true,
+        },
+      },
+    };
     const encrypted = await encryptBackup(source, "correct horse battery staple");
     await expect(decryptBackup(encrypted, "correct horse battery staple")).resolves.toEqual(source);
   });
@@ -96,6 +111,87 @@ describe("encrypted Backup", () => {
     const invalid = payload();
     (invalid.accounts[0] as { status: string }).status = "disabled";
     await expect(validateBackupPayload(invalid, 1)).rejects.toThrow("missing_super_administrator");
+  });
+
+  it("rejects provider role overrides, live credentials and flows", async () => {
+    const source = payload();
+    const provider = {
+      id: randomUUID(),
+      preset: "custom",
+      issuer: "https://login.example.test",
+      name: "Example",
+      client_id: "client",
+      scopes: "",
+    };
+    source.providers = [provider];
+    source.registrations = [
+      {
+        id: randomUUID(),
+        email: "new@example.test",
+        first_name: "",
+        last_name: "",
+        provider_id: provider.id,
+        subject: "pending",
+        password_hash: null,
+        created_at: new Date().toISOString(),
+      },
+    ];
+    await expect(validateBackupPayload(source, 1)).resolves.toBeDefined();
+    await expect(
+      validateBackupPayload(
+        {
+          ...source,
+          registrations: [{ ...(source.registrations[0] as object), role_id: SUPER_ADMIN_ROLE_ID }],
+        },
+        1,
+      ),
+    ).rejects.toThrow("invalid_backup");
+    for (const change of [
+      { fallback: SUPER_ADMIN_ROLE_ID },
+      { rules: [{ group: "Test", roleId: randomUUID() }] },
+      { client_secret: randomUUID() },
+      { id: randomUUID() },
+    ]) {
+      await expect(
+        validateBackupPayload({ ...source, providers: [{ ...provider, ...change }] }, 1),
+      ).rejects.toThrow("invalid_backup");
+    }
+    await expect(
+      validateBackupPayload(Object.assign({}, source, { flows: [] }), 1),
+    ).rejects.toThrow();
+  });
+
+  it("preserves several identities and refuses ambiguous or unowned links", async () => {
+    const source = payload();
+    const [a, b] = [randomUUID(), randomUUID()] as const;
+    source.providers = [a, b].map((id, i) => ({
+      id,
+      preset: "keycloak",
+      issuer: `https://id${i}.example.test/realms/team`,
+      name: "Team",
+      client_id: "app",
+      scopes: "",
+    }));
+    const account_id = (source.accounts[0] as { id: string }).id;
+    const identity = { account_id, provider_id: a, subject: "shared" };
+    source.accountIdentities = [identity, { ...identity, provider_id: b }];
+    const encrypted = await encryptBackup(source, "correct horse battery staple");
+    await expect(
+      validateBackupPayload(await decryptBackup(encrypted, "correct horse battery staple"), 1),
+    ).resolves.toBeDefined();
+    for (const bad of [
+      identity,
+      { ...identity, subject: "another" },
+      { ...identity, account_id: randomUUID() },
+      { ...identity, provider_id: randomUUID() },
+    ]) {
+      await expect(
+        validateBackupPayload(
+          { ...source, accountIdentities: [...source.accountIdentities, bad] },
+          1,
+        ),
+      ).rejects.toThrow("invalid_backup");
+    }
   });
 
   it("rejects weakened credentials and write audiences broader than read audiences", async () => {

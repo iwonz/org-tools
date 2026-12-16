@@ -13,6 +13,7 @@ import {
   applyColorPickerDraft,
   createDistributionStateFile,
   expectLocalRequestsOnly,
+  openAdministration,
   openBlankState,
   productTabs,
   replaceStateFromFile,
@@ -30,7 +31,9 @@ import { exerciseTagGrouping } from "./tag-grouping-workflow.js";
 import { exerciseUsedColorsAndToolIcons } from "./used-colors-workflow.js";
 import { exerciseViewSettings } from "./view-settings-workflow.js";
 
-test("persists global Tag order and Unit grouping with scrollable presets", async ({ page }) => {
+test("@regression @employees @units persists global Tag order and Unit grouping with scrollable presets", async ({
+  page,
+}) => {
   await openBlankState(page);
   const { groupedOrder } = await exerciseTagGrouping(page);
   await page.reload();
@@ -44,7 +47,9 @@ test("persists global Tag order and Unit grouping with scrollable presets", asyn
     .toEqual(groupedOrder);
 });
 
-test("edits durable canvas tools and exports the complete View PNG", async ({ page }) => {
+test("@core @regression @editor @output edits durable canvas tools and exports the complete View PNG", async ({
+  page,
+}) => {
   test.setTimeout(120_000);
   await openBlankState(page);
   await page.getByRole("tab", { name: "Editor", exact: true }).click();
@@ -56,17 +61,21 @@ test("edits durable canvas tools and exports the complete View PNG", async ({ pa
   await exerciseCanvasToolsAndViewExport(page);
 });
 
-test("reuses colors from every View and renders refined Editor tool icons", async ({ page }) => {
+test("@regression @editor reuses colors from every View and renders refined Editor tool icons", async ({
+  page,
+}) => {
   await openBlankState(page);
   await exerciseUsedColorsAndToolIcons(page);
 });
 
-test("keeps the 20,000-Employee and 4,000-Unit Editor workload bounded", async ({ page }) => {
+test("@regression @performance @editor keeps the 20,000-Employee and 4,000-Unit Editor workload bounded", async ({
+  page,
+}) => {
   test.setTimeout(180_000);
   await exerciseLargeEditorPerformance(page);
 });
 
-test("manages View-local Staffing Slots", async ({ page }) => {
+test("@core @regression @editor @units manages View-local Staffing Slots", async ({ page }) => {
   const assertLocalRequests = await expectLocalRequestsOnly(page);
   await openBlankState(page);
   await replaceWithSyntheticState(page);
@@ -75,7 +84,9 @@ test("manages View-local Staffing Slots", async ({ page }) => {
   await assertLocalRequests();
 });
 
-test("contains empty Unit actions inside shared DOM and PNG geometry", async ({ page }) => {
+test("@regression @editor @units contains empty Unit actions inside shared DOM and PNG geometry", async ({
+  page,
+}) => {
   const assertLocalRequests = await expectLocalRequestsOnly(page);
   await openBlankState(page);
   await exerciseEmptyUnitContainment(page);
@@ -361,7 +372,9 @@ async function selectDialogRadio(
   await expect(dialog).toBeHidden();
 }
 
-test("shows one centered icon-only loader while loading initial state", async ({ page }) => {
+test("@regression @state shows one centered icon-only loader while loading initial state", async ({
+  page,
+}) => {
   const assertLocalRequests = await expectLocalRequestsOnly(page);
   const path = await resetServerState(page);
   await page.addInitScript(() => window.localStorage.setItem("org-tools-locale", "en"));
@@ -427,7 +440,9 @@ test("shows one centered icon-only loader while loading initial state", async ({
   await assertLocalRequests();
 });
 
-test("registers responsive workflow actions in the shared header", async ({ page }) => {
+test("@regression @localization registers responsive workflow actions in the shared header", async ({
+  page,
+}) => {
   const assertLocalRequests = await expectLocalRequestsOnly(page);
   await page.setViewportSize({ width: 1280, height: 720 });
   await openBlankState(page);
@@ -570,7 +585,7 @@ async function expectSidebarNavigation(page: Page, expectedWidth: 64 | 240) {
     flexDirection: "column",
     width: expectedWidth - 16,
   });
-  expect(tabStyles).toHaveLength(productTabs.length + 1);
+  expect(tabStyles).toHaveLength(productTabs.length);
   expect(new Set(tabStyles.map(({ borderWidth }) => borderWidth))).toEqual(new Set(["0px"]));
   expect(new Set(tabStyles.map(({ height }) => height)).size).toBe(1);
   expect(new Set(tabStyles.map(({ height }) => height))).toEqual(new Set([40]));
@@ -616,7 +631,7 @@ async function expectSidebarNavigation(page: Page, expectedWidth: 64 | 240) {
           return Math.abs(iconBox.left + iconBox.width / 2 - (rowBox.left + rowBox.width / 2));
         }),
       ),
-    ).toEqual(Array.from({ length: productTabs.length + 1 }, () => 0));
+    ).toEqual(Array.from({ length: productTabs.length }, () => 0));
   } else {
     await expect(label).toBeVisible();
     await expect(tooltip).toBeHidden();
@@ -648,6 +663,11 @@ async function expectSidebarActions(page: Page) {
 
   expect(groupStyle).toEqual({ borderWidth: "0px", columnGap: "4px", flexDirection: "column" });
   expect(buttonStyles).toHaveLength(3);
+  expect(
+    await buttons.evaluateAll((elements) =>
+      elements.map((element) => element.getAttribute("data-demo-id")),
+    ),
+  ).toEqual(["account-menu", "theme-toggle", "language-toggle"]);
   expect(new Set(buttonStyles.map(({ height }) => height)).size).toBe(1);
   expect(new Set(buttonStyles.map(({ height }) => height))).toEqual(new Set([40]));
   expect(new Set(buttonStyles.map(({ borderWidth }) => borderWidth))).toEqual(new Set(["0px"]));
@@ -791,7 +811,9 @@ async function expectContainedBy(parent: Locator, child: Locator) {
   );
 }
 
-test("opens a blank state with all product surfaces", async ({ page }) => {
+test("@core @regression @employees @units @editor opens a blank state with all product surfaces", async ({
+  page,
+}) => {
   const consoleErrors: string[] = [];
   page.on("console", (message) => {
     if (message.type() === "error") consoleErrors.push(message.text());
@@ -842,14 +864,7 @@ test("opens a blank state with all product surfaces", async ({ page }) => {
     await page
       .locator('[data-demo-id^="tab-"]')
       .evaluateAll((tabs) => tabs.map((tab) => tab.getAttribute("data-demo-id"))),
-  ).toEqual([
-    "tab-employees",
-    "tab-units",
-    "tab-org-editor",
-    "tab-calendar",
-    "tab-export",
-    "tab-administration",
-  ]);
+  ).toEqual(["tab-employees", "tab-units", "tab-org-editor", "tab-calendar", "tab-export"]);
   for (const tabName of productTabs) {
     const tab = page.getByRole("tab", { name: tabName, exact: true });
     await expect(tab).toBeVisible();
@@ -864,10 +879,24 @@ test("opens a blank state with all product surfaces", async ({ page }) => {
   const unitsTab = page.getByRole("tab", { name: "Units", exact: true });
   await unitsTab.focus();
   await unitsTab.press("End");
-  await expect(page.getByRole("tab", { name: "Administration", exact: true })).toHaveAttribute(
+  await expect(page.getByRole("tab", { name: "Download", exact: true })).toHaveAttribute(
     "aria-selected",
     "true",
   );
+  await expect(page.getByRole("tab", { name: "Administration", exact: true })).toHaveCount(0);
+  await openAdministration(page);
+  await expect(page.locator('[data-demo-id="app-title"]')).toHaveText("Administration");
+  const administrationTabs = page.locator('[data-demo-id="administration-tabs-list"]');
+  await expect(administrationTabs.getByRole("tab")).toHaveCount(6);
+  await expect(administrationTabs.getByRole("tab", { name: "Registration" })).toBeVisible();
+  await expect(administrationTabs.locator("svg")).toHaveCount(6);
+  await expect(administrationTabs).toHaveCSS("justify-content", "flex-start");
+  await page.locator('[data-demo-id="account-menu"]').click();
+  await page.getByRole("button", { name: "Change password", exact: true }).click();
+  const passwordBody = page.locator('[data-demo-id="change-password-body"]');
+  await expect(passwordBody).toHaveCSS("padding-left", "20px");
+  await expect(passwordBody).toHaveCSS("padding-right", "20px");
+  await page.keyboard.press("Escape");
   await page.getByRole("tab", { name: "Editor", exact: true }).click();
   await expect(page.locator('[data-demo-id="org-view-toolbar"]')).toHaveCount(0);
   await expect(page.locator('[data-demo-id="org-editor-actions"]')).toBeVisible();
@@ -881,7 +910,9 @@ test("opens a blank state with all product surfaces", async ({ page }) => {
   await assertLocalRequests();
 });
 
-test("keeps interaction cues accessible with reduced motion", async ({ page }) => {
+test("@regression @localization keeps interaction cues accessible with reduced motion", async ({
+  page,
+}) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await openBlankState(page);
 
@@ -908,7 +939,9 @@ test("keeps interaction cues accessible with reduced motion", async ({ page }) =
   await expectUniformUiFont(page);
 });
 
-test("contains the collapsible sidebar at narrow and desktop widths", async ({ page }) => {
+test("@regression @localization contains the collapsible sidebar at narrow and desktop widths", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openBlankState(page);
   await page.locator('[data-demo-id="tab-employees"]').click();
@@ -924,6 +957,17 @@ test("contains the collapsible sidebar at narrow and desktop widths", async ({ p
   await expect(accountLabel).toBeHidden();
   await expect(sidebarToggle).toBeHidden();
   await expect(page.locator('[data-demo-id="account-menu"]')).toHaveAccessibleName("Account menu");
+  await page.locator('[data-demo-id="account-menu"]').click();
+  await page.getByRole("button", { name: "Change password", exact: true }).click();
+  await expect(page.locator('[data-demo-id="change-password-body"]')).toHaveCSS(
+    "padding-left",
+    "20px",
+  );
+  await expect(page.locator('[data-demo-id="change-password-body"]')).toHaveCSS(
+    "padding-right",
+    "20px",
+  );
+  await page.keyboard.press("Escape");
   expect(await header.evaluate((element) => element.getBoundingClientRect().height)).toBe(64);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
@@ -1068,7 +1112,9 @@ test("contains the collapsible sidebar at narrow and desktop widths", async ({ p
   }
 });
 
-test("uses full-bleed tonal workflows with a distinct Editor canvas", async ({ page }) => {
+test("@regression @editor uses full-bleed tonal workflows with a distinct Editor canvas", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await openBlankState(page);
 
@@ -1184,7 +1230,9 @@ test("uses full-bleed tonal workflows with a distinct Editor canvas", async ({ p
   );
 });
 
-test("keeps JSON and Template as authorized Download outputs", async ({ page }) => {
+test("@core @regression @output @access keeps JSON and Template as authorized Download outputs", async ({
+  page,
+}) => {
   const assertLocalRequests = await expectLocalRequestsOnly(page);
   await openBlankState(page);
   await expect(page.locator('[data-demo-id="org-editor-view-image-export-action"]')).toBeVisible();
@@ -1286,7 +1334,9 @@ test("keeps JSON and Template as authorized Download outputs", async ({ page }) 
   await assertLocalRequests();
 });
 
-test("creates, crops, re-crops, pastes, and removes a local Employee avatar", async ({ page }) => {
+test("@regression @employees creates, crops, re-crops, pastes, and removes a local Employee avatar", async ({
+  page,
+}) => {
   const assertLocalRequests = await expectLocalRequestsOnly(page);
   await openBlankState(page);
   await page.getByRole("tab", { name: "Employees", exact: true }).click();
@@ -1374,7 +1424,9 @@ test("creates, crops, re-crops, pastes, and removes a local Employee avatar", as
   await assertLocalRequests();
 });
 
-test("creates extensible multi-option and Composite Employee fields", async ({ page }) => {
+test("@regression @employees creates extensible multi-option and Composite Employee fields", async ({
+  page,
+}) => {
   const assertLocalRequests = await expectLocalRequestsOnly(page);
   await openBlankState(page);
   await page.getByRole("tab", { name: "Employees", exact: true }).click();
@@ -1447,7 +1499,7 @@ test("creates extensible multi-option and Composite Employee fields", async ({ p
   await assertLocalRequests();
 });
 
-test("edits contextual Employee card formats with live previews and local image overrides", async ({
+test("@regression @employees @editor edits contextual Employee card formats with live previews and local image overrides", async ({
   page,
 }) => {
   test.setTimeout(120_000);
@@ -2036,7 +2088,7 @@ test("edits contextual Employee card formats with live previews and local image 
   await assertLocalRequests();
 });
 
-test("atomically opens a complete synthetic state", async ({ page }) => {
+test("@regression @state atomically opens a complete synthetic state", async ({ page }) => {
   const assertLocalRequests = await expectLocalRequestsOnly(page);
   await openBlankState(page);
   await replaceWithSyntheticState(page);
@@ -2131,7 +2183,9 @@ test("atomically opens a complete synthetic state", async ({ page }) => {
   await assertLocalRequests();
 });
 
-test("shows reactive total and filtered Employee counts", async ({ page }) => {
+test("@regression @employees shows reactive total and filtered Employee counts", async ({
+  page,
+}) => {
   const assertLocalRequests = await expectLocalRequestsOnly(page);
   await openBlankState(page);
   await replaceWithSyntheticState(page);
@@ -2285,7 +2339,9 @@ test("shows reactive total and filtered Employee counts", async ({ page }) => {
   await assertLocalRequests();
 });
 
-test("renders split Org Editor controls and reveals search to the left", async ({ page }) => {
+test("@regression @editor renders split Org Editor controls and reveals search to the left", async ({
+  page,
+}) => {
   const assertLocalRequests = await expectLocalRequestsOnly(page);
   await openBlankState(page);
   await replaceWithSyntheticState(page);
@@ -2625,7 +2681,7 @@ test("renders split Org Editor controls and reveals search to the left", async (
   await assertLocalRequests();
 });
 
-test("persists Editor distribution highlighting and selected placement connections", async ({
+test("@regression @editor persists Editor distribution highlighting and selected placement connections", async ({
   page,
 }) => {
   const assertLocalRequests = await expectLocalRequestsOnly(page);
@@ -2819,7 +2875,9 @@ test("persists Editor distribution highlighting and selected placement connectio
   await assertLocalRequests();
 });
 
-test("creates, isolates, renames, restores, and deletes Editor Views", async ({ page }) => {
+test("@core @regression @editor creates, isolates, renames, restores, and deletes Editor Views", async ({
+  page,
+}) => {
   const assertLocalRequests = await expectLocalRequestsOnly(page);
   await openBlankState(page);
   await replaceWithSyntheticState(page);
@@ -2970,7 +3028,9 @@ test("creates, isolates, renames, restores, and deletes Editor Views", async ({ 
   await assertLocalRequests();
 });
 
-test("edits, safely previews, persists, and discards Unit Markdown notes", async ({ page }) => {
+test("@regression @editor @units edits, safely previews, persists, and discards Unit Markdown notes", async ({
+  page,
+}) => {
   const assertLocalRequests = await expectLocalRequestsOnly(page);
   await openBlankState(page);
   await replaceWithSyntheticState(page);
@@ -3058,7 +3118,7 @@ test("edits, safely previews, persists, and discards Unit Markdown notes", async
   await assertLocalRequests();
 });
 
-test("deletes nested Units and detaches surviving annotations as one valid state", async ({
+test("@regression @editor @units deletes nested Units and detaches surviving annotations as one valid state", async ({
   page,
 }) => {
   const assertLocalRequests = await expectLocalRequestsOnly(page);
@@ -3082,7 +3142,9 @@ test("deletes nested Units and detaches surviving annotations as one valid state
   await assertLocalRequests();
 });
 
-test("exports an aligned long-roster hierarchy as a decoded local PNG", async ({ page }) => {
+test("@regression @editor @output exports an aligned long-roster hierarchy as a decoded local PNG", async ({
+  page,
+}) => {
   const assertLocalRequests = await expectLocalRequestsOnly(page);
   await openBlankState(page);
   const state = await createLongRosterState();
@@ -3263,7 +3325,9 @@ test("exports an aligned long-roster hierarchy as a decoded local PNG", async ({
   await assertLocalRequests();
 });
 
-test("edge-pans Unit, Employee, connection, and marquee drags", async ({ page }) => {
+test("@regression @editor edge-pans Unit, Employee, connection, and marquee drags", async ({
+  page,
+}) => {
   const assertLocalRequests = await expectLocalRequestsOnly(page);
   await page.setViewportSize({ width: 1280, height: 720 });
   await openBlankState(page);
@@ -3339,7 +3403,9 @@ test("edge-pans Unit, Employee, connection, and marquee drags", async ({ page })
   await assertLocalRequests();
 });
 
-test("renders safe profile links, birthdays, and dated tag events", async ({ page }) => {
+test("@regression @employees renders safe profile links, birthdays, and dated tag events", async ({
+  page,
+}) => {
   const assertLocalRequests = await expectLocalRequestsOnly(page);
   await openBlankState(page);
   const state = JSON.parse(await readFile(syntheticStatePath, "utf8")) as OrgToolsState;
@@ -3482,7 +3548,9 @@ test("renders safe profile links, birthdays, and dated tag events", async ({ pag
   await assertLocalRequests();
 });
 
-test("keeps Calendar navigation in the header and fits July at 1280 by 720", async ({ page }) => {
+test("@regression @employees keeps Calendar navigation in the header and fits July at 1280 by 720", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   const assertLocalRequests = await expectLocalRequestsOnly(page);
   await openBlankState(page);
@@ -3613,7 +3681,9 @@ test("keeps Calendar navigation in the header and fits July at 1280 by 720", asy
   await assertLocalRequests();
 });
 
-test("edits and clears a dated tag from quick and full Employee editors", async ({ page }) => {
+test("@regression @employees edits and clears a dated tag from quick and full Employee editors", async ({
+  page,
+}) => {
   const assertLocalRequests = await expectLocalRequestsOnly(page);
   await openBlankState(page);
   await replaceWithSyntheticState(page);
@@ -3677,7 +3747,9 @@ test("edits and clears a dated tag from quick and full Employee editors", async 
   await assertLocalRequests();
 });
 
-test("uses the configured Tag color as fill without leading marker dots", async ({ page }) => {
+test("@regression @employees uses the configured Tag color as fill without leading marker dots", async ({
+  page,
+}) => {
   const assertLocalRequests = await expectLocalRequestsOnly(page);
   await openBlankState(page);
   await replaceWithSyntheticState(page);
@@ -3725,11 +3797,16 @@ test("uses the configured Tag color as fill without leading marker dots", async 
       .evaluateAll((buttons) => buttons.map((button) => button.getAttribute("aria-label"))),
   ).toEqual([
     "Drag Accessibility to reorder",
+    "Accessibility",
     "View Employees with this Tag",
     "Choose Tag color",
     "Edit tag",
     "Delete tag",
   ]);
+  await expect(tagRow.getByRole("button", { name: "Accessibility", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
   await tagRow.getByRole("button", { name: "Edit tag", exact: true }).click();
   const tagEditor = page.getByRole("dialog", { name: "Edit tag", exact: true });
   await expect(catalog.locator('[data-demo-id="tag-catalog-editor"]')).toHaveCount(0);
@@ -3785,29 +3862,28 @@ test("uses the configured Tag color as fill without leading marker dots", async 
 
   const colorFormat = palette.getByLabel("Color format");
   const colorValue = palette.getByLabel("Color value");
-  await colorFormat.click();
-  const htmlKeywordOption = page.getByRole("option", { name: "HTML Keyword", exact: true });
-  await htmlKeywordOption.click();
-  await expect(htmlKeywordOption).toBeHidden();
+  const selectColorFormat = async (name: string) => {
+    await colorFormat.click();
+    const option = page.getByRole("option", { name, exact: true });
+    await option.click();
+    await expect(option).toBeHidden();
+    // The select restores trigger focus after its menu disappears.
+    await expect(colorFormat).toBeFocused();
+  };
+  await selectColorFormat("HTML Keyword");
   await colorValue.fill("aliceblue");
   await colorValue.press("Enter");
   await expect(tagRow.locator('[data-tag-color="#7c3aed"]')).toBeVisible();
   await applyColorPickerDraft(page);
   await expect(tagRow.locator('[data-tag-color="#f0f8ff"]')).toBeVisible();
   await colorTrigger.click();
-  await colorFormat.click();
-  const hexOption = page.getByRole("option", { name: "HEX", exact: true });
-  await hexOption.click();
-  await expect(hexOption).toBeHidden();
+  await selectColorFormat("HEX");
   await colorValue.fill("#0F8");
   await colorValue.press("Enter");
   await applyColorPickerDraft(page);
   await expect(tagRow.locator('[data-tag-color="#00ff88"]')).toBeVisible();
   await colorTrigger.click();
-  await colorFormat.click();
-  const rgbOption = page.getByRole("option", { name: "RGB", exact: true });
-  await rgbOption.click();
-  await expect(rgbOption).toBeHidden();
+  await selectColorFormat("RGB");
   await colorValue.fill("rgb(12, 34, 56)");
   await colorValue.press("Enter");
   await applyColorPickerDraft(page);
@@ -3817,10 +3893,7 @@ test("uses the configured Tag color as fill without leading marker dots", async 
   await expect(palette.getByText("Enter a valid RGB color.", { exact: true })).toBeVisible();
   await expect(tagRow.locator('[data-tag-color="#0c2238"]')).toBeVisible();
   await expect(palette.getByRole("button", { name: "Apply", exact: true })).toBeDisabled();
-  await colorFormat.click();
-  const rgbaOption = page.getByRole("option", { name: "RGBA", exact: true });
-  await rgbaOption.click();
-  await expect(rgbaOption).toBeHidden();
+  await selectColorFormat("RGBA");
   await colorValue.fill("rgba(124, 58, 237, .5)");
   await colorValue.press("Enter");
   await expect(palette.getByRole("spinbutton", { name: "Opacity (%)", exact: true })).toHaveValue(
@@ -3912,7 +3985,9 @@ test("uses the configured Tag color as fill without leading marker dots", async 
   await assertLocalRequests();
 });
 
-test("adds a tag and applies one date through the bulk Org Editor menu", async ({ page }) => {
+test("@regression @editor @employees adds a tag and applies one date through the bulk Org Editor menu", async ({
+  page,
+}) => {
   const assertLocalRequests = await expectLocalRequestsOnly(page);
   await openBlankState(page);
   await replaceWithSyntheticState(page);
@@ -3950,7 +4025,7 @@ test("adds a tag and applies one date through the bulk Org Editor menu", async (
   await assertLocalRequests();
 });
 
-test("refines reference placements, explicit layout, and unique hierarchy counts", async ({
+test("@regression @editor @units refines reference placements, explicit layout, and unique hierarchy counts", async ({
   page,
 }) => {
   test.setTimeout(120_000);
@@ -3958,7 +4033,7 @@ test("refines reference placements, explicit layout, and unique hierarchy counts
   await exerciseRefinedEditor(page);
 });
 
-test("previews and commits pointer Tag sorting with cancellation and peer replacement", async ({
+test("@regression @employees previews and commits pointer Tag sorting with cancellation and peer replacement", async ({
   page,
 }) => {
   test.setTimeout(120_000);
@@ -3966,9 +4041,10 @@ test("previews and commits pointer Tag sorting with cancellation and peer replac
   await exercisePointerTagSorting(page);
 });
 
-test("persists View settings, distribution colors, and matching PNG presentation", async ({
+test("@regression @editor @output persists View settings, distribution colors, and matching PNG presentation", async ({
   page,
 }) => {
+  test.setTimeout(180_000);
   await openBlankState(page);
   await exerciseViewSettings(page);
   await page.reload();

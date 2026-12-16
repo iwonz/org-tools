@@ -4,6 +4,7 @@ import { gfmFromMarkdown } from "mdast-util-gfm";
 import { gfm } from "micromark-extension-gfm";
 
 import {
+  type AuthorizedTemplateValuesByEmployeeId,
   evaluateCustomEmployeeFields,
   isEmployeeDisplayPositionsKey,
   normalizeCustomEmployeeFieldKey,
@@ -16,6 +17,7 @@ import {
   employeeDisplayTextMeasureEngine,
 } from "@/lib/employee-display-measure";
 import type { EmployeeUnitContext } from "@/lib/employee-unit-contexts";
+import type { ExportEmployeeFieldKey } from "@/lib/export-contracts";
 import {
   asExportText,
   exportEmployeeFieldByKey,
@@ -27,7 +29,6 @@ import {
   type TemplateFieldResolver,
   type TemplateFormatPart,
 } from "@/lib/template-format";
-import type { ExportEmployeeFieldKey } from "@/stores/export-session-store";
 
 export const EMPLOYEE_DISPLAY_UNIT_FIELD_KEYS = [
   "unitId",
@@ -44,6 +45,7 @@ export type EmployeeDisplayRenderOptions = {
   employee: Employee;
   format: string;
   positionNotSpecifiedLabel?: string;
+  resolvedTemplateValuesByEmployeeId?: AuthorizedTemplateValuesByEmployeeId;
   unitContexts: readonly EmployeeUnitContext[];
 };
 
@@ -184,9 +186,14 @@ const createEmployeeDisplayFieldResolver = ({
   customEmployeeFieldDefinitions,
   employee,
   positionNotSpecifiedLabel = "Position not specified",
+  resolvedTemplateValuesByEmployeeId,
   unitContexts,
 }: Omit<EmployeeDisplayRenderOptions, "format">): TemplateFieldResolver => {
-  const customValues = evaluateCustomEmployeeFields(employee, customEmployeeFieldDefinitions);
+  const customValues = evaluateCustomEmployeeFields(
+    employee,
+    customEmployeeFieldDefinitions,
+    resolvedTemplateValuesByEmployeeId,
+  );
   const customDefinitionByKey = new Map(
     customEmployeeFieldDefinitions.map((definition) => [
       normalizeCustomEmployeeFieldKey(definition.key),

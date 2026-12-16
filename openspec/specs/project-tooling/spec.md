@@ -3,6 +3,43 @@
 ## Purpose
 Define the specification workflow, privacy-preserving development commands, and public automation.
 ## Requirements
+### Requirement: Browser performance separates structural and timing evidence
+Affected Editor validation SHALL block on deterministic large-model serialization, scan, write,
+index, layout, and render budgets without using browser elapsed time. Full Regression SHALL warm the
+20,000-Employee / 4,000-Unit workload, collect three timing windows, publish their values without
+organization data, and reject only sustained or gross latency regression. Automatic retry MUST NOT
+turn a failed timing assertion into passing evidence.
+
+#### Scenario: Validate an affected Editor change
+- **WHEN** Changed or Core validation exercises the large Editor workload
+- **THEN** full scans, serialization, excess renders, and unexpected writes fail while frame timing is recorded without a blocking threshold
+
+#### Scenario: Measure Full Regression timing
+- **WHEN** nightly, manual, or release Full Regression runs
+- **THEN** it fails when median pan p95 exceeds 100 ms, median input p95 exceeds 200 ms, or any measured latency exceeds 1000 ms
+
+#### Scenario: Observe one noisy ordinary frame
+- **WHEN** an ordinary Core runner produces a slow frame while every structural budget holds
+- **THEN** the run does not retry or fail solely because of that elapsed sample
+
+### Requirement: Production dependencies follow explicit architecture boundaries
+Repository validation SHALL parse the production TypeScript import graph, reject dependency cycles,
+and enforce documented direction between shared contracts, foundational logic, server modules,
+client stores, components, and application routes. Existing code MUST satisfy the graph without
+path-specific exceptions, and the check MUST run in Fast and Core validation.
+
+#### Scenario: Reject a reverse layer dependency
+- **WHEN** foundational logic imports a client store or a component imports a server module
+- **THEN** architecture validation fails with the source, target, and violated boundary
+
+#### Scenario: Reject a production cycle
+- **WHEN** production modules form a direct or transitive import cycle
+- **THEN** architecture validation fails with the complete cycle path
+
+#### Scenario: Share a cross-layer contract
+- **WHEN** server, store, rendering, and export code require the same public type
+- **THEN** the type is owned by shared contracts or foundational logic rather than a later runtime layer
+
 ### Requirement: OpenSpec governs repository changes
 The repository SHALL include the Codex OpenSpec integration, English project context, strict
 validation, and archived capability specifications.
@@ -17,8 +54,10 @@ validation, and archived capability specifications.
 
 ### Requirement: Repository changes complete one closed delivery lifecycle
 Every repository change MUST begin from a clean current default branch, proceed through one isolated
-OpenSpec change, and finish integrated, published when allowed, archived, validated, and free of
-dangling work.
+OpenSpec change, and finish integrated, published when allowed, archived, locally validated, and free
+of dangling work. Ordinary delivery SHALL confirm that expected remote workflows started without
+waiting for their completion. Release-specific work, explicit publication work, or a user request
+MUST still wait for the relevant remote result.
 
 #### Scenario: Clean current start
 - **WHEN** a contributor begins a repository change
@@ -34,23 +73,22 @@ dangling work.
 
 #### Scenario: Validated and archived change
 - **WHEN** implementation tasks are complete
-- **THEN** formatting, static checks, unit tests, production build, browser tests, screenshot
-  generation and visual review, deterministic screenshot verification, public-safety checks,
-  OpenSpec validation, and diff checks pass before delta specs are synchronized and the completed
-  change is archived
+- **THEN** Fast validation and affected build, runtime, browser, screenshot, migration, audit,
+  publication, and image checks pass before delta specs are synchronized and the completed change is archived
 
-#### Scenario: Integrated delivery
+#### Scenario: Integrated ordinary delivery
 - **WHEN** the archived change is ready for delivery and publication is allowed
-- **THEN** the contributor creates meaningful commits, updates and merges into `main`, pushes `main`
-  to the configured origin, removes the merged change branch, and verifies that local `HEAD`, local
-  `main`, and `origin/main` agree with a clean worktree, no unique change commits, and no active
-  OpenSpec changes
+- **THEN** the contributor creates meaningful commits, updates and merges into `main`, pushes `main`,
+  confirms the expected remote workflows started, records their URLs, removes the merged change
+  branch, and verifies clean matching local and remote refs without waiting for workflow completion
+
+#### Scenario: Deliver a release-specific change
+- **WHEN** the requested work creates or verifies a release or explicitly requires publication evidence
+- **THEN** delivery waits for the relevant Release Please, GitHub Release, and GHCR results before completion
 
 #### Scenario: Explicit publication exception
-- **WHEN** the user explicitly forbids publication or an external service blocks the final merge or
-  push
-- **THEN** the contributor preserves the safest clean local state and reports the exact incomplete
-  integration instead of claiming that the delivery lifecycle is complete
+- **WHEN** the user explicitly forbids publication or an external service blocks the final merge or push
+- **THEN** the contributor preserves the safest clean local state and reports the exact incomplete integration instead of claiming completion
 
 ### Requirement: Browser validation fails on unexpected runtime diagnostics
 Development and production browser validation SHALL monitor every owned page for console errors and
@@ -66,9 +104,9 @@ be narrow, documented beside its matcher, and include no organization data.
   fails the probe with its source and message
 
 #### Scenario: Complete production workflow audit
-- **WHEN** the maintained server and Pages browser catalogs exercise Import, Export, theme,
-  language, Teams, Employees, Editor, Calendar, Data Download, menus, dialogs, and
-  representative mutations
+- **WHEN** the maintained authenticated-server browser catalog exercises Setup, Login, Backup,
+  Restore, theme, language, Teams, Employees, Editor, Calendar, Data Download, menus, dialogs, and
+  representative authorized mutations
 - **THEN** every page finishes without an unexpected console error or warning, page error, failed
   application request, or failing same-origin resource response
 
@@ -77,78 +115,61 @@ be narrow, documented beside its matcher, and include no organization data.
 - **THEN** validation reports the runtime, scenario, diagnostic category, URL when available, and
   message without transmitting the diagnostic or synthetic state outside the local test process
 
+### Requirement: Current repository excludes GitHub Pages delivery
+The current repository SHALL contain no GitHub Pages application, static-export build path,
+deployment workflow, Pages action, Pages permission, Pages environment, or browser-only test
+configuration. The authenticated server image SHALL be the only production runtime. Historical
+OpenSpec archives and Git history MAY retain completed Pages records.
+
+#### Scenario: Validate current repository source
+- **WHEN** unit and publication checks inspect current workspace configuration and workflows
+- **THEN** no executable or configured GitHub Pages delivery surface is present
+
+#### Scenario: Complete server-only delivery
+- **WHEN** the server-only change reaches `main`
+- **THEN** the repository Pages site and `github-pages` environment are absent
+- **AND** CI, Release Please, and GHCR publication remain configured
+
 ### Requirement: Public automation uses supported action runtimes
-Repository CI and Pages publication workflows SHALL use maintained official action major versions
+Repository CI, Release, and Container workflows SHALL use maintained official action major versions
 whose declared inputs are supported and whose JavaScript runtimes are accepted by GitHub-hosted
 runners without deprecation annotations.
 
 #### Scenario: CI workflow starts
 - **WHEN** GitHub runs the repository validation workflow on a clean checkout
-- **THEN** checkout, package-manager setup, Node.js setup, and screenshot artifact upload execute on
-  their maintained action runtimes without deprecated-runtime annotations
+- **THEN** checkout, Buildx, screenshot artifact upload, and other workflow actions execute on their
+  maintained runtimes without deprecated-runtime annotations
 
-#### Scenario: Pages workflow uploads the complete artifact
-- **WHEN** GitHub runs the manually dispatched Pages workflow
-- **THEN** configuration, hidden-file artifact upload, and deployment use supported action majors
-  and accepted inputs without deprecated-runtime or unexpected-input annotations
+#### Scenario: Release and container workflows start
+- **WHEN** GitHub runs Release Please or publishes a main or SemVer container image
+- **THEN** release, metadata, build, registry, SBOM, and provenance actions use supported majors and
+  accepted inputs without deprecated-runtime or unexpected-input annotations
 
 ### Requirement: Documentation and gallery cover current product surfaces
-The repository SHALL document both local-only runtimes, six bundled locales, Arabic RTL, isolated
-Editor Views over global Employees, View-selectable Data
-Download, wrapped direct Tag footers, modal Language and Theme settings, selected-only Editor
-arrangement, direct State Export, source-driven Employee Import, colored Editor PNG Tags, privacy,
-performance, and screenshots without obsolete guidance. The deterministic gallery SHALL contain
-exactly 56 PNGs and the README SHALL retain exactly nine featured Import, Export, Theme, Language,
-Units, Employees, Editor, Calendar, and Download frames.
+The repository SHALL consistently document the authenticated PostgreSQL server, account access,
+Backup/Restore, authorized Data Download and image export, six bundled locales, Arabic RTL,
+Employees, Units, global Tags, isolated Editor Views, staffing slots, Calendar, and container
+operations without presenting removed browser-only, SQLite, State Import/Export, Employee Import,
+Analytics, Open Position, or GitHub Pages behavior as current. Historical OpenSpec archives and
+Git history MAY retain completed records. The maintained gallery SHALL contain exactly 56 synthetic
+PNG files and README SHALL feature the nine current product surfaces.
 
-#### Scenario: Complete gallery
-- **WHEN** screenshot generation runs against the production runtimes
-- **THEN** it deterministically replaces exactly 56 declared PNGs covering only current product workflows
+#### Scenario: Validate current documentation
+- **WHEN** repository validation scans current capability specs, documentation, contribution templates, and automation
+- **THEN** current behavior and terminology agree with implemented routes, persistence, delivery, and maintained tests
 
-#### Scenario: Locale gallery
-- **WHEN** Language frames are generated
-- **THEN** the primary frame shows six flagged language rows and the supporting frame demonstrates Arabic RTL
+#### Scenario: Generate the current gallery
+- **WHEN** screenshot generation runs twice against the authenticated production server
+- **THEN** exactly 56 declared synthetic PNG files are replaced and both SHA-256 manifests match
 
-#### Scenario: Updated workflow gallery
-- **WHEN** Editor, Units, Calendar, Language, Import, Download, and Tag frames are generated
-- **THEN** they show View selection and management, direct Tag footers, View Download source, colored PNG Tags, rose weekends, flags, target Selects, and flat spaced Tag management
-
-#### Scenario: View workflow gallery
-- **WHEN** the four supporting View frames are generated
-- **THEN** they show the selector, Blank/Copy dialog, isolated custom document, and Rename/Delete lifecycle with synthetic data
-
-#### Scenario: Transfer gallery
-- **WHEN** screenshot generation completes
-- **THEN** featured Import shows State and Employee modes while supporting frames show source-driven mapping and explicit database recreation
-
-#### Scenario: Tag management gallery
-- **WHEN** Tag supporting frames are generated
-- **THEN** catalog, rename, quick color, full Employee membership, and separated padding-free rows are visible across the maintained scenarios
-
-#### Scenario: Structured-output gallery
-- **WHEN** screenshot generation completes
-- **THEN** Data Download shows its View source, JSON collections, exact exclusions, bounded preview, Template, and token suggestions while Editor shows Image, JSON, and Template for the active View
-
-#### Scenario: Editor gallery
-- **WHEN** Editor frames are generated
-- **THEN** the system selector and protected management state are visible without restoring View-local Employee copies or overrides
-
-#### Scenario: Featured README
+#### Scenario: Inspect README previews
 - **WHEN** a visitor opens README
-- **THEN** the same nine current product previews remain featured and every linked PNG exists
-
-#### Scenario: Deterministic generation
-- **WHEN** the 56-frame gallery is generated twice from unchanged source and fixed fixtures
-- **THEN** every PNG hash is identical and every owned page has no unexpected console or network diagnostic
-
-#### Scenario: Full-View image settings frame
-- **WHEN** the full-View image export gallery frame is captured
-- **THEN** it shows the preview above the uncompressed settings and no redundant explanatory subtitle
+- **THEN** nine current product previews are featured and every linked PNG exists
 
 ### Requirement: Localization validation covers every supported catalog
 Automated checks SHALL validate exact keys, placeholders, non-empty translations, allowed technical
 tokens, browser detection, writing direction, and representative visible and accessibility surfaces
-for `en`, `zh`, `ru`, `es`, `fr`, and `ar` in both production runtimes.
+for `en`, `zh`, `ru`, `es`, `fr`, and `ar` in the authenticated production server.
 
 #### Scenario: Validate six catalogs
 - **WHEN** repository and browser validation runs
@@ -189,7 +210,7 @@ Template token frame SHALL show the Format help affordance and localized guidanc
 - **THEN** affected PNGs show named, arbitrary, and transparent fills, compact presets, opacity, draft actions, flat rows, rename, membership, and identical hash manifests
 
 #### Scenario: Validate exact custom color behavior
-- **WHEN** browser validation enters HTML Keyword, HEX, RGB, and RGBA colors plus opacity in both runtimes
+- **WHEN** browser validation enters HTML Keyword, HEX, RGB, and RGBA colors plus opacity in the authenticated server runtime
 - **THEN** valid drafts preview locally and Apply resolves one canonical color, invalid or canceled drafts preserve the previous value, and the type Select remains inside its parent Popover
 
 #### Scenario: Validate shared picker consumers
@@ -221,8 +242,8 @@ rebuilds, UI-triggered organization serialization, or complete-list rendering.
 ### Requirement: Gallery and browser checks cover refined cross-View interactions
 The maintained 56-frame deterministic gallery SHALL cover the current scenario set while updating the
 Editor View, clipboard, and Unit footer frames. Browser validation SHALL exercise cross-View paste,
-all four edge-pan drag modes, nested and multi-selection deletion, and tooltip absence in both server
-and Pages runtimes without console, page, resource, or external-network diagnostics.
+all four edge-pan drag modes, nested and multi-selection deletion, and tooltip absence in the
+authenticated server runtime without console, page, resource, or external-network diagnostics.
 
 #### Scenario: Regenerate affected Editor frames
 - **WHEN** the 56-frame gallery is generated twice from unchanged source and fixtures
@@ -234,9 +255,9 @@ and Pages runtimes without console, page, resource, or external-network diagnost
 
 ### Requirement: Validation and gallery cover Unit Markdown notes
 Repository validation SHALL cover strict Unit note state, View-local history and copying, safe
-Markdown, both runtime persistence paths, localization, accessibility, and browser diagnostics. The
+Markdown, server persistence, localization, accessibility, and browser diagnostics. The
 deterministic gallery SHALL contain exactly 56 PNGs including Unit note Preview and Editor scenarios
-while the README retains its ten featured frames.
+while the README retains its nine featured frames.
 
 #### Scenario: Generate Unit note frames
 - **WHEN** screenshot generation runs twice from unchanged source and fixtures
@@ -266,7 +287,7 @@ featured frames.
 ### Requirement: Validation covers Tag-filter bulk selection
 Repository validation SHALL cover complete Tag selection, complete deselection, disabled states,
 Without tags independence, shared filter consumers, six locales, RTL, large virtualized catalogs,
-both runtimes, and browser diagnostics. The maintained deterministic gallery SHALL remain exactly 56
+the authenticated server runtime, and browser diagnostics. The maintained deterministic gallery SHALL remain exactly 56
 PNGs and update its existing Employee-filter frame without adding a scenario.
 
 #### Scenario: Validate shared filter consumers
@@ -280,12 +301,12 @@ PNGs and update its existing Employee-filter frame without adding a scenario.
 ### Requirement: Validation covers bulk distribution and Tag discovery
 Repository validation SHALL cover single, all, and mixed distribution selections, one bounded UI
 update, multi-placement row actions, read-only map navigation, searchable locale-aware Tag options,
-search-scoped bulk selection, inline catalog counts, both runtimes, six locales, RTL, browser
+search-scoped bulk selection, inline catalog counts, the authenticated server runtime, six locales, RTL, browser
 diagnostics, and maintained large-model limits. The deterministic gallery SHALL contain exactly 56
-PNGs while README retains ten featured frames.
+PNGs while README retains nine featured frames.
 
-#### Scenario: Validate both runtimes
-- **WHEN** browser coverage exercises the workflows in server and Pages applications
+#### Scenario: Validate the production runtime
+- **WHEN** browser coverage exercises the workflows in the authenticated server application
 - **THEN** behavior matches without console, page, resource, or unexpected network diagnostics
 
 #### Scenario: Validate the large model
@@ -297,25 +318,31 @@ PNGs while README retains ten featured frames.
 - **THEN** all 56 hashes match and supporting frames show bulk distribution plus Employee placement navigation
 
 ### Requirement: Validation covers catalog ordering and Unit grouping
-Repository validation SHALL cover atomic pointer and keyboard Tag moves, filtered insertion and cancellation, scrollable nested color presets, conditional dated counts, strict grouping state, earliest-Tag grouping, boss placement, View-local history and copying, manual and Live membership, ordered output, both runtime persistence paths, accessibility, localization, and bounded derivation. The 56-frame deterministic gallery SHALL include View settings with default-enabled grouping and Tag cloud switches plus distribution colors and catalog rows with leading reorder handles. README SHALL retain ten featured frames.
+Repository validation SHALL cover atomic pointer and keyboard Tag moves, filtered insertion and
+cancellation, scrollable nested color presets, conditional dated counts, strict grouping state,
+earliest-Tag grouping, boss placement, View-local history and copying, manual and Live membership,
+ordered output, revisioned server persistence, authorized refresh, accessibility, localization, and
+bounded derivation. The 56-frame gallery SHALL include View settings with default-enabled grouping
+and Tag cloud switches, distribution colors, and catalog rows with leading reorder handles. README
+SHALL retain nine featured frames.
 
-#### Scenario: Validate ordered presentation in both runtimes
-- **WHEN** users reorder Tags and toggle View grouping in browser validation
-- **THEN** the catalog and Employee Tag surfaces retain the global sequence, each Employee appears once in the expected canvas and PNG sequence, and SQLite reload or live-tab exchange preserves the result without unexpected diagnostics
+#### Scenario: Validate ordered presentation in the production runtime
+- **WHEN** authorized users reorder Tags and toggle View grouping in browser validation
+- **THEN** catalog and Employee Tag surfaces retain global sequence, each Employee appears once in expected DOM and PNG order, and PostgreSQL reload preserves the committed result without unexpected diagnostics
 
-#### Scenario: Validate the current-only state boundary
+#### Scenario: Validate the current-only document boundary
 - **WHEN** a View omits settings or supplies invalid settings
-- **THEN** the complete state is rejected without mutation and the runtime does not migrate it
+- **THEN** strict command validation rejects the complete candidate without mutation and no runtime migration is attempted
 
 #### Scenario: Regenerate settings and catalog frames
 - **WHEN** the gallery is generated twice from unchanged source and fixtures
-- **THEN** all 56 PNG hashes match and the new settings frame shows the View display switches and distribution color fields
+- **THEN** all 56 PNG hashes match and the settings frame shows View display switches and distribution colors
 
 ### Requirement: Validation covers reference-aware placements and reliable Editor controls
-Browser and unit coverage SHALL exercise ordinary/reference placement eligibility, live mode changes, full-row pointer sorting, gaps, auto-scroll, cancellation and peer replacement, independent layout buttons, and exact unique subtree counts in both runtimes. The maintained 56-frame gallery SHALL remain deterministic and be visually reviewed. The 20,000 Employee and 4,000 Unit bounds SHALL remain covered without organization writes during drag preview or eager per-row membership scans.
+Browser and unit coverage SHALL exercise ordinary/reference placement eligibility, live mode changes, full-row pointer sorting, gaps, auto-scroll, cancellation and peer replacement, independent layout buttons, and exact unique subtree counts in the authenticated server runtime. The maintained 56-frame gallery SHALL remain deterministic and be visually reviewed. The 20,000 Employee and 4,000 Unit bounds SHALL remain covered without organization writes during drag preview or eager per-row membership scans.
 
 #### Scenario: Validate the refined interactions
-- **WHEN** the complete repository checks and both production browser suites run
+- **WHEN** the complete repository checks and the production browser suite runs
 - **THEN** placement maps, drag completion, direction history, and hierarchy counts match the requirements without unexpected diagnostics
 
 #### Scenario: Regenerate the gallery
@@ -348,7 +375,7 @@ content.
 
 ### Requirement: Canvas interaction retains large-Editor bounds
 Automated checks SHALL cover canvas-element spatial queries, dependency resolution, frame-coalesced
-previews, image validation, both production runtimes, and full/scoped PNG output while preserving the
+previews, image validation, the authenticated production runtime, and full/scoped PNG output while preserving the
 20,000-Employee and 4,000-Unit target.
 
 #### Scenario: Interact with a large annotated Editor
@@ -357,7 +384,7 @@ previews, image validation, both production runtimes, and full/scoped PNG output
 
 ### Requirement: Browser and gallery checks cover organization color reuse and refined tool glyphs
 
-Automated Server and Pages checks SHALL verify Used colors across every remaining shared picker consumer, including inactive-View sources, alpha variants, atomic Apply/Cancel behavior, keyboard operation, narrow width, and RTL. The maintained deterministic gallery SHALL show the Used colors section and refined Arrow and Image icons without increasing its 56 scenarios.
+Automated server checks SHALL verify Used colors across every remaining shared picker consumer, including inactive-View sources, alpha variants, atomic Apply/Cancel behavior, keyboard operation, narrow width, and RTL. The maintained deterministic gallery SHALL show the Used colors section and refined Arrow and Image icons without increasing its 56 scenarios.
 
 #### Scenario: Validate every shared picker consumer
 - **WHEN** browser validation opens Tag, distribution, Text, Sticker, and Arrow color controls
@@ -373,10 +400,10 @@ Automated Server and Pages checks SHALL verify Used colors across every remainin
 
 ### Requirement: Validation covers Editor Unit row spacing
 
-Unit and browser validation SHALL cover first, middle, and last Employee/Staffing Slot rows, variable Tag heights, virtualization, collapse, attachments, DOM/PNG agreement, and both production runtimes. The deterministic gallery SHALL retain its existing 56 scenarios while showing the current row rhythm.
+Unit and browser validation SHALL cover first, middle, and last Employee/Staffing Slot rows, variable Tag heights, virtualization, collapse, attachments, DOM/PNG agreement, and the authenticated production runtime. The deterministic gallery SHALL retain its existing 56 scenarios while showing the current row rhythm.
 
-#### Scenario: Validate both runtimes
-- **WHEN** Server and Pages browser checks inspect a mixed expanded Unit
+#### Scenario: Validate the production runtime
+- **WHEN** authenticated server browser checks inspect a mixed expanded Unit
 - **THEN** computed row bounds contain only interior four-pixel intervals and interaction geometry remains aligned
 
 #### Scenario: Regenerate Editor evidence
@@ -388,7 +415,7 @@ Automated checks SHALL cover exact state parsing, definition and value validatio
 
 #### Scenario: Run the publication checks
 - **WHEN** the full repository validation lifecycle runs
-- **THEN** advanced-field workflows and single-paste behavior pass in both server and browser-only runtimes without console, resource, localization, or privacy failures
+- **THEN** advanced-field workflows and single-paste behavior pass in the authenticated server runtime without console, resource, localization, or privacy failures
 
 ### Requirement: Screenshot gallery covers Employee display formats
 The deterministic gallery SHALL remain exactly 56 PNG files. The primary Employee-model frame SHALL
@@ -419,12 +446,12 @@ Calendar, and Unit Tag footers. Two unchanged gallery runs MUST produce identica
 ### Requirement: Simplified export controls retain deterministic coverage
 Browser smoke tests and the maintained 56-frame gallery SHALL cover the recognizable Arrow icon,
 all-assignment Template output, both transient line filters, fixed-density PNG output, simplified
-image settings, and the shared solid-background color dropdown in both production runtimes. Gallery
+image settings, and the shared solid-background color dropdown in the authenticated production runtime. Gallery
 generation SHALL remain deterministic and SHALL add or remove no frames.
 
 #### Scenario: Validate simplified exports
 - **WHEN** the full repository validation workflow runs
-- **THEN** both runtimes exercise the updated Template and PNG surfaces without obsolete row-mode, density, title, or output-font controls
+- **THEN** the authenticated server runtime exercises the updated Template and PNG surfaces without obsolete row-mode, density, title, or output-font controls
 
 #### Scenario: Preserve the gallery contract
 - **WHEN** screenshots are generated twice from the same commit
@@ -432,30 +459,22 @@ generation SHALL remain deterministic and SHALL add or remove no frames.
 
 ### Requirement: Staffing Slot delivery has deterministic Editor evidence
 
-Browser validation SHALL cover named and unnamed Staffing Slots in manual and Live Units, create/edit/delete, one-slot and selected-slot movement, Tags, strict State, selection, anchors, Unit/View copy, Slot-first ordering, zero-filtered summaries, Rose surfaces, collapse, virtualization, Undo/Redo, and DOM/PNG parity in both production runtimes. The maintained 56-frame gallery SHALL show the revised Editor without adding a scenario and SHALL remain deterministic across two runs.
+Browser validation SHALL cover named and unnamed Staffing Slots in manual and Live Units, create/edit/delete, one-slot and selected-slot movement, Tags, strict State, selection, anchors, Unit/View copy, Slot-first ordering, zero-filtered summaries, Rose surfaces, collapse, virtualization, Undo/Redo, and DOM/PNG parity in the authenticated production runtime. The maintained 56-frame gallery SHALL show the revised Editor without adding a scenario and SHALL remain deterministic across two runs.
 
 #### Scenario: Validate Staffing Slot workflows
-- **WHEN** Server and Pages browser checks exercise mixed Unit hierarchies with zero and nonzero summary values
+- **WHEN** authenticated server browser checks exercise mixed Unit hierarchies with zero and nonzero summary values
 - **THEN** Slot lifecycle, ordering, surface, summary visibility, and geometry pass while Units and Employee-oriented surfaces remain unchanged
 
 #### Scenario: Regenerate maintained screenshots
 - **WHEN** the 56-frame gallery is generated twice from unchanged source and fixtures
 - **THEN** every PNG is visually inspected and both SHA-256 sets are identical
 
-### Requirement: Delivery converts an owned previous-schema database safely
-
-A release replacing the exact open-position State shape MUST record whether the configured owned SQLite database is absent, already current, or safely converted from the immediately previous valid shape. Conversion MUST occur with the runtime stopped, a timestamped database-family backup, detached and committed-row production-parser validation, preservation comparison, and ordinary startup proof. Converter and database artifacts MUST remain uncommitted.
-
-#### Scenario: Convert the configured previous snapshot
-- **WHEN** the owned database contains the immediately previous valid open-position shape
-- **THEN** slot names, Tags, IDs, selections, and anchors are retained, obsolete colors are removed, revision advances once, and all checks complete before publication
-
 ### Requirement: Validation covers empty Unit action containment
 
-Repository validation SHALL cover expanded empty manual and Live Units, collapsed geometry, zoomed DOM containment, action accessibility, hierarchy spacing, anchors, and DOM/PNG agreement in both production runtimes. The deterministic gallery SHALL remain exactly 56 PNG files.
+Repository validation SHALL cover expanded empty manual and Live Units, collapsed geometry, zoomed DOM containment, action accessibility, hierarchy spacing, anchors, and DOM/PNG agreement in the authenticated production runtime. The deterministic gallery SHALL remain exactly 56 PNG files.
 
-#### Scenario: Validate both runtimes
-- **WHEN** Server and Pages browser checks render empty manual and Live Units at ordinary and enlarged zoom
+#### Scenario: Validate the production runtime
+- **WHEN** authenticated server browser checks render empty manual and Live Units at ordinary and enlarged zoom
 - **THEN** every empty-state child remains within its Unit border without clipping external connection or child-Unit controls
 
 #### Scenario: Regenerate maintained screenshots
@@ -464,10 +483,10 @@ Repository validation SHALL cover expanded empty manual and Live Units, collapse
 
 ### Requirement: Validation covers compact Unit content spacing
 
-Repository validation SHALL cover one-line and two-line Unit summaries, Employees, Staffing Slots, Manual and Live empty states, collapsed geometry, zoomed DOM spacing, hierarchy placement, anchors, and DOM/PNG agreement in both production runtimes. The deterministic gallery SHALL remain exactly 56 PNG files.
+Repository validation SHALL cover one-line and two-line Unit summaries, Employees, Staffing Slots, Manual and Live empty states, collapsed geometry, zoomed DOM spacing, hierarchy placement, anchors, and DOM/PNG agreement in the authenticated production runtime. The deterministic gallery SHALL remain exactly 56 PNG files.
 
-#### Scenario: Validate both runtimes
-- **WHEN** Server and Pages browser checks render Units with one or two summary lines at ordinary and enlarged zoom
+#### Scenario: Validate the production runtime
+- **WHEN** authenticated server browser checks render Units with one or two summary lines at ordinary and enlarged zoom
 - **THEN** the last summary line and following content use the same eight-pixel interval while row geometry, empty-state containment, and external controls remain correct
 
 #### Scenario: Regenerate maintained screenshots
@@ -478,20 +497,34 @@ Repository validation SHALL cover one-line and two-line Unit summaries, Employee
 The development and CI toolbox SHALL pin Node, pnpm, PostgreSQL, browser, and OpenSpec versions through
 tracked image and lock inputs. Every documented format, lint, typecheck, unit, integration, browser,
 screenshot, build, migration, specification, and publication command SHALL run through Compose on a
-host with Docker and Git only.
+host with Docker and Git only. The development launcher SHALL reconcile stale disposable dependency
+volumes without an interactive prompt or application restart loop.
 
 #### Scenario: Validate a clean checkout
 - **WHEN** a contributor initializes `.env` and runs the documented Compose validation entry point
 - **THEN** the pinned toolbox executes the complete repository checks without host Node or pnpm
 
-### Requirement: Server and image validation replace Pages validation
-CI SHALL start ephemeral PostgreSQL, run checked migrations, exercise Setup/Login and representative
-roles, build the hardened server image, run both unit and browser suites, generate exactly 56 server
-PNGs twice, compare hashes, and scan tracked files, build context, image layers, and runtime resources.
+#### Scenario: Start after a dependency graph change
+- **WHEN** a contributor runs `pnpm dev` after tracked dependency inputs have changed while an older
+  project-scoped dependency volume exists
+- **THEN** pnpm refreshes the disposable volume non-interactively and the development application
+  reaches readiness without deleting PostgreSQL or Backup data
 
-#### Scenario: Continuous validation
-- **WHEN** CI runs for a pull request
-- **THEN** all server, authorization, PostgreSQL, image, locale, gallery, performance, OpenSpec, and publication-safety checks pass without publishing an image
+### Requirement: Server and image validation cover delivery
+Core CI SHALL run static and dependency-security checks for every change and, when affected runtime
+or browser evidence is selected, start ephemeral PostgreSQL and exercise the selected Setup/Login,
+authorization, persistence, output, or locale scenarios. Checked migration, production build,
+publication, and image checks SHALL run when their inputs change. Full Regression SHALL additionally
+run every browser scenario, migration/restart proof, production image inspection, large-model timing,
+and two complete 56-frame gallery passes.
+
+#### Scenario: Validate an ordinary pull request or main commit
+- **WHEN** Core CI runs
+- **THEN** all static, unit, security, affected runtime, key browser, build, and publication checks pass without publishing an image
+
+#### Scenario: Validate a release candidate
+- **WHEN** Full Regression runs for a Release Please PR
+- **THEN** every browser, performance, migration, image, locale, gallery, OpenSpec, and publication-safety check passes before release merge
 
 ### Requirement: Release automation is part of the closed lifecycle
 The delivery lifecycle SHALL include Release Please configuration, a passing release PR, public GHCR
@@ -501,3 +534,203 @@ stable release. Publication failure SHALL be reported without claiming the lifec
 #### Scenario: Deliver the first stable release
 - **WHEN** the archived implementation reaches synchronized `main`
 - **THEN** the generated `v1.0.0` release PR is verified and merged and its GitHub Release and public image tags are confirmed
+
+### Requirement: Changed validation is explanatory and conservative
+The repository SHALL provide a changed-file validation stage that compares the merge base plus
+staged, unstaged, and untracked paths, runs every non-networked inexpensive gate, and selects owned
+runtime, browser-domain, screenshot, migration, dependency-audit, publication, and image feedback.
+The stage MUST print selected and skipped gates with reasons. An unavailable base or unknown product
+path MUST select all Core domains; validation-infrastructure changes MUST select Full Regression.
+Its Compose wrapper MUST isolate and clean stateful validation.
+
+#### Scenario: Validate a documentation-only change
+- **WHEN** only known documentation and OpenSpec paths changed
+- **THEN** Fast validation runs while runtime, browser, screenshot, migration, audit, and image feedback are explicitly skipped
+
+#### Scenario: Validate an unknown product path
+- **WHEN** the planner receives an application path without an owned domain rule
+- **THEN** it selects production build, runtime probe, and every Core browser domain without selecting Full Regression
+
+#### Scenario: Validate orchestration itself
+- **WHEN** validation, browser discovery, screenshot selection, or CI orchestration changes
+- **THEN** the local plan selects Full Regression and explains that the evidence mechanism changed
+
+### Requirement: Complete validation remains authoritative
+Core CI SHALL be the required ordinary pull-request and main gate. Full Regression SHALL remain the
+authoritative exhaustive evidence and run nightly, by manual dispatch, and for Release Please pull
+requests. It MUST run the full unit suite, every browser and performance scenario, two complete
+56-image gallery passes with matching SHA-256 manifests, migration-backed runtime checks, production
+build and publication scanning, and production image inspection.
+
+#### Scenario: Core skips unrelated detailed scenarios
+- **WHEN** affected Core validation completes with regression scenarios or screenshots skipped
+- **THEN** the required ordinary gate succeeds from its declared evidence and the next Full Regression still executes every exhaustive gate
+
+#### Scenario: Prepare a release
+- **WHEN** a Release Please pull request is opened or updated
+- **THEN** Full Regression runs and must pass before the release pull request is merged
+
+#### Scenario: Run scheduled evidence
+- **WHEN** the nightly schedule or a maintainer dispatch starts Full Regression
+- **THEN** it ignores affected-path selection and executes the complete matrix
+
+### Requirement: Full browser coverage uses isolated shards
+Full Regression SHALL distribute browser scenarios across bounded shards only when every shard owns
+an isolated PostgreSQL database, application runtime, migration run, session set, browser process,
+and storage paths. Tests inside one shard SHALL remain serial. Core and ordinary local browser
+execution SHALL use one worker unless explicitly assigned an isolated shard.
+
+#### Scenario: Run Full Regression shards
+- **WHEN** nightly, manual, or release Full Regression executes the browser suite
+- **THEN** every Core, regression, authorization, persistence, localization, and performance scenario runs exactly once across isolated shards
+
+#### Scenario: Run the ordinary local browser command
+- **WHEN** a contributor runs affected browser validation without sharding
+- **THEN** Playwright uses one worker and executes only selected domain tags against the isolated validation database
+
+### Requirement: Validation reports comparable timing evidence
+Repository validation SHALL report command and stage wall time, success or failure, and the selected
+plan without recording organization values or credentials. CI SHALL retain stable evidence job names
+and one aggregate validation result.
+
+#### Scenario: Compare validation revisions
+- **WHEN** staged or complete validation finishes
+- **THEN** its log contains durations and gate results that can be compared with a prior commit while containing no application data
+
+### Requirement: Stateful browser scenarios reserve bounded cleanup time
+Browser scenarios that mutate shared test state MUST keep their product assertions under the normal
+scenario deadline and MUST reserve a separate bounded cleanup interval for baseline restoration.
+Cleanup failure MUST fail the scenario without leaving later tests to run against partial state or
+an active maintenance operation.
+
+#### Scenario: Assertions finish near the scenario deadline
+- **WHEN** a stateful browser scenario enters mandatory cleanup after consuming most of its assertion budget
+- **THEN** baseline restoration receives its bounded cleanup interval and later tests start from the validated baseline
+
+#### Scenario: A product assertion exceeds its deadline
+- **WHEN** the scenario body reaches the product assertion timeout
+- **THEN** the scenario remains failed while its bounded cleanup is still allowed to restore the baseline
+
+### Requirement: Screenshot capture waits for observed visual stability
+Maintained screenshot capture SHALL wait for bundled fonts and embedded images, disable transient
+animation, and require two consecutive bounded visual samples before accepting a PNG. Ordinary
+small-delta pixels and explicitly marked raster-noise regions MUST retain independent 256-pixel
+budgets. Affected validation SHALL generate selected committed frames once and fail on a remaining
+repository diff. Full Regression SHALL generate all 56 frames twice and compare every SHA-256 hash.
+
+#### Scenario: Capture affected frames
+- **WHEN** Changed or Core validation selects visual modules or IDs
+- **THEN** only those frames are generated once and committed screenshots remain unchanged after comparison
+
+#### Scenario: Stable resources replace a fixed delay
+- **WHEN** fonts and images become ready and two consecutive samples match
+- **THEN** capture proceeds immediately without waiting for a fixed per-frame sleep
+
+#### Scenario: Late visual update is not accepted
+- **WHEN** a frame changes after the first sample beyond either bounded pixel category
+- **THEN** capture continues sampling within the bounded attempt limit instead of storing the unstable frame
+
+#### Scenario: Independent bounded noise categories
+- **WHEN** ordinary antialiasing and a declared raster-noise region each remain within 256 changed pixels
+- **THEN** neither category consumes the other category's allowance and the visual samples match
+
+#### Scenario: Frame never stabilizes
+- **WHEN** no consecutive visual samples match within the bounded attempt limit
+- **THEN** capture fails with the scenario identifier and retains final diagnostic samples
+
+#### Scenario: Full deterministic evidence
+- **WHEN** Full Regression runs from unchanged source and fixtures
+- **THEN** both complete 56-frame passes match each other and the committed gallery
+
+### Requirement: Maintained validation audits repository hygiene and locked dependencies
+The repository SHALL provide deterministic checks for architecture boundaries, cycles, dead tracked
+source, generated or sensitive artifacts, obsolete current-runtime contracts, and locked dependency
+advisories. Dependency auditing SHALL run in Core and Full CI and in local Changed validation when
+manifest or lock inputs change. It MUST NOT run in the application or transmit organization data,
+credentials, or deployment configuration.
+
+#### Scenario: Run local Fast validation
+- **WHEN** maintained Fast validation runs for an ordinary source change
+- **THEN** architecture, cycles, dead source, current documentation, tracked artifacts, and publication boundaries are checked without a registry request
+
+#### Scenario: Audit dependencies in CI
+- **WHEN** Core or Full CI runs, or a local dependency input changes
+- **THEN** the complete locked graph is checked at the configured failing severity
+
+#### Scenario: Detect a vulnerable production package
+- **WHEN** the installed locked dependency graph contains a failing advisory
+- **THEN** validation fails with package and advisory metadata without printing secrets or organization data
+
+#### Scenario: Review a possible dead file
+- **WHEN** static analysis identifies a file without an import consumer
+- **THEN** it is removed only after command, configuration, declaration-companion, build, and test consumers are also excluded
+
+### Requirement: Local stateful validation cannot mutate configured organization data
+The maintained local changed-path and deterministic-gallery validation SHALL run browser, fixture,
+authentication, and runtime checks in a dedicated Compose project with temporary bind-backed
+PostgreSQL and Backup directories. They MUST NOT connect to, authenticate against, migrate, or
+replace the configured development organization, and cleanup MUST remove the temporary data after
+the run.
+
+#### Scenario: Validate a change beside an existing development organization
+- **WHEN** a developer runs changed-path validation with a configured PostgreSQL organization
+- **THEN** all stateful checks use the isolated validation database and the configured organization remains byte-for-byte unchanged
+
+#### Scenario: Interrupt changed-path validation
+- **WHEN** validation succeeds, fails, or receives an interrupt
+- **THEN** validation containers stop and their temporary PostgreSQL and Backup directories are removed without stopping the ordinary development project
+
+#### Scenario: Verify the complete gallery locally
+- **WHEN** a developer runs the supported two-pass gallery command
+- **THEN** both passes use an isolated temporary organization and leave the configured development organization unchanged
+
+#### Scenario: Run the complete local browser matrix
+- **WHEN** changed validation selects every maintained browser spec without a CI shard
+- **THEN** each spec runs serially in a fresh Chromium process against the same isolated validation database, while every scenario still executes exactly once
+
+### Requirement: PNG content visibility has migration and deterministic visual evidence
+Repository validation SHALL cover exact UI parsing, PostgreSQL migration of existing account and
+bootstrap UI JSON, account projection, semantic Tag filtering, complete Staffing Slot suppression,
+attachment reachability, both PNG dialogs, access-subject changes, six locales, RTL, and the 20,000
+Employee / 4,000 Unit target. The maintained gallery SHALL remain exactly 56 PNG files and SHALL be
+deterministic across two complete generations.
+
+#### Scenario: Validate the current UI shape
+- **WHEN** migration `0004` runs against the immediately preceding schema
+- **THEN** every account and bootstrap UI row receives empty Tag exclusions and visible Staffing Slots
+- **AND** the production parser accepts the result after first and repeated startup
+
+#### Scenario: Validate image output twice
+- **WHEN** the maintained gallery is generated twice after the change
+- **THEN** all 56 PNG files have identical SHA-256 hashes and the image-export frame shows the new controls
+
+### Requirement: Unpatched development advisories remain bounded and reviewable
+Validation SHALL allow a temporary dependency advisory exception only when its advisory ID,
+package, complete dependency path, dev-only classification, missing patched version, and review
+date all match a tested repository rule. Every other moderate-or-higher advisory SHALL continue to
+fail validation.
+
+#### Scenario: Audit the current OpenSpec dependency
+- **WHEN** the package audit reports `GHSA-vfj7-8cjw-p6xm` only through the exact OpenSpec development path before 2026-11-05 and no patched release exists
+- **THEN** validation records the temporary exception and continues
+
+#### Scenario: Reject drift or an expired exception
+- **WHEN** the advisory reaches production, changes dependency path, gains a patched version, or reaches its review date
+- **THEN** validation fails and requires an explicit dependency upgrade or security review
+
+### Requirement: Runtime dependencies follow validation scope
+
+Fast and the standalone dependency audit SHALL run without starting database or migration services.
+Stateful browser and gallery jobs SHALL use the built production application with isolated storage
+and bounded readiness checks. Dedicated runtime jobs MUST exercise development startup separately.
+
+#### Scenario: Run static CI
+
+- **WHEN** a clean checkout runs the static job
+- **THEN** the toolbox executes Fast and the dependency audit without initializing PostgreSQL
+
+#### Scenario: Run browser or gallery evidence
+
+- **WHEN** a browser or screenshot job starts
+- **THEN** the checked-out application is built, migrations complete, and the production server is healthy before tests run
+- **AND** failure or cancellation releases the isolated runtime without affecting configured storage

@@ -1,15 +1,25 @@
 # Screenshots
 
-The screenshot catalog is generated from the production applications and declared in
+The screenshot catalog is generated from the production application and declared in
 `docs/screenshot-demo.json`. The README shows the nine featured module frames; this page covers all 56
 current scenarios. Every scenario uses synthetic data, a fixed clock, local fonts, reduced motion,
 and no external requests.
 
+Generate reference files with `./bin/org-tools validate gallery` on ARM64. Both GitHub gallery
+jobs use the same Linux ARM64 rendering target. Chromium repaints entire tiles to keep rotated
+canvas edges consistent across captures. Keep the exact PNG comparison when investigating
+differences from another architecture.
+
 The production server suite authenticates a synthetic Super Administrator and resets PostgreSQL
 through protected organization/UI endpoints before each workflow. Every page is monitored for
 unexpected console warnings and errors, uncaught page errors, failed application requests, and
-failing same-origin resources. Run `pnpm screenshots:generate`, inspect both themes and all six
-languages including Arabic RTL, then run it again and compare hashes.
+failing same-origin resources. Changed validation selects manifest modules and creates them once;
+the pass must leave committed PNGs unchanged. Exact IDs can be selected with
+`ORG_TOOLS_SCREENSHOT_IDS`. Run `./bin/org-tools validate gallery` for the Full two-pass check,
+inspect both themes and all six languages including Arabic RTL, and compare hashes. Before each
+capture, the harness waits for bundled fonts and embedded images and requires two consecutive pixel
+samples to match. An unstable frame fails with diagnostic samples instead of relying on a fixed
+delay.
 
 ## Authentication
 
@@ -17,9 +27,20 @@ languages including Arabic RTL, then run it again and compare hashes.
 
 [![Account sign in](screenshots/demo-authentication.png)](screenshots/demo-authentication.png)
 
-Sign in to the local organization with an email address and password.
+The example shows email and password alongside three enabled OIDC providers.
+The Registration tab in Administration controls password signup, pending requests and OIDC providers.
+Inspect the provider dialog, its copyable callback and per-product instructions, and the Sign-in
+methods dialog in the account menu. Named providers show local product logos on all three surfaces.
+The login scenario decodes each logo before capture. The bounded raster comparison applies to
+individual icon boxes to accommodate small antialiasing differences.
+The Authentik, Authelia, Logto and Keycloak SVGs come from
+[Dashboard Icons](https://github.com/homarr-labs/dashboard-icons/tree/main/svg) with the
+[bundled license](../apps/ui/public/providers/LICENSE.txt). Auth0 and OpenID marks use Simple Icons
+through React Icons. Product names and marks belong to their owners and identify integrations.
 
-Capabilities: Email and password, Server session, Local authentication.
+The centered heading keeps the field labels and values aligned to logical start.
+
+Capabilities: Email and password, OIDC providers, Product logos.
 
 ## Administration
 
@@ -27,7 +48,8 @@ Capabilities: Email and password, Server session, Local authentication.
 
 [![Administration users](screenshots/demo-administration.png)](screenshots/demo-administration.png)
 
-Create linked accounts, assign roles and direct grants, and revoke or deactivate access.
+Open Administration from the Super Administrator profile menu, then create linked accounts, assign
+roles and direct grants, and revoke or deactivate access. Icon-bearing tabs align to logical start.
 
 Capabilities: User lifecycle, Employee identity, Roles, Direct grants.
 
@@ -35,7 +57,8 @@ Capabilities: User lifecycle, Employee identity, Roles, Direct grants.
 
 [![Role permission sets](screenshots/feature-access-roles.png)](screenshots/feature-access-roles.png)
 
-Build reusable roles from explicit permissions and valid scopes.
+Build reusable roles from localized permission and scope names while stable authorization
+identifiers remain internal.
 
 Capabilities: Role editor, Permission registry, Valid scopes, Effective access.
 
@@ -53,7 +76,8 @@ Capabilities: Audit log, Search, Pagination, Correlation IDs.
 
 [![Dark theme dialog](screenshots/demo-theme.png)](screenshots/demo-theme.png)
 
-Use the expanded sidebar theme dialog to choose Light, Dark, or System appearance.
+Use the expanded sidebar theme dialog to choose Light, Dark, or System appearance. Footer actions
+remain ordered as profile, theme, and language.
 
 Capabilities: Dark theme, Light option, System option, Expanded sidebar.
 
@@ -61,7 +85,8 @@ Capabilities: Dark theme, Light option, System option, Expanded sidebar.
 
 [![Light shell and expanded navigation](screenshots/feature-theme-light-shell.png)](screenshots/feature-theme-light-shell.png)
 
-Inspect the light interface with expanded module labels and locally accessible actions.
+Inspect the light interface with expanded module labels, product-only navigation, and locally
+accessible profile actions.
 
 Capabilities: Light theme, Expanded sidebar, Module labels, Local actions.
 
@@ -158,7 +183,7 @@ assignments, Contextual previews, Live apply, Per-format reset.
 [![Custom Value field](screenshots/feature-employees-model-value.png)](screenshots/feature-employees-model-value.png)
 
 Configure a named typed Employee value, required behavior, and stable options for forms, filters,
-imports, and output.
+and authorized output.
 
 Capabilities: Value field, Data type, Required value, Stable options.
 
@@ -185,9 +210,10 @@ Capabilities: Custom fields, Virtualized values, Not filled, Compound filtering.
 
 Search centralized Tags in padding-free inert rows and inspect named or arbitrary global filled
 colors, Employee usage, positive With date counts, a leading reorder handle, and Eye, Color, Edit,
-and Delete actions.
+and Delete actions. Plain click selects one Tag; Ctrl/Command-click builds a visibly outlined
+selection that can be dragged as one ordered block.
 
-Capabilities: Tag catalog, Search, Global colors, Usage counts.
+Capabilities: Tag catalog, Multi-selection, Bulk reorder, Search, Global colors, Usage counts.
 
 ### Tag catalog editor
 
@@ -299,11 +325,12 @@ Hierarchy, Zoom-independent transforms and context actions.
 [![View settings](screenshots/feature-editor-view-settings.png)](screenshots/feature-editor-view-settings.png)
 
 Use the gear beside the View selector for **Group by tag**, **Show Tag cloud**, and the two
-distribution colors. Changes apply immediately to the entire View and support Undo/Redo. PNG follows
+distribution colors. **Exclude employees by tag** filters team rosters and headcounts in the View and PNG.
+Changes apply immediately to the entire View and support Undo/Redo. PNG follows
 the same grouping, footer visibility, and persistent distribution row tones through its light export
 palette.
 
-Capabilities: View settings, Grouping, Tag cloud, Distribution colors, Undo and Redo.
+Capabilities: View settings, Grouping, Tag cloud, Employee exclusions by Tag, Distribution colors, Undo and Redo.
 
 ### Unit Markdown note preview
 
@@ -426,10 +453,13 @@ Preview and inspect a full-View local PNG with Fit, zoom, and pan. Unit cards, h
 Sticker, embedded Image, curved Arrow, Tags, boss marker, and assigned/source-only row tones follow
 the durable canvas presentation without printing transient editing chrome. The dialog retains
 token-aware Employee format and icon-labelled Copy and Save actions while requesting 3× output and
-applying density safety limits silently.
+applying density safety limits silently. A Super Administrator can open the searchable **Export
+as** selector and render the same View through an active account's exact authorized projection.
+The shared **Tags in image** selector shows colored authorized Tags, complete-catalog bulk actions,
+and a selected count; **Hide Staffing Slots** removes Slot content and recalculates the image.
 
-Capabilities: Full-View PNG, Canvas elements, Distribution tones, Hierarchy, Zoom and pan, Fixed 3×,
-Local Copy and Save.
+Capabilities: Full-View PNG, Access-subject selector, Tag visibility, Staffing Slot visibility,
+Canvas elements, Distribution tones, Hierarchy, Zoom and pan, Fixed 3×, Local Copy and Save.
 
 ### Editor text template export
 
@@ -674,6 +704,14 @@ Capabilities: Remaining fields, Formatted JSON, Copy, Local download.
   protected API calls must still reject a role whose matching UI action is hidden.
 - Confirm filtered accounts never render or receive hidden fields, Tags, Employees, Units, Slots,
   Views, counts, Download values, Calendar values, accessible labels, or PNG content.
+- Confirm both PNG dialogs show **Export as** only to Super Administrator, reset it to **My
+  access** on reopen, and use one selected account source for preview, Copy, and Save. Verify hidden
+  fields, Tags, Employees, Units, Slots, and attached Canvas elements are absent; inaccessible roots
+  disable image actions; switching subjects never changes the signed-in session or other screens.
+- Confirm both PNG dialogs share persistent Tag exclusions and Hide Staffing Slots, bulk Tag actions
+  apply to the full authorized catalog regardless of search, and filtering recalculates semantic
+  Tags, Slot counters, dependent attachments, Unit bounds, and final image bounds before Preview,
+  Copy, and Save.
 - Confirm avatar crop remains interactive, contains the source, and exposes no encoding error; the
   browser suite separately verifies the visually identical PNG fallback when WebP is unavailable.
 - Confirm the production server exposes the expected role-specific sidebar actions and

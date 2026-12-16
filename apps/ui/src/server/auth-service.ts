@@ -25,8 +25,8 @@ import { appendAuditEvent, OrganizationRepository } from "@/server/organization-
 import { SUPER_ADMIN_ROLE_ID } from "@/server/permissions";
 import { loadRuntimeConfig } from "@/server/runtime-config";
 
-const IDLE_SESSION_MILLISECONDS = 8 * 60 * 60 * 1_000;
-const ABSOLUTE_SESSION_MILLISECONDS = 24 * 60 * 60 * 1_000;
+const SESSION_LIFETIME_SECONDS = 31 * 24 * 60 * 60;
+const SESSION_LIFETIME_MILLISECONDS = SESSION_LIFETIME_SECONDS * 1_000;
 const RATE_LIMIT_WINDOW_MILLISECONDS = 15 * 60 * 1_000;
 const RATE_LIMIT_BLOCK_MILLISECONDS = 15 * 60 * 1_000;
 const EMAIL_FAILURE_LIMIT = 8;
@@ -41,7 +41,7 @@ type AccountRow = {
   employee_id: string | null;
   id: string;
   must_change_password: boolean;
-  password_hash: string;
+  password_hash: string | null;
   role_grants: PermissionGrant[] | null;
   role_id: string;
   role_name: string;
@@ -59,6 +59,7 @@ type SessionRow = AccountRow & {
 };
 
 export type AuthenticatedSession = {
+  absoluteExpiresAt: Date;
   account: Account;
   accountSummary: AccountSummary;
   csrfHash: Buffer;
@@ -119,6 +120,7 @@ const parseAccount = (
     role,
     summary: {
       ...account,
+      hasPassword: row.password_hash !== null,
       effectiveGrants: [...roleGrants, ...directGrants],
       roleName: role.name,
       roleSystemKey: role.systemKey,
@@ -130,11 +132,26 @@ const ACCOUNT_SELECT = `
   SELECT a.id::text, a.email, a.employee_id::text, a.role_id::text, a.password_hash,
          a.must_change_password, a.status, a.created_at, a.updated_at,
          r.name AS role_name, r.system_key,
-         COALESCE((SELECT jsonb_agg(jsonb_build_object('permission', permission, 'scope', scope))
+         COALESCE((SELECT jsonb_agg(
+                            jsonb_build_object('permission', permission, 'scope', scope)
+                            ORDER BY permission, scope)
                    FROM role_grants WHERE role_id = r.id), '[]'::jsonb) AS role_grants,
-         COALESCE((SELECT jsonb_agg(jsonb_build_object('permission', permission, 'scope', scope))
+         COALESCE((SELECT jsonb_agg(
+                            jsonb_build_object('permission', permission, 'scope', scope)
+                            ORDER BY permission, scope)
                    FROM account_grants WHERE account_id = a.id), '[]'::jsonb) AS direct_grants
   FROM accounts a JOIN roles r ON r.id = a.role_id`;
+
+export const readAccountWithRole = async (
+  database: Pool | PoolClient,
+  accountId: string,
+): Promise<Pick<AuthenticatedSession, "account" | "accountSummary" | "role"> | null> => {
+  const result = await database.query<AccountRow>(`${ACCOUNT_SELECT} WHERE a.id = $1`, [accountId]);
+  const row = result.rows[0];
+  if (!row) return null;
+  const parsed = parseAccount(row);
+  return { account: parsed.account, accountSummary: parsed.summary, role: parsed.role };
+};
 
 const audit = async (
   client: PoolClient,
@@ -154,7 +171,7 @@ const audit = async (
     targetIds: input.targetIds ?? [],
   });
 
-const rateLimitBucket = async (
+export const rateLimitBucket = async (
   client: PoolClient,
   key: string,
   failureLimit: number,
@@ -213,21 +230,16 @@ const issueSession = async (client: PoolClient, row: AccountRow): Promise<Issued
   const sessionId = randomUUID();
   const csrfToken = createSessionCsrfToken(sessionId, loadRuntimeConfig().database.password);
   const now = Date.now();
+  const expiresAt = new Date(now + SESSION_LIFETIME_MILLISECONDS);
   await client.query(
     `INSERT INTO sessions
        (id, account_id, token_hash, csrf_hash, idle_expires_at, absolute_expires_at)
      VALUES ($1, $2, $3, $4, $5, $6)`,
-    [
-      sessionId,
-      row.id,
-      digestToken(sessionToken),
-      digestToken(csrfToken),
-      new Date(now + IDLE_SESSION_MILLISECONDS),
-      new Date(now + ABSOLUTE_SESSION_MILLISECONDS),
-    ],
+    [sessionId, row.id, digestToken(sessionToken), digestToken(csrfToken), expiresAt, expiresAt],
   );
   const parsed = parseAccount(row);
   return {
+    absoluteExpiresAt: expiresAt,
     account: parsed.account,
     accountSummary: parsed.summary,
     csrfHash: digestToken(csrfToken),
@@ -237,6 +249,15 @@ const issueSession = async (client: PoolClient, row: AccountRow): Promise<Issued
     sessionId,
     sessionToken,
   };
+};
+
+export const issueFederatedSession = async (client: PoolClient, accountId: string) => {
+  const { rows } = await client.query<AccountRow>(
+    `${ACCOUNT_SELECT} WHERE a.id = $1 AND a.status = 'active' AND NOT a.must_change_password`,
+    [accountId],
+  );
+  if (!rows[0]) throw new AuthenticationError("invalid_credentials");
+  return issueSession(client, rows[0]);
 };
 
 export class AuthService {
@@ -348,7 +369,10 @@ export class AuthService {
         input.password,
       );
       const failed =
-        !plausibleEmail || !account || !verification.valid || account.status !== "active";
+        !plausibleEmail ||
+        !account?.password_hash ||
+        !verification.valid ||
+        account.status !== "active";
       const instanceAllowed = await rateLimitBucket(
         client,
         "login:instance",
@@ -370,7 +394,7 @@ export class AuthService {
         });
         return { error: "rate_limited" };
       }
-      if (!account || !verification.valid || account.status !== "active") {
+      if (!account?.password_hash || !verification.valid || account.status !== "active") {
         await audit(client, {
           action: "auth.login",
           actorAccountId: account?.id ?? null,
@@ -414,14 +438,12 @@ export class AuthService {
       );
       const row = result.rows[0];
       if (row?.status !== "active") throw new AuthenticationError("unauthenticated");
-      await client.query(
-        `UPDATE sessions SET last_seen_at = clock_timestamp(),
-           idle_expires_at = LEAST(absolute_expires_at, clock_timestamp() + interval '8 hours')
-         WHERE id = $1`,
-        [row.session_id],
-      );
+      await client.query("UPDATE sessions SET last_seen_at = clock_timestamp() WHERE id = $1", [
+        row.session_id,
+      ]);
       const parsed = parseAccount(row);
       return {
+        absoluteExpiresAt: new Date(row.absolute_expires_at),
         account: parsed.account,
         accountSummary: parsed.summary,
         csrfHash: row.csrf_hash,
@@ -469,7 +491,7 @@ export class AuthService {
     password: string,
   ): Promise<void> {
     const result = await this.pool.query<{ password_hash: string }>(
-      "SELECT password_hash FROM accounts WHERE id = $1",
+      "SELECT password_hash FROM accounts WHERE id = $1 AND password_hash IS NOT NULL",
       [session.account.id],
     );
     const current = result.rows[0];
@@ -487,6 +509,7 @@ export class AuthService {
         "UPDATE sessions SET revoked_at = clock_timestamp() WHERE account_id = $1 AND id <> $2",
         [session.account.id, session.sessionId],
       );
+      await client.query("DELETE FROM oidc_flows WHERE link_session_id=$1", [session.sessionId]);
       await audit(client, {
         action: "auth.password.change",
         actorAccountId: session.account.id,
@@ -499,7 +522,7 @@ export class AuthService {
 
   async verifyCurrentPassword(session: AuthenticatedSession, password: string): Promise<void> {
     const result = await this.pool.query<{ password_hash: string }>(
-      "SELECT password_hash FROM accounts WHERE id = $1",
+      "SELECT password_hash FROM accounts WHERE id = $1 AND password_hash IS NOT NULL",
       [session.account.id],
     );
     const current = result.rows[0];
@@ -516,7 +539,7 @@ export class AuthService {
 export const sessionCookieName = (): string =>
   loadRuntimeConfig().publicOrigin.startsWith("https://") ? "__Host-id" : "org-tools-id";
 
-export const sessionCookie = (token: string, maxAge = 24 * 60 * 60): string => {
+export const sessionCookie = (token: string, maxAge = SESSION_LIFETIME_SECONDS): string => {
   const secure = loadRuntimeConfig().publicOrigin.startsWith("https://") ? "; Secure" : "";
   return `${sessionCookieName()}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${secure}`;
 };

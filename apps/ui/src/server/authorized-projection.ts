@@ -13,7 +13,7 @@ import type {
   StoredResourcePolicy,
   UnitId,
 } from "@org-tools/types";
-import type { Pool } from "pg";
+import type { Pool, PoolClient } from "pg";
 
 import { evaluateCustomEmployeeFields } from "@/lib/custom-employee-fields";
 import { getDatabasePool } from "@/server/database";
@@ -350,6 +350,13 @@ const filterView = (
   if (view.kind === "custom" && !hasPermission(context.access, "view.read")) return null;
   const unitIds = visibleUnits(view, policies, context);
   const copy = structuredClone(view);
+  const settings = copy.structure.settings;
+  if (settings.excludedEmployeeTagIds) {
+    settings.excludedEmployeeTagIds = settings.excludedEmployeeTagIds.filter((id) =>
+      visibleTagIds.has(id),
+    );
+    if (!settings.excludedEmployeeTagIds.length) delete settings.excludedEmployeeTagIds;
+  }
   copy.structure.units = copy.structure.units
     .filter((unit) => unitIds.has(unit.id))
     .map((unit) => ({
@@ -433,7 +440,7 @@ const filterView = (
 };
 
 export class AuthorizedProjectionService {
-  constructor(private readonly pool: Pool = getDatabasePool()) {}
+  constructor(private readonly pool: Pool | PoolClient = getDatabasePool()) {}
 
   async readPolicies(): Promise<ResourcePolicyMap> {
     const policyRows = await this.pool.query<PolicyRow>(
