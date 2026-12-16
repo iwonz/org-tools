@@ -141,7 +141,11 @@ revision transaction.
 `GET /api/session` returns account, effective grants, authorized projection, per-account UI, CSRF,
 and revisions. `/api/commands` handles typed document commands, `/api/ui` handles UI state, and
 `/api/events` sends revision-only SSE notifications. The browser refetches the authorized
-projection after organization or security events. There is no `BroadcastChannel`, browser
+projection after organization or security events. For an account UI event it checks for concurrent
+writes again after the session read. A pending write defers synchronization until it settles.
+A superseded read cannot reinstall a previous document. At equal revisions the controller applies
+only the authorized UI settings to the existing stores, preserving Editor history. UI write
+acknowledgements retain the latest document revision. There is no `BroadcastChannel`, browser
 organization persistence, or shared `/api/state`.
 
 ## Backup and delivery
@@ -159,7 +163,9 @@ Git. Its browser target adds Chromium and system libraries for on-demand checks.
 execution agree on CI mode, virtual store settings and the pnpm store path. BuildKit mounts the store
 only for installation and the architecture-specific Next cache only for production compilation.
 
-The development and build stages use the same Node 26 image as the production runtime. The
+The development and build stages use the same Node 26 image as the production runtime.
+Docker uses the built-in BuildKit frontend. Node, PostgreSQL and Alpine come from the Docker
+Official Images collection on Amazon ECR Public, including storage preparation and test cleanup. The
 base stage uses npm to install the exact pnpm release declared in `package.json` with lifecycle
 scripts disabled. It verifies the version before installing the frozen workspace dependencies.
 The runtime starts from a fresh Node image and does not inherit the build stage's pnpm installation.

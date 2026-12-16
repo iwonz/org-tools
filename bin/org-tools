@@ -201,7 +201,7 @@ install_validation_cleanup() {
       docker run --rm --network none \
         --mount "type=bind,source=$validation_root/postgres,target=/postgres" \
         --mount "type=bind,source=$validation_root/backups,target=/backups" \
-        alpine:3.22 chown -R "$(id -u):$(id -g)" /postgres /backups
+        public.ecr.aws/docker/library/alpine:3.22 chown -R "$(id -u):$(id -g)" /postgres /backups
     fi
     rm -rf "$validation_root"
   }

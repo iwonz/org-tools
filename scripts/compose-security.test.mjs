@@ -15,7 +15,9 @@ describe("Compose application security", () => {
     const dockerfile = await readFile("Dockerfile", "utf8");
     const { packageManager } = JSON.parse(await readFile("package.json", "utf8"));
     expect(packageManager).toMatch(/^pnpm@\d+\.\d+\.\d+$/u);
-    const base = dockerfile.match(/^FROM (node:\S+) AS base$/mu)?.[1];
+    const base = dockerfile.match(
+      /^FROM (public\.ecr\.aws\/docker\/library\/node:\S+) AS base$/mu,
+    )?.[1];
     expect(base).toBeDefined();
     expect(dockerfile).toContain(`FROM ${base} AS runtime`);
     const bootstrap = dockerfile.split("FROM base AS dependencies")[0];
@@ -25,6 +27,25 @@ describe("Compose application security", () => {
     );
     expect(bootstrap).toContain('test "pnpm@$(pnpm --version)" = "$manager"');
     expect(dockerfile).toContain("pnpm install --frozen-lockfile");
+  });
+
+  it("uses the built-in Dockerfile frontend and public base and helper images", async () => {
+    const [dockerfile, compose, launcher, raw] = await Promise.all(
+      ["Dockerfile", "compose.yaml", "bin/org-tools", "bin/org-tools-docker-run"].map((file) =>
+        readFile(file, "utf8"),
+      ),
+    );
+    expect(dockerfile).not.toMatch(/^#\s*syntax\s*=/imu);
+    const library = "public.ecr.aws/docker/library/";
+    for (const [service, image] of [
+      ["db", "postgres"],
+      ["prepare", "alpine"],
+    ]) {
+      const ref = serviceBlock(compose, service).match(/image: (\S+)/u)?.[1];
+      expect(ref).toMatch(new RegExp(`^${library.replaceAll(".", "\\.")}${image}:`, "u"));
+      expect(raw).toContain(ref);
+      if (service === "prepare") expect(launcher).toContain(ref);
+    }
   });
 
   it("waits for the final PostgreSQL TCP listener in both launchers", async () => {

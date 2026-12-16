@@ -12,6 +12,10 @@ CI restores the Next compiler cache before Compose mounts development output. Th
 extract files with its normal permissions. Keys cover architecture, build recipe, lockfile and Next
 configuration.
 Docker production builds use a separate platform-scoped BuildKit cache.
+The runners pull Node, PostgreSQL and Alpine from `public.ecr.aws/docker/library`. Buildx uses
+`mirror.gcr.io` for BuildKit and the release SBOM scanner. These public pulls require no Docker
+Hub credentials. The publisher authenticates separately to GHCR. An unavailable image fails
+its job and prevents publication of an incomplete index.
 Run `./bin/org-tools-dev-check` to wait for the initial compilation and verify the UI in Chromium.
 
 | Docker and Git entry point | Optional pnpm shortcut | Effect |
@@ -86,6 +90,10 @@ Browser titles carry `@core`, `@regression`, optional `@performance`, and produc
 Ordinary CI and Changed run selected Core domains. Full splits every Regression scenario exactly
 once over four isolated PostgreSQL/runtime/browser shards, with one worker per shard. Playwright has
 no automatic retry, so a flake remains visible.
+
+The anchored arrow test checks that the server accepted both endpoints before undo and redo.
+A separate state scenario holds a real session response across an arrow write, then checks
+a later preference update, undo, redo and persistence after reload.
 
 The 20,000-Employee / 4,000-Unit case always blocks excess scans, renders, writes, layout work,
 spatial candidates, or serialization. Ordinary runs do not fail on shared-runner timing. Full warms

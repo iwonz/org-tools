@@ -754,6 +754,7 @@ export async function exerciseCanvasToolsAndViewExport(page: Page): Promise<void
     })
     .toBeLessThan(0.01);
   await page.keyboard.press("Control+z");
+  await waitForAccountUi(page);
 
   await toolbar.locator('[data-canvas-tool="arrow"]').click();
   await createdText.hover();
@@ -791,12 +792,29 @@ export async function exerciseCanvasToolsAndViewExport(page: Page): Promise<void
   );
   await expect(canvas.locator("[data-canvas-target-anchor]")).toHaveCount(9);
   await expect(canvas.locator("[data-canvas-snap-anchor]")).toHaveCount(1);
-  await page.evaluate(async () => {
-    await new Promise<void>((resolve) => {
-      requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
-    });
+  const arrowSaved = page.waitForResponse((response) => {
+    const request = response.request();
+    if (request.method() !== "POST" || !response.url().endsWith("/api/commands")) return false;
+    const payload = request.postDataJSON() as { organization?: OrgToolsState["organization"] };
+    return (
+      payload.organization?.views.some((view) =>
+        view.structure.canvasElements.some((element) => {
+          if (element.type !== "arrow") return false;
+          const start = element.start.attachment?.target.owner;
+          const end = element.end.attachment?.target.owner;
+          return (
+            start?.type === "element" &&
+            start.elementId === createdTextId &&
+            end?.type === "element" &&
+            end.elementId === createdStickerId
+          );
+        }),
+      ) ?? false
+    );
   });
   await page.mouse.up();
+  expect((await arrowSaved).ok()).toBe(true);
+  await waitForAccountUi(page);
   await expect(canvas.locator("[data-canvas-snap-anchor]")).toHaveCount(0);
   await expect(arrowElements).toHaveCount(initialArrowCount + 2);
   await page.keyboard.press("Control+z");

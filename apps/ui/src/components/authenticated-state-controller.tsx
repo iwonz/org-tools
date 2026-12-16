@@ -86,6 +86,7 @@ export const AuthenticatedStateController = observer(function AuthenticatedState
   const securityRevisionRef = useRef(auth.bootstrap?.securityRevision ?? 0);
   const uiTimerRef = useRef<number | null>(null);
   const deferredUiSyncRef = useRef(false);
+  const uiReadSequenceRef = useRef(0);
   const deferredUiEventIdsRef = useRef(new Set<string>());
   const ownUiEventIdsRef = useRef(new Set<string>());
   const organizationWriteActiveRef = useRef(false);
@@ -180,34 +181,55 @@ export const AuthenticatedStateController = observer(function AuthenticatedState
   }, [applyRefreshedBootstrap]);
 
   const synchronizeUi = useCallback(async () => {
-    if (
-      organizationWriteActiveRef.current ||
-      uiWriteActiveRef.current ||
-      uiTimerRef.current !== null
-    ) {
+    const hasPendingWrites = () =>
+      organizationWriteActiveRef.current || uiWriteActiveRef.current || uiTimerRef.current !== null;
+    if (hasPendingWrites()) {
       deferredUiSyncRef.current = true;
       return;
     }
+    const readSequence = ++uiReadSequenceRef.current;
+    const baseline = latestBootstrapRef.current;
     try {
-      const serverBootstrap = await readSessionBootstrap();
-      const serverUi = JSON.stringify(serverBootstrap.ui);
-      const localUi = JSON.stringify(store.createDurableUiState());
-      if (serverUi !== localUi) {
-        const currentBootstrap = latestBootstrapRef.current;
-        const bootstrapIsNewer =
-          serverBootstrap.organizationRevision > revisionRef.current ||
-          serverBootstrap.securityRevision > securityRevisionRef.current;
-        applyRefreshedBootstrap(
-          bootstrapIsNewer || !currentBootstrap
-            ? serverBootstrap
-            : { ...currentBootstrap, ui: serverBootstrap.ui },
-          false,
-        );
+      const incoming = await readSessionBootstrap();
+      if (!isActiveController() || readSequence !== uiReadSequenceRef.current) return;
+      // A gesture can start while the session response is in flight.
+      if (hasPendingWrites()) {
+        deferredUiSyncRef.current = true;
+        return;
+      }
+      if (
+        baseline !== latestBootstrapRef.current ||
+        incoming.organizationRevision < revisionRef.current ||
+        incoming.securityRevision < securityRevisionRef.current
+      ) {
+        return;
+      }
+      if (
+        incoming.organizationRevision > revisionRef.current ||
+        incoming.securityRevision > securityRevisionRef.current
+      ) {
+        applyRefreshedBootstrap(incoming, false);
+        return;
+      }
+      if (JSON.stringify(incoming.ui) === JSON.stringify(store.createDurableUiState())) return;
+
+      // Keep the live view documents and their undo history intact.
+      applyingRef.current = true;
+      try {
+        store.applyDurableUiState(incoming.ui);
+        uiSequenceRef.current = store.uiChangeSequence;
+        latestBootstrapRef.current = incoming;
+        setLocaleRef.current(incoming.ui.locale);
+        setThemeRef.current(incoming.ui.theme);
+      } finally {
+        applyingRef.current = false;
       }
     } catch {
-      setError("database_unavailable");
+      if (isActiveController() && readSequence === uiReadSequenceRef.current) {
+        setError("database_unavailable");
+      }
     }
-  }, [applyRefreshedBootstrap, store]);
+  }, [applyRefreshedBootstrap, isActiveController, store]);
 
   const writeOrganization = useCallback(async () => {
     if (!isActiveController()) return;
@@ -353,7 +375,9 @@ export const AuthenticatedStateController = observer(function AuthenticatedState
           deferredUiEventIdsRef.current.clear();
           deferredUiSyncRef.current = true;
         }
-        latestBootstrapRef.current = { ...bootstrap, ui: result.ui };
+        // An organization command may have committed a newer projection during the PUT.
+        const current = latestBootstrapRef.current;
+        if (current) latestBootstrapRef.current = { ...current, ui: result.ui };
       }
     } catch {
       setError("database_unavailable");

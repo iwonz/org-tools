@@ -106,6 +106,80 @@ test("@regression @state synchronizes organization and UI between authenticated 
   );
 });
 
+test("@regression @state @editor preserves an arrow across a delayed account UI refresh", async ({
+  page,
+}) => {
+  const events = page.waitForResponse("**/api/events");
+  await openBlankState(page);
+  await events;
+  const canvas = page.locator('[data-demo-id="org-editor-canvas"]');
+  const arrows = canvas.locator('[data-canvas-element-type="arrow"]');
+  await expect(canvas).toBeVisible();
+
+  const expandSidebar = async () => {
+    const session = await page.request.get("/api/session");
+    const { csrfToken, ui } = (await session.json()) as { csrfToken: string; ui: object };
+    const result = await page.request.put("/api/ui", {
+      data: { ...ui, sidebarCollapsed: false },
+      headers: mutationHeaders(csrfToken),
+    });
+    expect(result.ok()).toBe(true);
+  };
+
+  // Return the previous session only after the browser has submitted the new arrow.
+  const command = page.waitForRequest("**/api/commands");
+  const saved = page.waitForResponse("**/api/commands");
+  const uiSaved = page.waitForResponse("**/api/ui");
+  const delivered = page.waitForResponse("**/api/session");
+  let onSnapshot = () => {};
+  const snapshot = new Promise<void>((resolve) => {
+    onSnapshot = resolve;
+  });
+  await page.route(
+    "**/api/session",
+    async (route) => {
+      const response = await route.fetch();
+      onSnapshot();
+      await command;
+      await route.fulfill({ response });
+    },
+    { times: 1 },
+  );
+  await expandSidebar();
+  await snapshot;
+  await page.locator('[data-canvas-tool="arrow"]').click();
+  const box = await canvas.boundingBox();
+  if (!box) throw new Error("Editor canvas geometry is unavailable.");
+  await page.mouse.move(box.x + 400, box.y + 330);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 600, box.y + 400, { steps: 4 });
+  await page.mouse.up();
+  expect((await delivered).ok()).toBe(true);
+  expect((await saved).ok()).toBe(true);
+  await waitForAccountUi(page);
+  await expect(arrows).toHaveCount(1);
+  expect((await uiSaved).ok()).toBe(true);
+
+  // A subsequent, current peer preference must apply without clearing undo history.
+  await expect(page.locator('[data-demo-id="app-sidebar"]')).toHaveAttribute(
+    "data-collapsed",
+    "true",
+  );
+  await expandSidebar();
+  await expect(page.locator('[data-demo-id="app-sidebar"]')).toHaveAttribute(
+    "data-collapsed",
+    "false",
+  );
+
+  await page.keyboard.press("Control+z");
+  await expect(arrows).toHaveCount(0);
+  await page.keyboard.press("Control+Shift+z");
+  await expect(arrows).toHaveCount(1);
+  await waitForAccountUi(page);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(arrows).toHaveCount(1);
+});
+
 test("@core @regression @access @state requires exact authenticated CSRF, origin, media type, and UI shape", async ({
   page,
 }) => {
