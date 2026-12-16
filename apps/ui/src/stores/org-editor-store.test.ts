@@ -1,3 +1,4 @@
+import { isObservable, reaction } from "mobx";
 import { describe, expect, test, vi } from "vitest";
 import { createEmptyEmployeeLiveFilterRule } from "@/lib/live-unit-filter";
 import {
@@ -23,6 +24,23 @@ const expectUnitsOnGrid = (store: OrgEditorStore) => {
     expect(Math.abs(unit.y % ORG_EDITOR_GRID_SIZE)).toBe(0);
   }
 };
+
+test("observes viewport replacements without wrapping the supplied value", () => {
+  const store = new OrgEditorStore();
+  const changed = vi.fn();
+  const dispose = reaction(() => store.viewport, changed);
+  const viewport = { ...store.viewport };
+
+  try {
+    store.setViewport(viewport);
+    store.setViewport(viewport);
+    expect(changed).toHaveBeenCalledTimes(1);
+    expect(store.viewport).toBe(viewport);
+    expect(isObservable(store.viewport)).toBe(false);
+  } finally {
+    dispose();
+  }
+});
 
 describe("OrgEditorStore grid geometry", () => {
   test("preserves legacy coordinates on load until an explicit move affects a Unit", () => {
