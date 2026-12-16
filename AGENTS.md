@@ -4,6 +4,20 @@ This repository uses OpenSpec as its only change-management workflow. Create or 
 one change before editing, and read its proposal, design, tasks, relevant capability specifications,
 and project documentation. Run OpenSpec as `pnpm spec -- <command>` to disable CLI telemetry.
 
+## Independent open source project
+
+- Present Org Tools as a general-purpose open source product. Keep public materials free of direct
+  and indirect ties to employers, customers, and private deployments. This includes names, aliases,
+  logos, domains and subdomains, account handles, private registries, internal links and IDs, and
+  local paths. Keep required credits, licenses, project links, and supported integrations accurate.
+- Apply this rule to code, comments, examples, tests, dependencies, configuration, commits, pull
+  requests, agent instructions, OpenSpec, docs, screenshots, and release artifacts. Use fictional
+  data throughout. Keep private examples out of rules, test cases, encoded strings, and reports
+  published in the repository.
+- Before publishing, review staged paths and content, rendered images and metadata, and both Git
+  identities. Use a public handle and the account's verified no-reply address for agent commits.
+  Report issues privately by path and category without reproducing sensitive values.
+
 ## Product invariants
 
 - One installation serves one organization. PostgreSQL is the only runtime store. Organization

@@ -1,6 +1,6 @@
 "use client";
 
-import type { OrgEditorViewSettings } from "@org-tools/types";
+import type { EmployeeTagDefinition, OrgEditorViewSettings } from "@org-tools/types";
 import { useId, useState } from "react";
 import { HiOutlineCog6Tooth } from "react-icons/hi2";
 import { TagColorPicker } from "@/components/tag-color-picker";
@@ -18,9 +18,11 @@ import { cn } from "@/lib/utils";
 
 export function ViewSettingsDialog({
   settings,
+  tags,
   onChange,
 }: {
   settings: OrgEditorViewSettings;
+  tags: readonly EmployeeTagDefinition[];
   onChange: (patch: Partial<OrgEditorViewSettings>) => void;
 }) {
   const t = useUiText();
@@ -39,11 +41,14 @@ export function ViewSettingsDialog({
           <HiOutlineCog6Tooth />
         </Button>
       </DialogTrigger>
-      <DialogContent data-demo-id="view-settings-dialog">
+      <DialogContent
+        className="max-h-[90dvh] grid-rows-[auto_minmax(0,1fr)]"
+        data-demo-id="view-settings-dialog"
+      >
         <DialogHeader>
           <DialogTitle>{t("View settings")}</DialogTitle>
         </DialogHeader>
-        <DialogBody className="grid gap-6">
+        <DialogBody className="grid gap-6 overflow-y-auto">
           <section aria-labelledby={`${id}-display`} className="grid gap-4">
             <h3 className="text-sm font-semibold" id={`${id}-display`}>
               {t("Unit display")}
@@ -82,6 +87,31 @@ export function ViewSettingsDialog({
               </div>
             ))}
           </section>
+          <fieldset className="grid gap-2">
+            <legend className="mb-2 text-sm font-semibold">{t("Exclude employees by tag")}</legend>
+            <p className="text-xs text-muted-foreground">
+              {t("Employees with any selected tag are hidden from teams and their counts.")}
+            </p>
+            <div className="grid max-h-32 gap-1 overflow-y-auto">
+              {tags.length === 0 && <span className="text-sm">{t("No tags found")}</span>}
+              {tags.map((tag) => (
+                <label key={tag.id} className="flex cursor-pointer items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={settings.excludedEmployeeTagIds?.includes(tag.id) ?? false}
+                    onChange={(event) =>
+                      onChange({
+                        excludedEmployeeTagIds: event.currentTarget.checked
+                          ? [...(settings.excludedEmployeeTagIds ?? []), tag.id]
+                          : (settings.excludedEmployeeTagIds?.filter((id) => id !== tag.id) ?? []),
+                      })
+                    }
+                  />
+                  {tag.label}
+                </label>
+              ))}
+            </div>
+          </fieldset>
           <section aria-labelledby={`${id}-distribution`} className="grid gap-4 pt-1">
             <h3 className="text-sm font-semibold" id={`${id}-distribution`}>
               {t("Distribution mode")}

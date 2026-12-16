@@ -350,6 +350,13 @@ const filterView = (
   if (view.kind === "custom" && !hasPermission(context.access, "view.read")) return null;
   const unitIds = visibleUnits(view, policies, context);
   const copy = structuredClone(view);
+  const settings = copy.structure.settings;
+  if (settings.excludedEmployeeTagIds) {
+    settings.excludedEmployeeTagIds = settings.excludedEmployeeTagIds.filter((id) =>
+      visibleTagIds.has(id),
+    );
+    if (!settings.excludedEmployeeTagIds.length) delete settings.excludedEmployeeTagIds;
+  }
   copy.structure.units = copy.structure.units
     .filter((unit) => unitIds.has(unit.id))
     .map((unit) => ({

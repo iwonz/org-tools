@@ -16,7 +16,7 @@ const discovery = explicitPaths.length
 const plan = createValidationPlan(discovery.paths, discovery);
 console.log(
   plan.runtime
-    ? "Affected validation requires the development runtime."
-    : "Affected validation does not require the development runtime.",
+    ? "Affected validation requires the isolated runtime."
+    : "Affected validation does not require the isolated runtime.",
 );
 process.exitCode = plan.runtime ? 0 : 1;

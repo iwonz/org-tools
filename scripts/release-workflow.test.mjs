@@ -19,7 +19,9 @@ describe("release publication workflows", () => {
       /if: \$\{\{ steps\.release\.outputs\.release_created == 'true' \}\}/u,
     );
     expect(releaseSource).toMatch(/RELEASE_TAG: \$\{\{ steps\.release\.outputs\.tag_name \}\}/u);
-    expect(releaseSource).toMatch(/gh workflow run container\.yml --ref "\$\{RELEASE_TAG\}"/u);
+    expect(releaseSource).toContain(
+      'gh workflow run container.yml --repo "$GITHUB_REPOSITORY" --ref "${RELEASE_TAG}"',
+    );
     expect(releaseSource).not.toMatch(/personal access token|RELEASE_PLEASE_TOKEN|PAT_TOKEN/iu);
   });
 });

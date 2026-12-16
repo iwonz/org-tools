@@ -887,8 +887,9 @@ test("@core @regression @employees @units @editor opens a blank state with all p
   await openAdministration(page);
   await expect(page.locator('[data-demo-id="app-title"]')).toHaveText("Administration");
   const administrationTabs = page.locator('[data-demo-id="administration-tabs-list"]');
-  await expect(administrationTabs.getByRole("tab")).toHaveCount(5);
-  await expect(administrationTabs.locator("svg")).toHaveCount(5);
+  await expect(administrationTabs.getByRole("tab")).toHaveCount(6);
+  await expect(administrationTabs.getByRole("tab", { name: "Registration" })).toBeVisible();
+  await expect(administrationTabs.locator("svg")).toHaveCount(6);
   await expect(administrationTabs).toHaveCSS("justify-content", "flex-start");
   await page.locator('[data-demo-id="account-menu"]').click();
   await page.getByRole("button", { name: "Change password", exact: true }).click();
@@ -3796,11 +3797,16 @@ test("@regression @employees uses the configured Tag color as fill without leadi
       .evaluateAll((buttons) => buttons.map((button) => button.getAttribute("aria-label"))),
   ).toEqual([
     "Drag Accessibility to reorder",
+    "Accessibility",
     "View Employees with this Tag",
     "Choose Tag color",
     "Edit tag",
     "Delete tag",
   ]);
+  await expect(tagRow.getByRole("button", { name: "Accessibility", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
   await tagRow.getByRole("button", { name: "Edit tag", exact: true }).click();
   const tagEditor = page.getByRole("dialog", { name: "Edit tag", exact: true });
   await expect(catalog.locator('[data-demo-id="tag-catalog-editor"]')).toHaveCount(0);
@@ -3856,29 +3862,28 @@ test("@regression @employees uses the configured Tag color as fill without leadi
 
   const colorFormat = palette.getByLabel("Color format");
   const colorValue = palette.getByLabel("Color value");
-  await colorFormat.click();
-  const htmlKeywordOption = page.getByRole("option", { name: "HTML Keyword", exact: true });
-  await htmlKeywordOption.click();
-  await expect(htmlKeywordOption).toBeHidden();
+  const selectColorFormat = async (name: string) => {
+    await colorFormat.click();
+    const option = page.getByRole("option", { name, exact: true });
+    await option.click();
+    await expect(option).toBeHidden();
+    // The select restores trigger focus after its menu disappears.
+    await expect(colorFormat).toBeFocused();
+  };
+  await selectColorFormat("HTML Keyword");
   await colorValue.fill("aliceblue");
   await colorValue.press("Enter");
   await expect(tagRow.locator('[data-tag-color="#7c3aed"]')).toBeVisible();
   await applyColorPickerDraft(page);
   await expect(tagRow.locator('[data-tag-color="#f0f8ff"]')).toBeVisible();
   await colorTrigger.click();
-  await colorFormat.click();
-  const hexOption = page.getByRole("option", { name: "HEX", exact: true });
-  await hexOption.click();
-  await expect(hexOption).toBeHidden();
+  await selectColorFormat("HEX");
   await colorValue.fill("#0F8");
   await colorValue.press("Enter");
   await applyColorPickerDraft(page);
   await expect(tagRow.locator('[data-tag-color="#00ff88"]')).toBeVisible();
   await colorTrigger.click();
-  await colorFormat.click();
-  const rgbOption = page.getByRole("option", { name: "RGB", exact: true });
-  await rgbOption.click();
-  await expect(rgbOption).toBeHidden();
+  await selectColorFormat("RGB");
   await colorValue.fill("rgb(12, 34, 56)");
   await colorValue.press("Enter");
   await applyColorPickerDraft(page);
@@ -3888,10 +3893,7 @@ test("@regression @employees uses the configured Tag color as fill without leadi
   await expect(palette.getByText("Enter a valid RGB color.", { exact: true })).toBeVisible();
   await expect(tagRow.locator('[data-tag-color="#0c2238"]')).toBeVisible();
   await expect(palette.getByRole("button", { name: "Apply", exact: true })).toBeDisabled();
-  await colorFormat.click();
-  const rgbaOption = page.getByRole("option", { name: "RGBA", exact: true });
-  await rgbaOption.click();
-  await expect(rgbaOption).toBeHidden();
+  await selectColorFormat("RGBA");
   await colorValue.fill("rgba(124, 58, 237, .5)");
   await colorValue.press("Enter");
   await expect(palette.getByRole("spinbutton", { name: "Opacity (%)", exact: true })).toHaveValue(

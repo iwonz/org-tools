@@ -11,7 +11,9 @@ Org Tools is one Next.js standalone application backed by PostgreSQL.
   and the restricted non-root web image. `compose.dev.yaml` adds hot reload and a toolbox. The app's
   Next.js output and dependencies use disposable project-scoped volumes so its development lock and
   loaders cannot collide with toolbox installs/builds or another Compose project; toolbox production
-  output remains in the checkout for validation. The development app retains the base drop-all
+  output remains in the checkout for validation. The development app runs pnpm non-interactively so
+  its dependency check can reconcile a stale disposable volume after tracked dependency inputs
+  change, without touching external PostgreSQL or Backup paths. It retains the base drop-all
   capability policy and adds back only `DAC_OVERRIDE` so Next.js can create ignored type metadata in
   a bind-mounted checkout owned by the host user. The toolbox gives Git process-scoped trust only to
   its fixed `/workspace` checkout so UID-separated Linux runners can execute repository-aware checks.
@@ -21,6 +23,11 @@ Org Tools is one Next.js standalone application backed by PostgreSQL.
   listening handle deterministically instead of leaving CI processes alive.
 
 ## Persistence and concurrency
+
+The host owns the PostgreSQL mount root. The image owns the nested cluster. The generated private
+storage parent protects the mount on the host, while the mount grants search permission to the
+container user. Both launchers check the final TCP listener before running migrations. The
+temporary initialization server accepts Unix socket connections only.
 
 The organization document remains JSONB because Editor operations replace connected structures
 atomically. Accounts, roles, grants, sessions, policies, Employee identity, audit, rate limits, UI
@@ -37,9 +44,12 @@ refetch. Per-account UI writes never serialize organization data.
 
 The first account is created once using `ORG_TOOLS_SETUP_TOKEN`. Passwords use Argon2id with an
 individual salt (`64 MiB`, `t=3`, `p=1`). Sessions use random 256-bit opaque tokens; PostgreSQL
-stores only SHA-256 digests. Idle expiry is eight hours and absolute expiry is 24 hours. Production
-uses `__Host-id` with Secure, HttpOnly, SameSite=Strict and Path=/; localhost development uses a
-non-Secure development cookie.
+stores only SHA-256 digests. A session and its cookie expire 31 days after issuance regardless of
+activity. Successful authenticated responses reissue an existing cookie only for the session's
+remaining fixed lifetime, allowing cookies created before a lifetime migration to align without
+becoming sliding. Production uses `__Host-id` with Secure, HttpOnly, SameSite=Strict and Path=/;
+localhost development uses a non-Secure development cookie. Sign-out, account deactivation,
+administrative reset or revocation, and Restore end affected sessions immediately.
 
 Mutations require JSON, exact configured Origin, `Sec-Fetch-Site: same-origin`, and a
 session-bound CSRF token. Login has normalized-email and instance rate buckets with a
@@ -50,6 +60,36 @@ All routes receive a same-origin Content Security Policy, frame denial, no-refer
 capability restrictions, MIME sniffing protection, cross-origin opener/resource isolation, and no
 framework signature header. Development adds only the script evaluation required by webpack; the
 production policy omits it.
+
+### Admission and federation
+
+Registration uses an installation policy row, independent pending requests, and nullable password
+hashes. The account_identities table maps unique provider/subject pairs to accounts and enforces
+one link per account and provider. A deferred foreign key protects the sole provider of a passwordless
+account. Setting a password clears that restriction and enables removal of any identity.
+Activation locks the policy and
+organization, links the unique normalized Employee email or validates a new card, initializes
+account UI and publishes revisions in one transaction. Pending and rejected requests have no
+account, session or projection. Bootstrap and explicit administrator creation remain independent.
+
+OIDC uses server-only openid-client discovery with HTTPS endpoints on the issuer origin, bounded
+responses, no redirects or caching, and a confidential client using Basic authentication. After
+an explicit same-origin start, the browser visits the issuer. A provider-specific callback reads
+the authorization code from the fragment, removes it from history and posts it to the same origin.
+An independent HttpOnly Strict cookie binds a five-minute state to the browser. The server consumes
+that state once, checks the provider revision, S256 PKCE, nonce and signed ID token including
+issuer, audience, expiry and verified email. Only the issuer-bound subject resolves a returning user.
+Logto uses ES384 and all other presets use RS256. If Authelia needs UserInfo, its subject must
+match the signed ID token. A profile link additionally requires the current password, CSRF and
+the initiating live session at completion. The server distinguishes linking from login by the
+stored flow and never provisions during linking. All registrations start as Employees.
+Provider claims cannot change roles or grants.
+Projected Employee names and email can all be hidden or absent for a newly provisioned user.
+The client and patch parser validate projected rows by UUID. Complete identity checks run after
+merging hidden fields and before every persisted write.
+
+A Super Administrator can change roles and direct grants. These changes revoke
+older sessions. Each provider edit invalidates its flows and sessions. No directory poll runs.
 
 ## Authorization and projection
 
@@ -99,8 +139,9 @@ organization persistence, or shared `/api/state`.
 
 ## Backup and delivery
 
-Backup snapshots organization and security tables except sessions, CSRF, setup token, and rate
-limits. JSON is validated, gzip compressed, and encrypted with AES-256-GCM using an Argon2id key.
+Backup includes registration settings, provider definitions, pending requests and identity links.
+It excludes client secrets, provider enablement, login flows, sessions, CSRF, setup token and rate
+limits. Restore leaves all providers disabled. JSON is validated, gzip compressed, and encrypted with AES-256-GCM using an Argon2id key.
 Restore validates a detached graph, takes an exclusive maintenance lock, writes an external
 encrypted recovery backup, replaces all data in one transaction, and revokes sessions.
 
@@ -108,8 +149,9 @@ The production image uses Next standalone output, bundled assets, a read-only ro
 dropped Linux capabilities, and UID/GID `10001:10001`. GHCR publishes amd64 and arm64 manifests,
 OCI metadata, SBOM, and provenance. Release Please creates conventional SemVer releases. Because
 GitHub suppresses workflow events created by the repository token, a successful Release Please
-release explicitly dispatches the Container workflow at the returned SemVer tag. The dispatch uses
-workflow-scoped `actions: write`; repository default token permissions remain read-only.
+release explicitly dispatches the Container workflow at the returned SemVer tag. The release job
+passes `GITHUB_REPOSITORY` to the GitHub CLI so dispatch works without a checkout. The job uses
+workflow-scoped `actions: write`. Repository default token permissions remain read-only.
 
 The authenticated Next.js server image is the only production runtime. The repository has no
 static-export application or hosted-site deployment; browser validation always exercises the
@@ -128,10 +170,13 @@ untracked paths to owned runtime, Core browser, screenshot, migration, audit, an
 Unknown product paths select all Core domains; validation-infrastructure changes select Full. The
 planner is explanatory rather than an authorization boundary.
 
-Ordinary CI runs Fast and the dependency audit, then parallel affected build/runtime, Core browser,
-screenshot, and image jobs. Nightly, manual, and Release Please Full Regression partitions all
-browser scenarios over four independent Compose/PostgreSQL instances, repeats performance timing,
-generates the complete gallery twice, proves migration/restart, and inspects the production image.
+Ordinary CI runs Fast and the dependency audit in a toolbox with service dependencies disabled.
+Dedicated runtime jobs exercise the development server. Browser and gallery jobs wait for the built
+standalone application and migrated database in an isolated Compose project. Core CI selects
+build/runtime, browser, screenshot, and image jobs. Nightly, manual, and Release Please Full
+Regression partitions all browser scenarios over four independent Compose/PostgreSQL instances,
+repeats performance timing, generates the complete gallery twice, proves migration/restart, and
+inspects the production image.
 The stable aggregate job requires every selected evidence job. CI and Container builds use separate
 bounded BuildKit write scopes. See `docs/validation.md` for commands and timing methodology.
 

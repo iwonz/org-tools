@@ -20,7 +20,7 @@ import {
 import { buildOrganizationStructureWithResolution } from "@/lib/build-organization-structure";
 import type { AuthorizedTemplateValuesByEmployeeId } from "@/lib/custom-employee-fields";
 import { buildEditorEmployeeUnitIndex } from "@/lib/editor-distribution";
-import type { OrgEditorSourceIndex } from "@/lib/org-editor";
+import { buildViewDisplayUnits, type OrgEditorSourceIndex } from "@/lib/org-editor";
 
 export type OrgEditorImageExportSource = {
   canvasElements: readonly OrgEditorCanvasElement[];
@@ -65,15 +65,13 @@ export const createOrgEditorImageExportSourceFromProjection = ({
     projection.employeeFieldDefinitions,
     resolvedTemplateValuesByEmployeeId,
   );
-  const units = view.structure.units.map((unit) =>
-    unit.liveFilter === null
-      ? unit
-      : {
-          ...unit,
-          employeeIds: result.liveEmployeeIdsByUnitId.get(unit.id) ?? [],
-        },
-  );
   const employeeById = result.structure.indexes.employeesById;
+  const units = buildViewDisplayUnits(
+    view.structure.units,
+    result.liveEmployeeIdsByUnitId,
+    employeeById,
+    view.structure.settings.excludedEmployeeTagIds,
+  );
   const visibleUnitIds = new Set(units.map((unit) => unit.id));
   const selectedDistributionUnitIds = new Set(
     [...distributionEnabledUnitIds].filter((unitId) => visibleUnitIds.has(unitId)),

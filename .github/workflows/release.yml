@@ -23,4 +23,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ steps.release.outputs.tag_name }}
-        run: gh workflow run container.yml --ref "${RELEASE_TAG}"
+        run: gh workflow run container.yml --repo "$GITHUB_REPOSITORY" --ref "${RELEASE_TAG}"

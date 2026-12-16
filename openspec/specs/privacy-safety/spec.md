@@ -119,12 +119,17 @@ card MAY navigate with opener and referrer protection; Editor rows and PNG outpu
 ### Requirement: Organization data stays within the self-hosted trust boundary
 Organization, authentication, access, audit, Backup, search, and export data SHALL travel only among
 the user's browser, the same-origin Org Tools server, its configured PostgreSQL database, and explicit
-operator-controlled files. Runtime code SHALL NOT send it to telemetry, remote logging, remote
+operator-controlled files, with a narrow exception for protocol traffic during user-initiated sign-in
+to an explicitly configured OIDC provider. Runtime code SHALL NOT send data to telemetry, remote logging, remote
 synchronization, remote avatar, analytics, or third-party storage services.
 
 #### Scenario: Use the complete product
 - **WHEN** users authenticate, edit, search, filter, render, download, back up, or restore data
-- **THEN** no organization or credential value is sent to a third-party network destination
+- **THEN** no organization data or local credential is sent to a third-party network destination
+
+#### Scenario: View login options
+- **WHEN** the anonymous login page loads
+- **THEN** only enabled provider names and identifiers and public signup options are offered without contacting providers or disclosing secrets
 
 ### Requirement: Least-data delivery is a privacy boundary
 The server SHALL omit every inaccessible field, resource, relationship, count, option, event, label,
@@ -176,3 +181,19 @@ Tag preferences SHALL contain IDs only, without copied labels or hidden field va
 - **WHEN** an authenticated account changes an image visibility control
 - **THEN** the existing same-origin UI endpoint stores only that account's normalized IDs and boolean
 - **AND** no organization revision, remote request, or telemetry event is created
+
+### Requirement: Public examples use fictional identities
+
+The project SHALL present itself as an independent open source product. Examples SHALL use
+fictional identities, `example.test` email addresses, and reserved phone numbers. Contributor
+guidance MUST cover public attribution, required credits, and review of visual materials.
+
+#### Scenario: Example email validation
+
+- **WHEN** a test source or screenshot fixture contains a literal email outside `example.test`
+- **THEN** the fixture check fails with the file path and omits the contact value
+
+#### Scenario: Contributor prepares public materials
+
+- **WHEN** a contributor follows the publication guide
+- **THEN** the guide covers fictional examples, public Git identity, image content and metadata, and attribution for supported integrations

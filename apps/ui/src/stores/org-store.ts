@@ -55,6 +55,7 @@ import {
 import { hasEmployeeLiveFilterCriteria } from "@/lib/live-unit-filter";
 import {
   buildOrgEditorUnitTagSummary,
+  buildViewDisplayUnits,
   getOrgEditorUnitDescendantIds,
   getOrgEditorUnitTagFooterHeight,
   getOrgEditorUnitWidth,
@@ -67,7 +68,7 @@ import {
 } from "@/lib/org-file";
 import { normalizeSearchValue } from "@/lib/search-index";
 import { collectUsedEmployeeTagColors } from "@/lib/tag-color";
-import { moveCatalogTag } from "@/lib/tag-order";
+import { moveCatalogTags } from "@/lib/tag-order";
 import type {
   ExportFieldDropPlacement,
   ExportJsonEmployeeFieldKey,
@@ -376,15 +377,20 @@ export class OrgStore {
     return this.exportSession.excludedEmployeeIds;
   }
 
+  private stateScope: "complete" | "projection" = "complete";
+
   loadOrgToolsState(
     state: OrgToolsState,
     sourceFileName: string | null,
     sourceFileSizeBytes: number | null,
+    scope: "complete" | "projection" = "complete",
   ): void {
-    this.applyOrgToolsState(parseOrgToolsState(state), sourceFileName, sourceFileSizeBytes);
+    this.applyOrgToolsState(parseOrgToolsState(state, scope), sourceFileName, sourceFileSizeBytes);
+    this.stateScope = scope;
   }
 
   createBlankState(): void {
+    this.stateScope = "complete";
     this.applyOrgToolsState(createBlankOrgToolsState("system", this.locale), null, null);
   }
 
@@ -415,16 +421,14 @@ export class OrgStore {
         );
         editor.synchronizeLiveResolution(result.liveEmployeeIdsByUnitId);
         const tagOrder = state.organization.tags.map((tag) => tag.id);
-        for (const unit of editor.units) {
-          const displayUnit =
-            unit.liveFilter === null
-              ? unit
-              : {
-                  ...unit,
-                  employeeIds: result.liveEmployeeIdsByUnitId.get(unit.id) ?? [],
-                };
+        for (const unit of buildViewDisplayUnits(
+          editor.units,
+          result.liveEmployeeIdsByUnitId,
+          result.structure.indexes.employeesById,
+          editor.settings.excludedEmployeeTagIds,
+        )) {
           const summary = buildOrgEditorUnitTagSummary(
-            displayUnit,
+            unit,
             result.structure.indexes.employeesById,
             tagOrder,
           );
@@ -575,13 +579,14 @@ export class OrgStore {
     );
     editor.synchronizeLiveResolution(result.liveEmployeeIdsByUnitId);
     const tagOrder = this.tagDefinitions.map((tag) => tag.id);
-    for (const unit of editor.units) {
-      const displayUnit =
-        unit.liveFilter === null
-          ? unit
-          : { ...unit, employeeIds: result.liveEmployeeIdsByUnitId.get(unit.id) ?? [] };
+    for (const unit of buildViewDisplayUnits(
+      editor.units,
+      result.liveEmployeeIdsByUnitId,
+      result.structure.indexes.employeesById,
+      editor.settings.excludedEmployeeTagIds,
+    )) {
       const summary = buildOrgEditorUnitTagSummary(
-        displayUnit,
+        unit,
         result.structure.indexes.employeesById,
         tagOrder,
       );
@@ -1464,7 +1469,11 @@ export class OrgStore {
   }
 
   moveTag(sourceId: TagId, targetId: TagId, placement: "before" | "after"): void {
-    const next = moveCatalogTag(this.tagDefinitions, sourceId, targetId, placement);
+    this.moveTags([sourceId], targetId, placement);
+  }
+
+  moveTags(sourceIds: readonly TagId[], targetId: TagId, placement: "before" | "after"): void {
+    const next = moveCatalogTags(this.tagDefinitions, sourceIds, targetId, placement);
     if (next === this.tagDefinitions) return;
     this.tagDefinitions = [...next];
     this.rebuildMainModel();
@@ -1517,6 +1526,15 @@ export class OrgStore {
       selectedFilters: clear(this.downloadUi.selectedFilters),
     };
     this.orgViews.forEachEditor((editor, viewId) => {
+      if (editor.settings.excludedEmployeeTagIds?.includes(tagId)) {
+        editor.settings = {
+          ...editor.settings,
+          excludedEmployeeTagIds: editor.settings.excludedEmployeeTagIds.filter(
+            (id) => id !== tagId,
+          ),
+        };
+        this.orgViews.markViewDocumentChanged(viewId);
+      }
       const nextUnits = editor.units.map((unit) => {
         const staffingSlots = unit.staffingSlots.map((position) => ({
           ...position,
@@ -1558,10 +1576,13 @@ export class OrgStore {
   }
 
   createOrgToolsState(): OrgToolsState {
-    return parseOrgToolsState({
-      organization: this.createOrganizationState(),
-      ui: this.createDurableUiState(),
-    });
+    return parseOrgToolsState(
+      {
+        organization: this.createOrganizationState(),
+        ui: this.createDurableUiState(),
+      },
+      this.stateScope,
+    );
   }
 
   createOrganizationState(): OrgToolsState["organization"] {

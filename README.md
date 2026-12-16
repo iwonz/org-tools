@@ -2,7 +2,7 @@
 
 Org Tools is a self-hosted organization editor for Employees, Units, staffing slots, visual
 structure, Calendar, and authorized data/image output. One installation serves one organization.
-Accounts use email and password; PostgreSQL stores organization, access, UI, session, and audit
+One profile can use [a password and several OIDC providers](docs/usage.md#sign-in-methods). PostgreSQL stores organization, access, UI, session, and audit
 data. The application sends no telemetry and loads no remote runtime assets.
 
 ## Run with Docker Compose
@@ -53,9 +53,10 @@ starts the same non-root application image with the same external bind paths.
 
 `compose.dev.yaml` supplies hot reload and a toolbox container. Its application build cache and
 dependency tree use disposable project-scoped volumes, while toolbox production builds remain
-available in the checkout for validation. Schema migrations run separately under the database
-owner; the web process has only the restricted application role and refuses to start when migrations
-are pending or unknown.
+available in the checkout for validation. Development startup reconciles those dependency volumes
+non-interactively when tracked dependency inputs change, so the volumes do not need manual removal.
+Schema migrations run separately under the database owner; the web process has only the restricted
+application role and refuses to start when migrations are pending or unknown.
 
 The changed validator explains and runs conservative affected feedback during development. Ordinary
 CI repeats fast security and affected Core evidence; nightly, manual, and release CI owns exhaustive
@@ -71,8 +72,9 @@ Neither check runs in the application or receives deployment data.
 
 ## Accounts and access
 
-The first account is a Super Administrator. Additional accounts are created in **Administration**
-and, except Super Administrators, are linked one-to-one to an Employee with the same email. Roles
+The first account is a Super Administrator. **Administration** supports account creation,
+[registration review and OIDC providers](docs/usage.md#registration). Password signup starts
+closed. Every ordinary account links to one Employee with the same email. Roles
 are reusable permission sets; direct grants can add permissions to one account. Manager scopes are
 derived from boss assignments in the system View and never arise automatically from the Employee
 role. Resource policies can restrict fields, Tags, Units, staffing slots, and custom Views. The

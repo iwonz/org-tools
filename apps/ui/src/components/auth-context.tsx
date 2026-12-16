@@ -1,6 +1,6 @@
 "use client";
 
-import type { SessionBootstrap } from "@org-tools/types";
+import type { SessionBootstrap, SignInOptions } from "@org-tools/types";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
 type AuthMode = "authenticated" | "loading" | "login" | "setup";
@@ -15,6 +15,7 @@ type AuthContextValue = {
   login: (credentials: Credentials) => Promise<void>;
   logout: () => Promise<void>;
   mode: AuthMode;
+  options: SignInOptions;
   refresh: () => Promise<SessionBootstrap>;
   setup: (input: Credentials & { setupToken: string }) => Promise<void>;
   updateBootstrap: (bootstrap: SessionBootstrap) => void;
@@ -22,7 +23,7 @@ type AuthContextValue = {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-const requestJson = async (url: string, init?: RequestInit): Promise<unknown> => {
+export const requestJson = async (url: string, init?: RequestInit): Promise<unknown> => {
   const response = await fetch(url, { cache: "no-store", ...init });
   const body = await response.json().catch(() => null);
   if (!response.ok) {
@@ -36,6 +37,11 @@ const requestJson = async (url: string, init?: RequestInit): Promise<unknown> =>
 };
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const [options, setOptions] = useState<SignInOptions>({
+    manual: false,
+    approval: true,
+    providers: [],
+  });
   const [mode, setMode] = useState<AuthMode>("loading");
   const [bootstrap, setBootstrap] = useState<SessionBootstrap | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -57,7 +63,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const resolveAnonymousMode = useCallback(async () => {
-    const value = (await requestJson("/api/auth/status")) as { kind: "login" | "setup" };
+    const value = (await requestJson("/api/auth/status")) as {
+      kind: "login" | "setup";
+    } & Partial<SignInOptions>;
+    setOptions({
+      manual: value.manual ?? false,
+      approval: value.approval ?? true,
+      providers: value.providers ?? [],
+    });
     setBootstrap(null);
     setMode(value.kind);
   }, []);
@@ -141,11 +154,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       login,
       logout,
       mode,
+      options,
       refresh,
       setup,
       updateBootstrap: setBootstrap,
     }),
-    [bootstrap, changePassword, error, login, logout, mode, refresh, setup],
+    [bootstrap, changePassword, error, login, logout, mode, options, refresh, setup],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

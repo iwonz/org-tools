@@ -1,5 +1,36 @@
 # Changelog
 
+## [1.1.1](https://github.com/iwonz/org-tools/compare/v1.1.0...v1.1.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* update semver to 7.8.6 and dispatch release builds without a checkout ([1bb6af2](https://github.com/iwonz/org-tools/commit/1bb6af26b2d73414ae1256fd00dd0d9c4614b045))
+
+## [1.1.0](https://github.com/iwonz/org-tools/compare/v1.0.0...v1.1.0) (2026-12-15)
+
+
+### Features
+
+* add bulk Tag drag selection ([6a424c2](https://github.com/iwonz/org-tools/commit/6a424c2cb630fbbcfd50b43a3180b78dce878a77))
+* add OIDC provisioning and reviewed registration ([6dd19a3](https://github.com/iwonz/org-tools/commit/6dd19a3ef39df94d6d10e547eff324ef8621bd74))
+* control editor image export content ([2d717f9](https://github.com/iwonz/org-tools/commit/2d717f97fdafdab67b30ac57c0f6ed452a7e4ee5))
+* exclude employees by tag from view rosters and counts ([2198162](https://github.com/iwonz/org-tools/commit/21981622f831807f3ac4b2daca3e709d0ec7e5f4))
+* export editor images with account access ([89c0b4f](https://github.com/iwonz/org-tools/commit/89c0b4fcbf55f100631e20c4d4b9852fed231107))
+* link multiple OIDC providers and manage roles locally ([974e09f](https://github.com/iwonz/org-tools/commit/974e09f67a3acd4363824030d525e6324c44e350))
+* polish administration navigation ([0b7afc8](https://github.com/iwonz/org-tools/commit/0b7afc81c841bfc9048e6527209976f6261398e2))
+* retain sign-ins for 31 days ([175d5ce](https://github.com/iwonz/org-tools/commit/175d5cefa034a83b7e88a839cda6df9cea90a31d))
+
+
+### Bug Fixes
+
+* allow employees without unit assignments ([d5c1db8](https://github.com/iwonz/org-tools/commit/d5c1db8732192a970e1f1509f3ab1b7a745b132a))
+* **release:** publish images for release tags ([82e7740](https://github.com/iwonz/org-tools/commit/82e7740e389de82191c19e28247a307a2c37274c))
+* remove obsolete GitHub Pages delivery ([e7e0622](https://github.com/iwonz/org-tools/commit/e7e0622b26da6c60bdcb9e4354db0bb12bfcc3cf))
+* repair pnpm dev dependency refresh ([8fe60db](https://github.com/iwonz/org-tools/commit/8fe60db83aca2e04eed42b3e68299bd210aa7d42))
+* retain migrated session cookies ([1395124](https://github.com/iwonz/org-tools/commit/1395124e8ed4fb310b46e84bda001c786a6aa9c9))
+* stabilize PostgreSQL startup and isolated CI validation ([932248f](https://github.com/iwonz/org-tools/commit/932248f49789b72bc25d263aeaa13e2cc0923bed))
+
 ## 1.0.0 (2026-10-01)
 
 

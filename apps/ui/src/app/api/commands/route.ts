@@ -54,7 +54,10 @@ export const POST = (request: Request) =>
     const command = parse(await readJson(request));
     const repository = new OrganizationRepository();
     const current = await repository.read();
-    const candidate = await repository.parseOrganization(command.organization);
+    const candidate = repository.parseOrganization(
+      command.organization,
+      command.type === "organization.patch" ? "projection" : "complete",
+    );
     const projectionService = new AuthorizedProjectionService();
     const [{ access, projection: baseline }, policies] = await Promise.all([
       projectionService.build({

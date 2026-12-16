@@ -224,10 +224,27 @@ test("captures sign-in and Administration", async ({ page }) => {
     }),
   );
   await page.route("**/api/auth/status", (route) =>
-    route.fulfill({ body: JSON.stringify({ kind: "login" }), contentType: "application/json" }),
+    route.fulfill({
+      body: JSON.stringify({
+        kind: "login",
+        manual: false,
+        approval: true,
+        providers: [
+          { id: "00000000-0000-4000-8000-000000000011", name: "Authentik", preset: "authentik" },
+          { id: "00000000-0000-4000-8000-000000000012", name: "Authelia", preset: "authelia" },
+          { id: "00000000-0000-4000-8000-000000000013", name: "Logto", preset: "logto" },
+        ],
+      }),
+      contentType: "application/json",
+    }),
   );
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await expect(page.locator('[data-demo-id="login-form"]')).toBeVisible();
+  const logos = page.locator('[data-demo-id="login-form"] img');
+  await expect(logos).toHaveCount(3);
+  await logos.evaluateAll((images) =>
+    Promise.all(images.map((image) => (image as HTMLImageElement).decode())),
+  );
   await capture(page, "authentication-login");
 
   await page.unroute("**/api/session");
@@ -709,11 +726,14 @@ test("captures Editor navigation, commands, and export tooling", async ({ page }
     .locator('[data-demo-id="org-editor-image-tag-options"]')
     .getByText("Design", { exact: true })
     .click();
-  await stabilizeForScreenshot(page);
   const tagVisibilityPopover = page.locator(
     '[data-demo-id="org-editor-image-tag-visibility-popover"]',
   );
-  if (!(await tagVisibilityPopover.isVisible())) await tagVisibilityTrigger.click();
+  await viewImageDialog.locator('[data-slot="dialog-header"]').click({ position: { x: 8, y: 8 } });
+  await expect(tagVisibilityPopover).toBeHidden();
+  await stabilizeForScreenshot(page);
+  await tagVisibilityTrigger.click();
+  await page.mouse.move(1, 1);
   await expect(tagVisibilityPopover).toBeVisible();
   await capture(page, "editor-image-export", { stabilized: true });
   await viewImageDialog.locator('[data-slot="dialog-header"]').click({ position: { x: 8, y: 8 } });

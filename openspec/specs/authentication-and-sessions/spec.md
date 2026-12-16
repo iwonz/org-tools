@@ -50,17 +50,35 @@ accounts from incorrect passwords.
 
 ### Requirement: Server sessions are opaque, bounded, and revocable
 Authentication SHALL issue a cryptographically random 256-bit opaque token and persist only its
-SHA-256 digest. Sessions SHALL expire after eight idle hours or twenty-four absolute hours and SHALL
-be revoked on deactivation, administrative reset, successful Restore, or an explicit revoke action.
-Production cookies SHALL be Secure, HttpOnly, SameSite Strict, host-only, and rooted at `/`.
+SHA-256 digest. Sessions and their browser cookies SHALL expire 31 days after issuance regardless
+of activity. After a successful authenticated request, the server SHALL reissue an already-present
+cookie for no longer than the session's remaining fixed lifetime. Sessions SHALL be revoked on
+deactivation, administrative reset, successful Restore, or an explicit revoke action. Production
+cookies SHALL be Secure, HttpOnly, SameSite Strict, host-only, and rooted at `/`.
 
 #### Scenario: Resume a valid session
-- **WHEN** a request presents a nonexpired session cookie
+- **WHEN** a request presents a nonexpired session cookie less than 31 days after issuance
 - **THEN** the server authenticates the associated active account without exposing the token to JavaScript
 
 #### Scenario: Use a revoked session
 - **WHEN** a request presents a revoked, expired, unknown, or deactivated-account session
 - **THEN** no organization data is returned and the client enters Login
+
+#### Scenario: Reach the fixed session lifetime
+- **WHEN** 31 days have elapsed since a session was issued regardless of intervening activity
+- **THEN** the server rejects the session and the browser cookie is no longer retained
+
+#### Scenario: Extend a valid session during migration
+- **WHEN** the forward migration encounters a non-revoked session whose idle and absolute expiration timestamps are still in the future
+- **THEN** both expiration timestamps become 31 days after the session's original creation without changing its token or revocation state
+
+#### Scenario: Align an existing browser cookie after migration
+- **WHEN** a valid cookie issued before deployment authenticates a request for a migrated session
+- **THEN** the response retains the same opaque token for only the remaining time until that session's fixed expiration
+
+#### Scenario: Sign out after cookie alignment
+- **WHEN** an authenticated account signs out after its cookie has been staged for renewal
+- **THEN** the response clears the cookie instead of retaining it
 
 ### Requirement: State-changing requests resist forgery and guessing
 Every state-changing request SHALL require JSON, the session-bound CSRF token, exact configured
@@ -84,3 +102,45 @@ event. It SHALL NOT print stored hashes, session values, or database credentials
 #### Scenario: Recover a Super Administrator
 - **WHEN** an operator runs the recovery command in a TTY and identifies an active Super Administrator
 - **THEN** a new temporary password is shown once and all prior sessions become unusable
+
+### Requirement: Password registration and OIDC share an activation policy
+Password signup SHALL start disabled. The approval switch SHALL default on for new password and OIDC registrations. Pending requests SHALL have no session or organization access. Activation SHALL link an eligible unclaimed Employee or create one with a UUID v4 and initialize the account and UI atomically. Password signup SHALL use bounded requests, rate limiting, password hashing and generic duplicate responses.
+
+#### Scenario: Review either kind of registration
+- **WHEN** approval is enabled and an eligible new user registers
+- **THEN** only a request is created and the user can sign in after approval
+- **AND** rejection creates no Employee or account
+
+#### Scenario: Activate immediately
+- **WHEN** review is off and a new email has no existing card
+- **THEN** activation creates one Employee and one linked account without administrator action
+
+#### Scenario: Protect existing identities
+- **WHEN** a password applicant claims an existing card without approval, or signup is disabled
+- **THEN** the server does not grant access or mutate the card
+
+### Requirement: Interactive OIDC sign-in verifies the external identity
+The server SHALL use a browser-bound one-use authorization code flow with S256 PKCE, state, nonce, issuer-specific redirect, signature, issuer, audience, expiry and verified email checks. It MUST use the provider and subject as identity and SHALL preserve disabled accounts. Provider-only users SHALL have no local password access.
+
+#### Scenario: Repeat login
+- **WHEN** a known external subject authenticates with matching email
+- **THEN** the server issues a standard local session without duplicate provisioning
+
+#### Scenario: Invalid or cancelled exchange
+- **WHEN** a user cancels or a response is invalid, stale, replayed or for an existing unrelated account
+- **THEN** no session, identity or Employee is created
+
+### Requirement: People manage several sign-in methods on one profile
+A signed-in user SHALL be able to connect multiple administrator-enabled providers and retain their email and password. A provider-only user MAY set an initial password after a fresh login. Changes SHALL require a valid session and CSRF. Connecting and disconnecting SHALL require password reauthentication. Matching emails alone MUST NOT confer access. The application SHALL keep identity keys unique and preserve at least one credential.
+
+#### Scenario: Link an additional provider
+- **WHEN** the authenticated owner confirms a password and completes a session-bound OIDC flow with the same verified email
+- **THEN** the new sign-in method accesses the same account, Employee and permissions without another registration
+
+#### Scenario: Reject a conflicting or cancelled flow
+- **WHEN** a link is cancelled, replayed, claimed elsewhere, has a mismatched email or returns under another session
+- **THEN** no credentials, users or permissions are created or changed
+
+#### Scenario: Disconnect an additional method
+- **WHEN** the owner confirms the password and removes any connected provider
+- **THEN** that method loses access, other sessions are revoked and the password remains usable

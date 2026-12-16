@@ -111,8 +111,8 @@ if (succeeded && plan?.full) {
 
 if (succeeded && (plan?.runtime || plan?.build)) {
   const runtimeCommands = [];
-  if (plan.runtime && process.env.ORG_TOOLS_SKIP_DEV_PROBE !== "1") {
-    runtimeCommands.push({ args: ["dev:check"], command: "pnpm", name: "development probe" });
+  if (plan.runtime) {
+    runtimeCommands.push({ args: ["dev:check"], command: "pnpm", name: "runtime probe" });
   }
   if (plan.build) {
     runtimeCommands.push({ args: ["build"], command: "pnpm", name: "production build" });

@@ -6,7 +6,7 @@ The maintained target is 20,000 Employees and 4,000 Units.
 
 All unit tests remain mandatory because their complete runtime is only a few seconds. Expensive
 browser feedback may be selected locally by changed paths, while authoritative CI always runs the
-complete 47-test catalog. CI partitions those tests across four isolated one-worker runtimes and
+complete browser catalog. CI partitions those tests across four isolated one-worker runtimes and
 runs static/runtime, gallery, and production-image evidence concurrently. The gallery remains two
 complete deterministic passes. Each repository runner prints command and total wall time so the
 critical path and regressions can be compared without recording application data.
@@ -24,6 +24,12 @@ linear in visible Employees, Units, assignments, Tags, fields, slots, Views, and
 Alternate image-export projections reuse this cache, return one View, and use a separate bounded
 browser cache keyed by account, View, optional root Unit, and both revisions. In-flight work is
 cancelled when the selected account or either revision changes.
+
+OIDC uses indexed provider/subject, account/provider and email lookups. The profile requests
+its provider list on demand. An Authelia exchange can make one additional UserInfo request. External exchanges run outside database
+transactions, with an eight-second timeout and 512 KiB response limit per request. Only creation of
+a missing Employee requires parsing the organization. Administration presents the oldest 200 pending
+requests, advancing as each is resolved.
 
 PostgreSQL indexes normalized account/Employee email, session digests and expiry, audit time/actor/
 action, and server-event order. Login rate buckets are updated atomically. Migrations use one

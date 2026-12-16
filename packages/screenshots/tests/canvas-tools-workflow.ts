@@ -7,6 +7,7 @@ import {
   expectUsedColorPalette,
   replaceStateFromFile,
   syntheticStatePath,
+  waitForAccountUi,
 } from "./helpers.js";
 
 const ONE_PIXEL_PNG = Buffer.from(
@@ -790,6 +791,11 @@ export async function exerciseCanvasToolsAndViewExport(page: Page): Promise<void
   );
   await expect(canvas.locator("[data-canvas-target-anchor]")).toHaveCount(9);
   await expect(canvas.locator("[data-canvas-snap-anchor]")).toHaveCount(1);
+  await page.evaluate(async () => {
+    await new Promise<void>((resolve) => {
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+    });
+  });
   await page.mouse.up();
   await expect(canvas.locator("[data-canvas-snap-anchor]")).toHaveCount(0);
   await expect(arrowElements).toHaveCount(initialArrowCount + 2);
@@ -1005,7 +1011,7 @@ export async function exerciseCanvasToolsAndViewExport(page: Page): Promise<void
     mimeType: "application/json",
     name: "legacy-editor-typography.json",
   });
-  await page.reload({ waitUntil: "domcontentloaded" });
+  await waitForAccountUi(page);
   const resolvedLegacyElement = page.locator(`[data-canvas-element-id="${legacyElement.id}"]`);
   await expect(resolvedLegacyElement).toHaveAttribute("data-canvas-font-family", "system-ui");
   await expect(resolvedLegacyElement.locator('span[style*="font-family"]').first()).toHaveCSS(

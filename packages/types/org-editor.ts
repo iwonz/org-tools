@@ -225,6 +225,7 @@ export type OrgEditorUnit = {
 export type OrgEditorViewSettings = {
   groupByTag: boolean;
   showTagCloud: boolean;
+  excludedEmployeeTagIds?: EmployeeTagAssignment["tagId"][];
   distributedColor: EmployeeTagColor;
   undistributedColor: EmployeeTagColor;
 };

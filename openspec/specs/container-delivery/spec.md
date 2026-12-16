@@ -72,12 +72,17 @@ stable releases SHALL publish full, minor, major, and `latest` tags for Linux am
 SHALL include OCI metadata, SBOM, and GitHub provenance, and `latest` SHALL never follow unreleased main.
 When Release Please creates a stable release with the repository token, the Release workflow MUST
 explicitly dispatch the Container workflow for the exact created tag so token event suppression
-cannot omit the versioned image.
+cannot omit the versioned image. The dispatch MUST use the repository from the workflow context
+and work without a Git checkout.
 
 #### Scenario: Publish a stable release
 - **WHEN** a passing Release Please PR is merged and creates a SemVer release
 - **THEN** the Release workflow dispatches Container for that exact tag
 - **AND** the matching public multi-platform tags, release notes, SBOM, and provenance are available
+
+#### Scenario: Dispatch without a checkout
+- **WHEN** a release job creates a tag in a workspace with no local Git repository
+- **THEN** the job addresses the Container workflow in the triggering repository at the new tag
 
 #### Scenario: Validate a pull request
 - **WHEN** CI runs for a pull request
@@ -216,3 +221,19 @@ dependencies explicitly, and Dependabot SHALL continue to monitor npm, Docker, a
 #### Scenario: Advisory affects a runtime dependency
 - **WHEN** the registry reports a high or critical advisory in the installed production graph
 - **THEN** validation blocks delivery until a patched resolution or separately reviewed change is committed
+
+### Requirement: PostgreSQL can traverse generated storage
+
+The launcher SHALL keep the enclosing storage directory private and prepare a searchable PostgreSQL
+mount root without granting non-owners directory listing or write access. Readiness MUST require
+the server to accept TCP connections after initialization.
+
+#### Scenario: Initialize a Linux bind mount
+
+- **WHEN** the host user and database process have different IDs
+- **THEN** the database process can reach its private nested cluster and migrations wait for TCP readiness
+
+#### Scenario: Reuse an environment
+
+- **WHEN** initialization encounters an existing environment file
+- **THEN** it preserves the configured paths, data, and permissions

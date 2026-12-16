@@ -5,6 +5,11 @@ The screenshot catalog is generated from the production application and declared
 current scenarios. Every scenario uses synthetic data, a fixed clock, local fonts, reduced motion,
 and no external requests.
 
+Generate reference files with `./bin/org-tools validate gallery` on ARM64. Both GitHub gallery
+jobs use the same Linux ARM64 rendering target. Chromium repaints entire tiles to keep rotated
+canvas edges consistent across captures. Keep the exact PNG comparison when investigating
+differences from another architecture.
+
 The production server suite authenticates a synthetic Super Administrator and resets PostgreSQL
 through protected organization/UI endpoints before each workflow. Every page is monitored for
 unexpected console warnings and errors, uncaught page errors, failed application requests, and
@@ -22,10 +27,20 @@ delay.
 
 [![Account sign in](screenshots/demo-authentication.png)](screenshots/demo-authentication.png)
 
-Sign in to the local organization with an email address and password. The centered heading keeps
-the field labels and values aligned to logical start.
+The example shows email and password alongside three enabled OIDC providers.
+The Registration tab in Administration controls password signup, pending requests and OIDC providers.
+Inspect the provider dialog, its copyable callback and per-product instructions, and the Sign-in
+methods dialog in the account menu. Named providers show local product logos on all three surfaces.
+The login scenario decodes each logo before capture. The bounded raster comparison applies to
+individual icon boxes to accommodate small antialiasing differences.
+The Authentik, Authelia, Logto and Keycloak SVGs come from
+[Dashboard Icons](https://github.com/homarr-labs/dashboard-icons/tree/main/svg) with the
+[bundled license](../apps/ui/public/providers/LICENSE.txt). Auth0 and OpenID marks use Simple Icons
+through React Icons. Product names and marks belong to their owners and identify integrations.
 
-Capabilities: Email and password, Server session, Local authentication.
+The centered heading keeps the field labels and values aligned to logical start.
+
+Capabilities: Email and password, OIDC providers, Product logos.
 
 ## Administration
 
@@ -195,9 +210,10 @@ Capabilities: Custom fields, Virtualized values, Not filled, Compound filtering.
 
 Search centralized Tags in padding-free inert rows and inspect named or arbitrary global filled
 colors, Employee usage, positive With date counts, a leading reorder handle, and Eye, Color, Edit,
-and Delete actions.
+and Delete actions. Plain click selects one Tag; Ctrl/Command-click builds a visibly outlined
+selection that can be dragged as one ordered block.
 
-Capabilities: Tag catalog, Search, Global colors, Usage counts.
+Capabilities: Tag catalog, Multi-selection, Bulk reorder, Search, Global colors, Usage counts.
 
 ### Tag catalog editor
 
@@ -309,11 +325,12 @@ Hierarchy, Zoom-independent transforms and context actions.
 [![View settings](screenshots/feature-editor-view-settings.png)](screenshots/feature-editor-view-settings.png)
 
 Use the gear beside the View selector for **Group by tag**, **Show Tag cloud**, and the two
-distribution colors. Changes apply immediately to the entire View and support Undo/Redo. PNG follows
+distribution colors. **Exclude employees by tag** filters team rosters and headcounts in the View and PNG.
+Changes apply immediately to the entire View and support Undo/Redo. PNG follows
 the same grouping, footer visibility, and persistent distribution row tones through its light export
 palette.
 
-Capabilities: View settings, Grouping, Tag cloud, Distribution colors, Undo and Redo.
+Capabilities: View settings, Grouping, Tag cloud, Employee exclusions by Tag, Distribution colors, Undo and Redo.
 
 ### Unit Markdown note preview
 
