@@ -75,7 +75,10 @@ encryption key with intentionally expensive Argon2id. Restore validates before t
 maintenance lock; only the final replacement transaction blocks ordinary work.
 
 Performance browser coverage loads 20,000 Employees, 4,000 Units, and bounded Canvas content through
-the authenticated PostgreSQL runtime. Deterministic limits on scans, renders, writes, layout work,
+the authenticated PostgreSQL runtime. Cold setup waits for the saved Editor tab and its deferred
+canvas with the same 30-second readiness allowance used for other cold navigations. This setup
+precedes interaction sampling. A separate cleanup window restores the baseline even on a failed
+initial load. Deterministic limits on scans, renders, writes, layout work,
 spatial candidates, and serialization remain blocking whenever the Editor domain is selected.
 Shared-runner frame timing is excluded from ordinary gates. Full Regression warms the workload,
 records three pan and input windows, publishes their metrics, and fails only above a median pan p95

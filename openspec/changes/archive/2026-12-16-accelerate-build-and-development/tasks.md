@@ -16,3 +16,8 @@
 - [x] 3.1 Restore the compiler cache before Compose in both workflows and test ordering.
 - [x] 3.2 Refresh the Vite override used by Vitest and verify the dependency audit.
 - [x] 3.3 Revalidate the full plan, synchronize the scenario and verify publication.
+
+## 4. Cold Editor readiness
+
+- [x] 4.1 Separate cold Editor readiness from interaction timing and cover setup in cleanup.
+- [x] 4.2 Verify the large workload, following scenario, full validation and published checks.

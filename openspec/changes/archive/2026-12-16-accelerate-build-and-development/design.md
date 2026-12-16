@@ -31,3 +31,7 @@ gallery passes. Check both registry revisions after publication.
 
 Restore the host compiler cache before Compose creates the development volume mount point.
 This keeps extraction under the runner user without granting broader filesystem permissions.
+
+Cold navigation can expose the selected tab before its deferred canvas mounts. Check the saved tab
+and actual canvas instead of clicking the selected tab. Reserve the normal cold navigation window
+for setup and a separate cleanup window even if setup fails. Keep interaction thresholds unchanged.

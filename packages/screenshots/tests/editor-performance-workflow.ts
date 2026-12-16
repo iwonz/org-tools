@@ -4,6 +4,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import type { OrgToolsState, SessionBootstrap } from "@org-tools/types";
 import { expect, type Page, type Request } from "@playwright/test";
 
+import { test } from "./browser-test.js";
 import {
   expectLocalRequestsOnly,
   openBlankState,
@@ -238,6 +239,23 @@ const stopFrameSampling = (page: Page) =>
   });
 
 export async function exerciseLargeEditorPerformance(page: Page): Promise<void> {
+  try {
+    await measureLargeEditor(page);
+  } finally {
+    // Reserve cleanup time only after the scenario has succeeded or failed.
+    const info = test.info();
+    info.setTimeout(info.timeout + 60_000);
+    try {
+      await expect(page.locator('main[data-state-pending="true"]')).toHaveCount(0, {
+        timeout: 30_000,
+      });
+    } finally {
+      await openBlankState(page);
+    }
+  }
+}
+
+async function measureLargeEditor(page: Page): Promise<void> {
   const timingMode = process.env.ORG_TOOLS_PERFORMANCE_MODE === "full" ? "full" : "structural";
   const measurementCount = timingMode === "full" ? 3 : 1;
   const assertLocalRequests = await expectLocalRequestsOnly(page);
@@ -254,9 +272,14 @@ export async function exerciseLargeEditorPerformance(page: Page): Promise<void> 
     name: "large-editor-state.json",
   });
   await page.goto(diagnosticsUrl.toString(), { waitUntil: "domcontentloaded" });
-  await page.getByRole("tab", { name: "Editor", exact: true }).click();
+  // The fixture already selects Editor. Its deferred canvas mounts after the shell.
+  await expect(page.getByRole("tab", { name: "Editor", exact: true })).toHaveAttribute(
+    "aria-selected",
+    "true",
+    { timeout: 30_000 },
+  );
   const canvas = page.locator('[data-demo-id="org-editor-canvas"]');
-  await expect(canvas).toBeVisible();
+  await expect(canvas).toBeVisible({ timeout: 30_000 });
   await expect
     .poll(async () => Number(await canvas.getAttribute("data-spatial-candidate-count")))
     .toBeLessThan(200);
@@ -463,8 +486,5 @@ export async function exerciseLargeEditorPerformance(page: Page): Promise<void> 
     await assertLocalRequests();
   } finally {
     page.off("request", onRequest);
-    await page.goto("/api/health/live", { waitUntil: "domcontentloaded" });
-    await page.waitForTimeout(500);
-    await openBlankState(page);
   }
 }
