@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.1](https://github.com/iwonz/org-tools/compare/v1.1.0...v1.1.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* update semver to 7.8.6 and dispatch release builds without a checkout ([1bb6af2](https://github.com/iwonz/org-tools/commit/1bb6af26b2d73414ae1256fd00dd0d9c4614b045))
+
 ## [1.1.0](https://github.com/iwonz/org-tools/compare/v1.0.0...v1.1.0) (2026-12-15)
 
 
