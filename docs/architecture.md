@@ -152,6 +152,11 @@ limits. Restore leaves all providers disabled. JSON is validated, gzip compresse
 Restore validates a detached graph, takes an exclusive maintenance lock, writes an external
 encrypted recovery backup, replaces all data in one transaction, and revokes sessions.
 
+The development and build stages use the same Node 26 image as the production runtime. The
+base stage uses npm to install the exact pnpm release declared in `package.json` with lifecycle
+scripts disabled. It verifies the version before installing the frozen workspace dependencies.
+The runtime starts from a fresh Node image and does not inherit the build stage's pnpm installation.
+
 The production image uses Next standalone output, bundled assets, a read-only root filesystem,
 dropped Linux capabilities, and UID/GID `10001:10001`. GHCR publishes amd64 and arm64 manifests,
 OCI metadata, SBOM, and provenance. Release Please creates conventional SemVer releases. Because

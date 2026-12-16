@@ -11,6 +11,22 @@ function serviceBlock(source, serviceName) {
 }
 
 describe("Compose application security", () => {
+  it("bootstraps the pinned package manager only in the build stages", async () => {
+    const dockerfile = await readFile("Dockerfile", "utf8");
+    const { packageManager } = JSON.parse(await readFile("package.json", "utf8"));
+    expect(packageManager).toMatch(/^pnpm@\d+\.\d+\.\d+$/u);
+    const base = dockerfile.match(/^FROM (node:\S+) AS base$/mu)?.[1];
+    expect(base).toBeDefined();
+    expect(dockerfile).toContain(`FROM ${base} AS runtime`);
+    const bootstrap = dockerfile.split("FROM base AS dependencies")[0];
+    expect(bootstrap).toContain('require("./package.json").packageManager');
+    expect(bootstrap).toContain(
+      'npm install --global --no-audit --no-fund --ignore-scripts "$manager"',
+    );
+    expect(bootstrap).toContain('test "pnpm@$(pnpm --version)" = "$manager"');
+    expect(dockerfile).toContain("pnpm install --frozen-lockfile");
+  });
+
   it("waits for the final PostgreSQL TCP listener in both launchers", async () => {
     const production = await readFile("compose.yaml", "utf8");
     const raw = await readFile("bin/org-tools-docker-run", "utf8");
