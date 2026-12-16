@@ -3,6 +3,21 @@ import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
 
 describe("release publication workflows", () => {
+  it("builds on native runners and gates public tags on both digests", async () => {
+    const source = await readFile(".github/workflows/container.yml", "utf8");
+    const [build, publish] = source.split("\n  publish:\n");
+    expect(build).not.toContain("setup-qemu");
+    expect(build).toMatch(/arch: amd64\s+runner: ubuntu-latest/u);
+    expect(build).toMatch(/arch: arm64\s+runner: ubuntu-24.04-arm/u);
+    expect(build).toContain("push-by-digest=true");
+    expect(build).toContain("sbom: true");
+    expect(build).toContain("provenance: mode=max");
+    expect(publish).toContain("needs: [metadata, build]");
+    expect(publish).toContain("for arch in amd64 arm64");
+    expect(publish).toContain("imagetools create --metadata-file");
+    expect(publish).toContain("subject-digest: ${{ steps.index.outputs.digest }}");
+  });
+
   it("dispatches the existing container publisher for the exact released tag", async () => {
     const [containerSource, releaseSource] = await Promise.all([
       readFile(".github/workflows/container.yml", "utf8"),

@@ -1,9 +1,11 @@
 "use client";
 
 import { observer } from "mobx-react-lite";
+import dynamic from "next/dynamic";
 import type { ComponentType, ReactNode } from "react";
 import { useCallback, useEffect, useState } from "react";
 import {
+  HiOutlineArrowPath,
   HiOutlineBuildingOffice2,
   HiOutlineCalendarDays,
   HiOutlineChevronLeft,
@@ -13,26 +15,57 @@ import {
   HiOutlineUsers,
 } from "react-icons/hi2";
 import { AccountMenu } from "@/components/account-menu";
-import { AdministrationTab } from "@/components/administration-tab";
 import { useAuth } from "@/components/auth-context";
-import { CalendarTab } from "@/components/calendar-tab";
 import {
   type ContextHeaderAction,
   ContextHeaderActionContext,
 } from "@/components/context-header-action";
-import { EmployeesTab } from "@/components/employees-tab";
-import { ExportTab } from "@/components/export-tab";
 import { LanguageToggle } from "@/components/language-toggle";
 import { useAppLocale } from "@/components/locale-provider";
-import { OrgStructureEditorTab } from "@/components/org-structure-editor-tab";
 import { useStateRuntime } from "@/components/state-runtime-context";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { UnitsTab } from "@/components/units-tab";
 import { type UiTextKey, useUiText } from "@/i18n/use-ui-text";
 import { cn } from "@/lib/utils";
 import { useOrgStore } from "@/stores/org-store-context";
+
+function TabLoading() {
+  const t = useUiText();
+  return (
+    <span aria-label={t("Loading")} className="m-auto" role="status">
+      <HiOutlineArrowPath
+        aria-hidden="true"
+        className="size-8 animate-spin text-signal motion-reduce:animate-none"
+      />
+    </span>
+  );
+}
+
+const AdministrationTab = dynamic(
+  () => import("@/components/administration-tab").then((module) => module.AdministrationTab),
+  { loading: TabLoading },
+);
+const CalendarTab = dynamic(
+  () => import("@/components/calendar-tab").then((module) => module.CalendarTab),
+  { loading: TabLoading },
+);
+const EmployeesTab = dynamic(
+  () => import("@/components/employees-tab").then((module) => module.EmployeesTab),
+  { loading: TabLoading },
+);
+const ExportTab = dynamic(
+  () => import("@/components/export-tab").then((module) => module.ExportTab),
+  { loading: TabLoading },
+);
+const OrgStructureEditorTab = dynamic(
+  () =>
+    import("@/components/org-structure-editor-tab").then((module) => module.OrgStructureEditorTab),
+  { loading: TabLoading },
+);
+const UnitsTab = dynamic(() => import("@/components/units-tab").then((module) => module.UnitsTab), {
+  loading: TabLoading,
+});
 
 type ProductTabValue =
   | "administration"

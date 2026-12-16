@@ -51,9 +51,20 @@ test("@core @regression @editor @output edits durable canvas tools and exports t
   page,
 }) => {
   test.setTimeout(120_000);
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await expect(
+    page.locator('[data-demo-id="login-form"], [data-demo-id="setup-form"]'),
+  ).toBeVisible();
+  const editorFontDeclared = () =>
+    page.evaluate(() => Array.from(document.fonts).some((font) => font.family.includes("Lobster")));
+  expect(await editorFontDeclared()).toBe(false);
   await openBlankState(page);
   await page.getByRole("tab", { name: "Editor", exact: true }).click();
   await expect(page.locator('[data-demo-id="org-editor-canvas-tools"]')).toBeVisible();
+  await expect.poll(editorFontDeclared).toBe(true);
+  expect(
+    await page.evaluate(async () => (await document.fonts.load('16px "Lobster"', "Editor")).length),
+  ).toBeGreaterThan(0);
   await expect(page.locator('[data-demo-id="org-editor-actions"]')).toBeVisible();
   await expect(page.locator('[data-demo-id="org-editor-view-image-export-action"]')).toBeVisible();
   await replaceWithSyntheticState(page);

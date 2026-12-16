@@ -3,6 +3,30 @@
 Validation separates quick local confidence from exhaustive regression. Every profile prints its
 commands and wall times without organization values or credentials.
 
+## Development
+
+Run `./bin/org-tools env init` once, then `./bin/org-tools dev -d`. The launcher builds missing
+images from a content key and reuses them on subsequent launches. Application source is mounted
+for hot reload. A change to a dependency input triggers an image build on the next launch.
+CI restores the Next compiler cache by runner architecture, build recipe, lockfile and Next configuration.
+Docker production builds use a separate platform-scoped BuildKit cache.
+Run `./bin/org-tools-dev-check` to wait for the initial compilation and verify the UI in Chromium.
+
+| Docker and Git entry point | Optional pnpm shortcut | Effect |
+| --- | --- | --- |
+| `./bin/org-tools dev` | `pnpm dev` | Start development with Turbopack |
+| `ORG_TOOLS_COMPILER=webpack ./bin/org-tools dev` | `pnpm dev:webpack` | Start with webpack for diagnostics |
+| `./bin/org-tools dev-build` | `pnpm dev:build` | Run the image builds even if the tags exist |
+| `./bin/org-tools down` | `pnpm dev:stop` | Stop the stack and keep disposable volumes |
+| `./bin/org-tools dev-clean` | `pnpm dev:clean` | Stop and discard this project's dependency and Next volumes |
+
+External database and Backup bind paths survive both stop commands. Host build output and shared
+Docker build caches are left intact. The normal toolbox includes Git. Browser checks and screenshot
+commands select the browser image on demand. Use `./bin/org-tools run --browser <command>` for
+a custom browser command or `./bin/org-tools run --no-deps <command>` for a static command. Build
+production with `./bin/org-tools run pnpm build`. The diagnostic fallback is
+`./bin/org-tools run pnpm --filter @org-tools/ui build:webpack`.
+
 ## Profiles
 
 **Fast** is the required inner loop. It runs Biome, TypeScript, every Vitest test, the production
@@ -35,7 +59,7 @@ that option so staged, unstaged, untracked, and committed changes are all consid
 - Package or delivery inputs select the registry audit or production image inspection.
 - Validation infrastructure selects Full because it changes the evidence mechanism.
 
-The wrapper uses a dedicated `org-tools-validation` Compose project, port `3101` by default, and
+The wrapper uses a dedicated Compose project with the suffix `-validation` (default `org-tools-validation`), port `3101` by default, and
 temporary PostgreSQL and Backup bind directories. Cleanup cannot open or alter the configured
 development database. Stateful checks build the production image from the checkout, wait for
 migrations and HTTP readiness, and run commands in a separate toolbox. The runtime jobs in CI

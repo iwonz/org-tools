@@ -39,8 +39,8 @@ describe("Compose application security", () => {
     const ci = await readFile(".github/workflows/ci.yml", "utf8");
     const job = serviceBlock(ci, "static");
     expect(job).toContain("./bin/org-tools validate fast");
-    expect(job).toContain("run --rm --no-deps toolbox pnpm security:audit");
-    expect(job).not.toContain("./bin/org-tools run ");
+    expect(job).toContain("./bin/org-tools run --no-deps pnpm security:audit");
+    expect(job).not.toContain("./bin/org-tools dev");
   });
 
   it("uses an isolated built server for browser and screenshot jobs", async () => {

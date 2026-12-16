@@ -678,6 +678,7 @@ function OrgEditorCanvasElementNodeComponent({
 }: {
   element: OrgEditorCanvasElement;
   editingRichTextDraft?: OrgEditorCanvasTextDraft | null;
+  fontRevision: number;
   imageUnavailableLabel: string;
   isSelected: boolean;
   onDoubleClick: (elementId: OrgEditorCanvasElementId) => void;
@@ -1001,6 +1002,7 @@ export const OrgEditorCanvasElementNode = memo(
     next: Parameters<typeof OrgEditorCanvasElementNodeComponent>[0],
   ) =>
     previous.element === next.element &&
+    previous.fontRevision === next.fontRevision &&
     previous.editingRichTextDraft === next.editingRichTextDraft &&
     previous.imageUnavailableLabel === next.imageUnavailableLabel &&
     previous.isSelected === next.isSelected &&

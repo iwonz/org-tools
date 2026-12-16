@@ -46,6 +46,5 @@ until compose exec -T app node -e "fetch('http://127.0.0.1:3000/',{signal:AbortS
   fi
   sleep 1
 done
-compose run --rm -e ORG_TOOLS_TEST_UPSTREAM_ORIGIN=http://app:3000 toolbox \
-  node packages/screenshots/scripts/dev-check.mjs
+"$repository_root/bin/org-tools" run --browser --no-deps node packages/screenshots/scripts/dev-check.mjs
 echo "Development Compose stack is ready."

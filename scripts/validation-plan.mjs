@@ -71,6 +71,7 @@ const isDeliveryInput = (path) =>
   path === "scripts/check-public-safety.mjs";
 
 const isDependencyInput = (path) =>
+  path === ".npmrc" ||
   path === "package.json" ||
   path === "pnpm-lock.yaml" ||
   path === "pnpm-workspace.yaml" ||
@@ -142,6 +143,7 @@ export function createValidationPlan(inputPaths, { baseAvailable = true } = {}) 
     }
 
     if (isDependencyInput(path)) {
+      runtime = true;
       build = true;
       image = true;
       audit = true;

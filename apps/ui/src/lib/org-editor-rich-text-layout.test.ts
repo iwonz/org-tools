@@ -5,7 +5,10 @@ import {
   createOrgEditorTextElement,
   getOrgEditorRichTextLayout,
 } from "@/lib/org-editor-canvas";
-import { createOrgEditorRichTextLayoutEngine } from "@/lib/org-editor-rich-text-layout";
+import {
+  createOrgEditorRichTextLayoutEngine,
+  loadOrgEditorCanvasFonts,
+} from "@/lib/org-editor-rich-text-layout";
 
 const createMeasureContext = () => {
   const measureText = vi.fn((value: string) => ({ width: [...value].length * 9 }));
@@ -14,6 +17,21 @@ const createMeasureContext = () => {
 };
 
 describe("Org Editor rich-text layout engine", () => {
+  it("invalidates every observer that measured while the same font was loading", async () => {
+    const load = vi.fn().mockResolvedValue([]);
+    vi.stubGlobal("document", { fonts: { load } });
+    try {
+      const requests = ['700 24px "Lobster"'];
+      const first = loadOrgEditorCanvasFonts(requests);
+      const remount = loadOrgEditorCanvasFonts(requests);
+      expect(await Promise.all([first, remount])).toEqual([true, true]);
+      expect(await loadOrgEditorCanvasFonts(requests)).toBe(false);
+      expect(load).toHaveBeenCalledOnce();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("reuses one element layout and bounded grapheme measurements", () => {
     const { context, measureText } = createMeasureContext();
     const engine = createOrgEditorRichTextLayoutEngine({

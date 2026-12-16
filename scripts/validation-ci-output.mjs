@@ -8,7 +8,8 @@ for (let index = 3; index < process.argv.length; index += 1) {
   if (process.argv[index] === "--base") base = process.argv[++index] ?? base;
   else throw new Error(`Unknown argument: ${process.argv[index]}`);
 }
-const plan = createValidationPlan(discoverChangedPaths(base).paths);
+const discovery = discoverChangedPaths(base);
+const plan = createValidationPlan(discovery.paths, discovery);
 const outputs = {
   audit: String(plan.audit),
   browserGrep: plan.browserTags.join("|"),
@@ -19,5 +20,12 @@ const outputs = {
   screenshotModules: plan.screenshotAll ? "*" : plan.screenshotModules.join(","),
   screenshots: String(plan.screenshots),
 };
-if (!(field in outputs)) throw new Error(`Unknown CI output: ${field}`);
-console.log(outputs[field]);
+if (field === "all") {
+  for (const [name, value] of Object.entries(outputs)) {
+    const key = name.replace(/[A-Z]/gu, (letter) => `_${letter.toLowerCase()}`);
+    console.log(`${key}=${value}`);
+  }
+} else {
+  if (!Object.hasOwn(outputs, field)) throw new Error(`Unknown CI output: ${field}`);
+  console.log(outputs[field]);
+}

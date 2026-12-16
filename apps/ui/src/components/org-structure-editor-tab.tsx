@@ -1,5 +1,34 @@
 "use client";
 
+import "@fontsource/bebas-neue/400.css";
+import "@fontsource/ibm-plex-sans/400.css";
+import "@fontsource/ibm-plex-sans/500.css";
+import "@fontsource/ibm-plex-sans/700.css";
+import "@fontsource/inter/400.css";
+import "@fontsource/inter/500.css";
+import "@fontsource/inter/700.css";
+import "@fontsource/lobster/400.css";
+import "@fontsource/manrope/400.css";
+import "@fontsource/manrope/500.css";
+import "@fontsource/manrope/700.css";
+import "@fontsource/montserrat/400.css";
+import "@fontsource/montserrat/500.css";
+import "@fontsource/montserrat/700.css";
+import "@fontsource/nunito-sans/400.css";
+import "@fontsource/nunito-sans/500.css";
+import "@fontsource/nunito-sans/700.css";
+import "@fontsource/open-sans/400.css";
+import "@fontsource/open-sans/500.css";
+import "@fontsource/open-sans/700.css";
+import "@fontsource/pt-sans/400.css";
+import "@fontsource/pt-sans/700.css";
+import "@fontsource/roboto/400.css";
+import "@fontsource/roboto/500.css";
+import "@fontsource/roboto/700.css";
+import "@fontsource/source-sans-3/400.css";
+import "@fontsource/source-sans-3/500.css";
+import "@fontsource/source-sans-3/700.css";
+
 import type {
   Employee,
   EmployeeId,
@@ -2767,6 +2796,7 @@ export const OrgStructureEditorTab = observer(() => {
   const { searchOpen, searchQuery } = store.editorUi;
   const [searchPinnedUnitId, setSearchPinnedUnitId] = useState<OrgEditorUnitId | null>(null);
   const canvasSizeRef = useRef(INITIAL_CANVAS_SIZE);
+  const [canvasFontRevision, setCanvasFontRevision] = useState(0);
   const canvasTextFontRequestKey = useMemo(
     () =>
       [
@@ -2904,7 +2934,11 @@ export const OrgStructureEditorTab = observer(() => {
       const fontRequests = canvasTextFontRequestKey.split("|").filter(Boolean);
       const addedFontRequest = await loadOrgEditorCanvasFonts(fontRequests);
       if (cancelled) return;
-      if (addedFontRequest) orgEditorRichTextLayoutEngine.invalidateFonts();
+      if (addedFontRequest) {
+        orgEditorRichTextLayoutEngine.invalidateFonts();
+        // Fragment positions can change without changing the persisted bounding box.
+        setCanvasFontRevision((revision) => revision + 1);
+      }
       editor.normalizeCanvasTextGeometry(
         (element) =>
           fitCanvasTextElementHeight(element) as Extract<
@@ -6064,6 +6098,9 @@ export const OrgStructureEditorTab = observer(() => {
             editingCanvasElementId === element.id ? editingCanvasRichTextDraft : null
           }
           element={element}
+          fontRevision={
+            element.type === "text" || element.type === "sticker" ? canvasFontRevision : 0
+          }
           imageUnavailableLabel={t("Image unavailable")}
           isSelected={selectedCanvasElementIds.has(element.id)}
           key={element.id}

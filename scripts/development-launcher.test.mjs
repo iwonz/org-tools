@@ -1,0 +1,86 @@
+import { spawnSync } from "node:child_process";
+import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+
+const inputs = [
+  "Dockerfile",
+  ".dockerignore",
+  ".npmrc",
+  "compose.dev.yaml",
+  "package.json",
+  "pnpm-workspace.yaml",
+  "pnpm-lock.yaml",
+  "apps/ui/package.json",
+  "packages/types/package.json",
+  "packages/screenshots/package.json",
+];
+
+describe("development image reuse", () => {
+  it("keeps CI installation settings and browsers out of the application startup path", async () => {
+    const dockerfile = await readFile("Dockerfile", "utf8");
+    const [dependencies, targets] = dockerfile.split("FROM dependencies AS development");
+    expect(dependencies).toContain("CI=true pnpm_config_store_dir=/pnpm/store");
+    expect(dependencies).toContain("COPY .npmrc pnpm-lock.yaml pnpm-workspace.yaml");
+    expect(targets.split("FROM toolbox AS browser")[0]).not.toContain("playwright install");
+    expect(targets).toContain("target=/workspace/apps/ui/.next/cache");
+    expect(dockerfile).not.toContain("COPY . .");
+  });
+
+  it("keys cached images on actual inputs, never starts a failed build and scopes cleaning to Compose", async () => {
+    const home = await mkdtemp(join(tmpdir(), "org-tools-launch-"));
+    try {
+      const cwd = join(home, "checkout");
+      for (const file of [...inputs, "bin/org-tools"]) await cp(file, join(cwd, file));
+      await writeFile(
+        join(home, "docker"),
+        `#!/bin/sh
+case "$*" in
+  "image inspect"*) echo "$3"; test "$CACHE" = hit ;;
+  *" build "*) echo "build $ORG_TOOLS_TOOLBOX_TARGET"; test "$CACHE" != broken ;;
+  *) echo "$ORG_TOOLS_TOOLBOX_TARGET:$ORG_TOOLS_DEV_KEY $*" ;;
+esac
+`,
+        { mode: 0o700 },
+      );
+      const run = (args, env = {}) =>
+        spawnSync("sh", ["bin/org-tools", ...args], {
+          cwd,
+          encoding: "utf8",
+          env: {
+            ...process.env,
+            HOME: home,
+            ORG_TOOLS_ENV_FILE: join(cwd, ".env"),
+            PATH: `${home}:${process.env.PATH}`,
+            CACHE: "hit",
+            ...env,
+          },
+        });
+      expect(run(["env", "init"]).status).toBe(0);
+      const launch = run(["dev", "-d"]);
+      expect(launch.status, launch.stderr).toBe(0);
+      expect(launch.stdout).toContain("up --no-build -d");
+      expect(launch.stdout).not.toContain("build toolbox");
+      expect(run(["dev"], { CACHE: "broken" }).status).not.toBe(0);
+      expect(run(["dev"], { CACHE: "broken" }).stdout).not.toContain(" up ");
+      expect(run(["dev"], { ORG_TOOLS_COMPILER: "unknown" }).status).toBe(2);
+      expect(run(["dev-build"]).stdout).toContain("build toolbox");
+      expect(run(["run", "--no-deps", "pnpm", "test:browser"]).stdout).toContain("browser:");
+      expect(run(["down"]).stdout).not.toContain("--volumes");
+      expect(run(["dev-clean"]).stdout).toContain("down --volumes");
+      await writeFile(join(cwd, "README.md"), "New developer notes");
+      expect(run(["dev", "-d"]).stdout).toEqual(launch.stdout);
+      for (const file of inputs) {
+        const original = await readFile(join(cwd, file));
+        await writeFile(join(cwd, file), "changed");
+        const changed = run(["dev", "-d"]);
+        expect(changed.status, changed.stderr).toBe(0);
+        expect(changed.stdout, file).not.toEqual(launch.stdout);
+        await writeFile(join(cwd, file), original);
+      }
+    } finally {
+      await rm(home, { force: true, recursive: true });
+    }
+  });
+});

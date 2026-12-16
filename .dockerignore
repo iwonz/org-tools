@@ -26,3 +26,11 @@ screenshots/gallery
 *.sql.gz
 *.org-tools-backup
 CHANGELOG.md
+docs
+openspec
+.codex
+.agents
+apps/ui/next-env.d.ts
+**/*.tsbuildinfo
+packages/screenshots/*
+!packages/screenshots/package.json

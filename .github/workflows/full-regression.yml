@@ -50,6 +50,13 @@ jobs:
         run: ./bin/org-tools run pnpm validate:fast
       - name: Dependency security audit
         run: ./bin/org-tools run pnpm security:audit
+      - name: Reuse Next compiler cache
+        uses: actions/cache@v6
+        with:
+          path: apps/ui/.next/cache
+          key: next-${{ runner.arch }}-${{ hashFiles('Dockerfile', 'pnpm-lock.yaml', 'apps/ui/next.config.ts', 'apps/ui/.browserslistrc') }}-${{ github.sha }}
+          restore-keys: |
+            next-${{ runner.arch }}-${{ hashFiles('Dockerfile', 'pnpm-lock.yaml', 'apps/ui/next.config.ts', 'apps/ui/.browserslistrc') }}-
       - name: Production build
         run: ./bin/org-tools run pnpm build
       - name: Publication scan
@@ -89,9 +96,11 @@ jobs:
         run: |
           metrics_path="test-results/performance-${{ matrix.shard }}.json"
           if [ -f "$metrics_path" ]; then
-            printf '### Editor performance shard %s\n\n```json\n' '${{ matrix.shard }}' >> "$GITHUB_STEP_SUMMARY"
-            cat "$metrics_path" >> "$GITHUB_STEP_SUMMARY"
-            printf '```\n' >> "$GITHUB_STEP_SUMMARY"
+            {
+              printf '### Editor performance shard %s\n\n```json\n' '${{ matrix.shard }}'
+              cat "$metrics_path"
+              printf '```\n'
+            } >> "$GITHUB_STEP_SUMMARY"
           fi
       - if: always()
         uses: actions/upload-artifact@v7

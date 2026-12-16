@@ -2,6 +2,19 @@
 
 The maintained target is 20,000 Employees and 4,000 Units.
 
+## Startup and compilation
+
+Turbopack compiles development routes on demand. Measure container startup, readiness, the first
+response and interactive browser readiness separately. Repeat with the same disposable volumes.
+Use a separate clean project to measure cold startup without removing another project's caches.
+The authenticated shell loads each tab through a dynamic import. Locale fonts remain in the root
+layout. Editor-only font declarations travel with the editor chunk. PNG rendering still waits
+for the requested fonts. All font files are served from the application.
+
+The UI targets Chrome and Edge 111+, Firefox 113+ and Safari 16.4+ to preserve the established
+OKLCH tokens. The browser suite checks both palettes after compilation and verifies that editor
+font declarations are absent on the sign-in screen and available in the editor.
+
 ## Validation
 
 All unit tests remain mandatory because their complete runtime is only a few seconds. Expensive

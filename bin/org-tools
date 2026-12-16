@@ -128,6 +128,30 @@ compose_dev() {
   docker compose --project-name "$compose_project_name" --env-file "$environment_file" -f "$repository_root/compose.yaml" -f "$repository_root/compose.dev.yaml" "$@"
 }
 
+# Image inputs are file contents, including local uncommitted changes. Source is bind-mounted.
+prepare_development() {
+  require_environment
+  case "${ORG_TOOLS_COMPILER:-turbopack}" in
+    turbopack|webpack) ;;
+    *) echo "ORG_TOOLS_COMPILER must be turbopack or webpack." >&2; exit 2 ;;
+  esac
+  dev_inputs=$(git -C "$repository_root" hash-object --no-filters Dockerfile .dockerignore .npmrc compose.dev.yaml package.json pnpm-lock.yaml pnpm-workspace.yaml apps/ui/package.json packages/types/package.json packages/screenshots/package.json)
+  ORG_TOOLS_DEV_KEY=$(printf '%s\n' "$dev_inputs" | git hash-object --stdin)
+  export ORG_TOOLS_DEV_KEY
+  ORG_TOOLS_TOOLBOX_TARGET=$1
+  export ORG_TOOLS_TOOLBOX_TARGET
+  shift
+  for service in "$@"; do
+    case "$service" in
+      app) target=development ;;
+      toolbox) target=$ORG_TOOLS_TOOLBOX_TARGET ;;
+    esac
+    if ! docker image inspect "org-tools-$target:$ORG_TOOLS_DEV_KEY" >/dev/null 2>&1; then
+      compose_dev build "$service"
+    fi
+  done
+}
+
 create_validation_environment() {
   require_environment
   validation_root=$(mktemp -d "${TMPDIR:-/tmp}/org-tools-validation.XXXXXX")
@@ -136,7 +160,7 @@ create_validation_environment() {
   [ "${#validation_port}" -le 5 ] && [ "$validation_port" -ge 1 ] && [ "$validation_port" -le 65535 ] || invalid_environment "ORG_TOOLS_VALIDATION_PORT must be between 1 and 65535."
   create_postgres_mount "$validation_root/postgres"
   mkdir -m 700 "$validation_root/backups"
-  validation_image=org-tools:validation
+  validation_image=$compose_project_name:validation
   validation_environment_file="$validation_root/.env"
   awk \
     -v backup_path="$validation_root/backups" \
@@ -153,7 +177,7 @@ create_validation_environment() {
      { print }' "$environment_file" >"$validation_environment_file"
   chmod 600 "$validation_environment_file"
   environment_file=$validation_environment_file
-  compose_project_name=org-tools-validation
+  compose_project_name=$compose_project_name-validation
   ORG_TOOLS_ENV_FILE=$environment_file
   ORG_TOOLS_COMPOSE_PROJECT_NAME=$compose_project_name
   export ORG_TOOLS_ENV_FILE ORG_TOOLS_COMPOSE_PROJECT_NAME
@@ -230,11 +254,34 @@ case "${1:-}" in
     ;;
   dev)
     shift
-    compose_dev up --build "$@"
+    prepare_development toolbox app toolbox
+    compose_dev up --no-build "$@"
+    ;;
+  dev-build)
+    prepare_development toolbox
+    compose_dev build app toolbox
+    ;;
+  dev-clean)
+    compose_dev down --volumes
     ;;
   run)
     shift
-    compose_dev run --rm toolbox "$@"
+    run_target=toolbox
+    if [ "${1:-}" = --browser ]; then
+      run_target=browser
+      shift
+    fi
+    case " $* " in
+      *" dev:check "*|*" playwright "*|*" screenshots:"*|*" test:browser"*|*" validate:full "*|*" validate:changed "*) run_target=browser ;;
+    esac
+    if [ "${1:-}" = --no-deps ]; then
+      shift
+      prepare_development "$run_target" toolbox
+      compose_dev run --rm --no-deps toolbox "$@"
+    else
+      prepare_development "$run_target" app toolbox
+      compose_dev run --rm toolbox "$@"
+    fi
     ;;
   validate)
     shift
@@ -247,13 +294,18 @@ case "${1:-}" in
     require_environment
     case "$validation_stage" in
       fast)
+        prepare_development toolbox toolbox
         compose_dev run --rm --no-deps toolbox pnpm validate:fast "$@"
         ;;
       changed|full|gallery|exec)
         create_validation_environment
         install_validation_cleanup
         compose_dev down >/dev/null 2>&1 || true
-        compose_dev build toolbox
+        if [ "$validation_stage" = changed ]; then
+          prepare_development toolbox toolbox
+        else
+          prepare_development browser toolbox
+        fi
         ;;
       *)
         echo "Unknown validation profile: $validation_stage" >&2
@@ -263,6 +315,7 @@ case "${1:-}" in
     case "$validation_stage" in
       changed)
         if compose_dev run --rm --no-deps toolbox node scripts/validation-runtime-required.mjs "$@"; then
+          prepare_development browser toolbox
           start_validation_runtime
         fi
         compose_dev run --rm --no-deps toolbox pnpm validate:changed "$@"
@@ -297,15 +350,15 @@ case "${1:-}" in
     ;;
   reset-super-admin-password)
     shift
-    require_environment
-    docker compose --env-file "$environment_file" -f "$repository_root/compose.yaml" -f "$repository_root/compose.dev.yaml" run --rm -it toolbox pnpm --filter @org-tools/ui recovery:super-admin "$@"
+    prepare_development toolbox app toolbox
+    compose_dev run --rm -it toolbox pnpm --filter @org-tools/ui recovery:super-admin "$@"
     ;;
   docker-run)
     shift
     exec "$repository_root/bin/org-tools-docker-run" "$@"
     ;;
   *)
-    echo "Usage: ./bin/org-tools {env {init|validate}|up|down|logs|dev|run|validate {fast|changed|full|gallery|exec}|migrate|docker-run|reset-super-admin-password}" >&2
+    echo "Usage: ./bin/org-tools {env {init|validate}|up|down|logs|dev|dev-build|dev-clean|run|validate {fast|changed|full|gallery|exec}|migrate|docker-run|reset-super-admin-password}" >&2
     exit 2
     ;;
 esac

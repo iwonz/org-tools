@@ -92,6 +92,15 @@ describe("validation impact planner", () => {
     expect(plan.full).toBe(false);
   });
 
+  it.each([".npmrc", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"])(
+    "starts the isolated browser runtime for %s",
+    (path) => {
+      const plan = createValidationPlan([path]);
+      expect(plan).toMatchObject({ audit: true, build: true, image: true, runtime: true });
+      expect(plan.browserTags).toContain("@core");
+    },
+  );
+
   it("selects dependency audit and image inspection for delivery inputs", () => {
     const plan = createValidationPlan(["Dockerfile", "pnpm-lock.yaml"]);
     expect(plan).toMatchObject({ audit: true, build: true, image: true });

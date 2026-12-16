@@ -254,7 +254,8 @@ export const orgEditorRichTextLayoutEngine = createOrgEditorRichTextLayoutEngine
     typeof document === "undefined" ? null : document.createElement("canvas").getContext("2d"),
 });
 
-const fontLoadByRequest = new Map<string, Promise<unknown>>();
+// A null entry is complete. Concurrent renders must all invalidate fallback measurements.
+const fontLoadByRequest = new Map<string, Promise<unknown> | null>();
 
 export const loadOrgEditorCanvasFonts = async (requests: readonly string[]) => {
   if (typeof document === "undefined" || !document.fonts) return false;
@@ -262,10 +263,19 @@ export const loadOrgEditorCanvasFonts = async (requests: readonly string[]) => {
   await Promise.all(
     requests.filter(Boolean).map((request) => {
       const pending = fontLoadByRequest.get(request);
-      if (pending) return pending;
-      const load = document.fonts.load(request);
-      fontLoadByRequest.set(request, load);
+      if (pending === null) return null;
       addedRequest = true;
+      if (pending) return pending;
+      const load = document.fonts.load(request).then(
+        () => {
+          fontLoadByRequest.set(request, null);
+        },
+        (error: unknown) => {
+          fontLoadByRequest.delete(request);
+          throw error;
+        },
+      );
+      fontLoadByRequest.set(request, load);
       return load;
     }),
   );

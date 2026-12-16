@@ -50,6 +50,8 @@ development database, and cleanup removes the temporary data after the run.
 
 ## Outputs and backups
 
+Tab modules and editor typography load on demand from the same origin. Opening a tab never requires an external font or asset service.
+
 Data Download and Editor PNG export are explicit actions and contain only the caller's authorized
 projection. Spreadsheet-like text is escaped where the output format requires it.
 

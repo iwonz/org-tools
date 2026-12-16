@@ -51,6 +51,10 @@ starts the same non-root application image with the same external bind paths.
 ./bin/org-tools validate changed --base origin/main
 ```
 
+Development uses Turbopack and reuses matching local images. Use `./bin/org-tools dev-build` to
+force an image build, `down` to stop or `dev-clean` to stop and remove disposable volumes.
+See [development and validation](docs/validation.md) for browser tools and the webpack fallback.
+
 `compose.dev.yaml` supplies hot reload and a toolbox container. Its application build cache and
 dependency tree use disposable project-scoped volumes, while toolbox production builds remain
 available in the checkout for validation. Development startup reconciles those dependency volumes

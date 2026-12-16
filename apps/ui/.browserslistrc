@@ -1,0 +1,5 @@
+# Keep the UI's OKLCH tokens intact across both compilers.
+Chrome >= 111
+Edge >= 111
+Firefox >= 113
+Safari >= 16.4

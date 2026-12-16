@@ -1,28 +1,15 @@
 services:
   migrate:
-    build:
-      context: .
-      target: development
-    image: org-tools-dev
+    image: org-tools-development:${ORG_TOOLS_DEV_KEY:-local}
     volumes:
-      - type: bind
-        source: .
-        target: /workspace
-      - type: volume
-        source: dev_node_modules
-        target: /workspace/node_modules
-      - type: volume
-        source: dev_ui_node_modules
-        target: /workspace/apps/ui/node_modules
-      - type: volume
-        source: dev_types_node_modules
-        target: /workspace/packages/types/node_modules
+      - ./apps/ui/scripts:/workspace/apps/ui/scripts:ro
+      - ./apps/ui/migrations:/workspace/apps/ui/migrations:ro
   app:
     build:
       context: .
       target: development
-    command: ["pnpm", "--filter", "@org-tools/ui", "exec", "next", "dev", "--webpack", "--hostname", "0.0.0.0", "--port", "3000"]
-    image: org-tools-dev
+    command: ["pnpm", "--filter", "@org-tools/ui", "exec", "next", "dev", "--${ORG_TOOLS_COMPILER:-turbopack}", "--hostname", "0.0.0.0", "--port", "3000"]
+    image: org-tools-development:${ORG_TOOLS_DEV_KEY:-local}
     environment:
       CI: "true"
       NODE_ENV: development
@@ -45,11 +32,12 @@ services:
       - type: volume
         source: dev_app_types_node_modules
         target: /workspace/packages/types/node_modules
+      - dev_app_screenshots_node_modules:/workspace/packages/screenshots/node_modules
   toolbox:
-    image: org-tools-dev
+    image: org-tools-${ORG_TOOLS_TOOLBOX_TARGET:-toolbox}:${ORG_TOOLS_DEV_KEY:-local}
     build:
       context: .
-      target: development
+      target: ${ORG_TOOLS_TOOLBOX_TARGET:-toolbox}
     command: ["sleep", "infinity"]
     depends_on:
       db:
@@ -92,16 +80,13 @@ services:
       - type: volume
         source: dev_types_node_modules
         target: /workspace/packages/types/node_modules
-      - type: volume
-        source: dev_playwright
-        target: /ms-playwright
 
 volumes:
   dev_app_node_modules:
   dev_app_types_node_modules:
   dev_app_ui_node_modules:
   dev_node_modules:
-  dev_playwright:
+  dev_app_screenshots_node_modules:
   dev_screenshots_node_modules:
   dev_types_node_modules:
   dev_ui_next:

@@ -17,8 +17,8 @@ failing same-origin resources. Changed validation selects manifest modules and c
 the pass must leave committed PNGs unchanged. Exact IDs can be selected with
 `ORG_TOOLS_SCREENSHOT_IDS`. Run `./bin/org-tools validate gallery` for the Full two-pass check,
 inspect both themes and all six languages including Arabic RTL, and compare hashes. Before each
-capture, the harness waits for bundled fonts and embedded images and requires two consecutive pixel
-samples to match. An unstable frame fails with diagnostic samples instead of relying on a fixed
+capture, the harness waits for bundled fonts (including deferred editor fonts where used) and
+embedded images. It requires two consecutive pixel samples to match. An unstable frame fails with diagnostic samples instead of relying on a fixed
 delay.
 
 ## Authentication

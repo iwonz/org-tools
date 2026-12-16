@@ -15,4 +15,5 @@ allowBuilds:
   argon2: true
   sharp: true
 
+enableGlobalVirtualStore: false
 strictDepBuilds: true

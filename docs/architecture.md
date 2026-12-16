@@ -65,7 +65,7 @@ affected sessions.
 
 All routes receive a same-origin Content Security Policy, frame denial, no-referrer policy,
 capability restrictions, MIME sniffing protection, cross-origin opener/resource isolation, and no
-framework signature header. Development adds only the script evaluation required by webpack; the
+framework signature header. Development adds only the script evaluation required by the development compiler; the
 production policy omits it.
 
 ### Admission and federation
@@ -152,10 +152,19 @@ limits. Restore leaves all providers disabled. JSON is validated, gzip compresse
 Restore validates a detached graph, takes an exclusive maintenance lock, writes an external
 encrypted recovery backup, replaces all data in one transaction, and revokes sessions.
 
+The launcher fingerprints the Docker recipe, Compose development settings, ignore rules, workspace
+manifests, lockfile and package manager configuration. App and migration share a development image.
+Migration reads only the current scripts and migrations from the checkout. The ordinary toolbox adds
+Git. Its browser target adds Chromium and system libraries for on-demand checks. Installation and
+execution agree on CI mode, virtual store settings and the pnpm store path. BuildKit mounts the store
+only for installation and the architecture-specific Next cache only for production compilation.
+
 The development and build stages use the same Node 26 image as the production runtime. The
 base stage uses npm to install the exact pnpm release declared in `package.json` with lifecycle
 scripts disabled. It verifies the version before installing the frozen workspace dependencies.
 The runtime starts from a fresh Node image and does not inherit the build stage's pnpm installation.
+The build preserves the workspace link to the traced PostgreSQL driver because migrations run
+outside the bundled server. The runtime user verifies that import during the image build.
 
 The production image uses Next standalone output, bundled assets, a read-only root filesystem,
 dropped Linux capabilities, and UID/GID `10001:10001`. GHCR publishes amd64 and arm64 manifests,
@@ -189,7 +198,9 @@ build/runtime, browser, screenshot, and image jobs. Nightly, manual, and Release
 Regression partitions all browser scenarios over four independent Compose/PostgreSQL instances,
 repeats performance timing, generates the complete gallery twice, proves migration/restart, and
 inspects the production image.
-The stable aggregate job requires every selected evidence job. CI and Container builds use separate
+The stable aggregate job requires every selected evidence job. Container publication runs native
+amd64 and arm64 jobs. Each checks the platform of its untagged digest. After both succeed, the
+publisher tags the combined index and attests its digest. CI and Container builds use separate
 bounded BuildKit write scopes. See `docs/validation.md` for commands and timing methodology.
 
 The package manager's moderate-or-higher advisory audit runs in CI, Full, and Changed when dependency
