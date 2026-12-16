@@ -6,7 +6,7 @@ The maintained target is 20,000 Employees and 4,000 Units.
 
 All unit tests remain mandatory because their complete runtime is only a few seconds. Expensive
 browser feedback may be selected locally by changed paths, while authoritative CI always runs the
-complete 47-test catalog. CI partitions those tests across four isolated one-worker runtimes and
+complete browser catalog. CI partitions those tests across four isolated one-worker runtimes and
 runs static/runtime, gallery, and production-image evidence concurrently. The gallery remains two
 complete deterministic passes. Each repository runner prints command and total wall time so the
 critical path and regressions can be compared without recording application data.
@@ -24,6 +24,12 @@ linear in visible Employees, Units, assignments, Tags, fields, slots, Views, and
 Alternate image-export projections reuse this cache, return one View, and use a separate bounded
 browser cache keyed by account, View, optional root Unit, and both revisions. In-flight work is
 cancelled when the selected account or either revision changes.
+
+OIDC uses indexed provider/subject, account/provider and email lookups. The profile requests
+its provider list on demand. An Authelia exchange can make one additional UserInfo request. External exchanges run outside database
+transactions, with an eight-second timeout and 512 KiB response limit per request. Only creation of
+a missing Employee requires parsing the organization. Administration presents the oldest 200 pending
+requests, advancing as each is resolved.
 
 PostgreSQL indexes normalized account/Employee email, session digests and expiry, audit time/actor/
 action, and server-event order. Login rate buckets are updated atomically. Migrations use one
@@ -46,14 +52,23 @@ Data Download streams one authorized traversal and performs optional line de-dup
 bounded set. Image preview and final output use the same filtered document and enforce pixel and
 dimension limits.
 
+Image Tag exclusions use one bounded ID set per render and are applied before rich-line, Slot, and
+Unit-footer measurement. Hiding Staffing Slots filters rows and dependent attachment chains before
+bounds are calculated. The Tag selector virtualizes its visible catalog, while Select all and
+Deselect all remain one linear pass over the complete authorized catalog.
+
 Backup streams bounded table sets into a validated payload, gzip compresses once, and derives its
 encryption key with intentionally expensive Argon2id. Restore validates before taking the exclusive
 maintenance lock; only the final replacement transaction blocks ordinary work.
 
-Performance browser coverage loads 20,000 Employees, 4,000 Units, and bounded Canvas content,
-checks spatial candidate counts and interaction frame samples, and runs through the authenticated
-PostgreSQL runtime.
+Performance browser coverage loads 20,000 Employees, 4,000 Units, and bounded Canvas content through
+the authenticated PostgreSQL runtime. Deterministic limits on scans, renders, writes, layout work,
+spatial candidates, and serialization remain blocking whenever the Editor domain is selected.
+Shared-runner frame timing is excluded from ordinary gates. Full Regression warms the workload,
+records three pan and input windows, publishes their metrics, and fails only above a median pan p95
+of 100 ms, median input p95 of 200 ms, or any single latency of 1000 ms.
 
-Static dead-source analysis and registry advisory checks run only during validation. Security
-response headers are constant configuration, and the UUID consolidation removes duplicate fallback
-logic without adding work to rendering, projection, persistence, or interaction paths.
+Static architecture and dead-source analysis run in every Fast validation. Registry advisory checks
+run in CI, Full, and dependency-affected validation. Security response headers are constant
+configuration, and the UUID consolidation removes duplicate fallback logic without adding work to
+rendering, projection, persistence, or interaction paths.

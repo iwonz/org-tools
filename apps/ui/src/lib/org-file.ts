@@ -247,7 +247,9 @@ const normalizeCustomFieldValues = (
   return result;
 };
 
-const normalizeEmployeeFields = (value: Record<string, unknown>) => {
+type StateScope = "complete" | "projection";
+
+const normalizeEmployeeFields = (value: Record<string, unknown>, scope: StateScope) => {
   const tags = normalizeTagAssignments(value.tags);
   const customFieldValues = normalizeCustomFieldValues(value.customFieldValues);
   if (
@@ -270,7 +272,7 @@ const normalizeEmployeeFields = (value: Record<string, unknown>) => {
     const lastName = value.lastName.trim();
     const email = value.email?.trim() || null;
     const username = value.username?.trim() || null;
-    if (!firstName && !lastName && !username && !email) return null;
+    if (scope === "complete" && !firstName && !lastName && !username && !email) return null;
     const avatarBase64Url = value.avatarBase64Url?.trim() || null;
     const profileUrl = value.profileUrl?.trim() || null;
     if (avatarBase64Url && !isSafeAvatarBase64Url(avatarBase64Url)) return null;
@@ -293,14 +295,17 @@ const normalizeEmployeeFields = (value: Record<string, unknown>) => {
   }
 };
 
-export const normalizeOrganizationEmployee = (value: unknown): OrganizationEmployee | null => {
+const normalizeOrganizationEmployee = (
+  value: unknown,
+  scope: StateScope,
+): OrganizationEmployee | null => {
   if (
     !isRecord(value) ||
     !hasExactKeys(value, [...EMPLOYEE_FIELD_KEYS, "createdAt", "id", "updatedAt"])
   ) {
     return null;
   }
-  const fields = normalizeEmployeeFields(value);
+  const fields = normalizeEmployeeFields(value, scope);
   if (
     !fields ||
     !isEmployeeId(value.id) ||
@@ -1037,6 +1042,7 @@ const normalizeViewSettings = (value: unknown): OrgEditorViewSettings | null => 
     !hasExactKeys(value, [
       "groupByTag",
       "showTagCloud",
+      ...(Object.hasOwn(value, "excludedEmployeeTagIds") ? ["excludedEmployeeTagIds"] : []),
       "distributedColor",
       "undistributedColor",
     ]) ||
@@ -1046,7 +1052,10 @@ const normalizeViewSettings = (value: unknown): OrgEditorViewSettings | null => 
     !isSettingsColor(value.undistributedColor)
   )
     return null;
+  const ids = value.excludedEmployeeTagIds;
+  if (ids !== undefined && (!isUuidArray(ids) || new Set(ids).size !== ids.length)) return null;
   return {
+    ...(ids?.length ? { excludedEmployeeTagIds: [...ids] } : {}),
     groupByTag: value.groupByTag,
     showTagCloud: value.showTagCloud,
     distributedColor: value.distributedColor,
@@ -1481,7 +1490,7 @@ const normalizeViewDocument = (value: unknown): OrgToolsViewDocument | null => {
   } as OrgToolsViewDocument;
 };
 
-const validateStateGraph = (state: OrgToolsState): void => {
+const validateStateGraph = (state: OrgToolsState, scope: StateScope): void => {
   const employees = state.organization.employees;
   const fieldDefinitions = state.organization.employeeFieldDefinitions;
   const fieldDefinitionById = new Map(
@@ -1493,8 +1502,13 @@ const validateStateGraph = (state: OrgToolsState): void => {
     employees.map((employee) => employee.id),
     "State has duplicate Employee IDs.",
   );
-  const identityKeys = employees.map(createEmployeeIdentityKey);
-  assertUniqueIds(identityKeys, "State has duplicate Employee identities.");
+  // Projections can hide the only fields distinguishing two real Employees.
+  if (scope === "complete") {
+    assertUniqueIds(
+      employees.map(createEmployeeIdentityKey),
+      "State has duplicate Employee identities.",
+    );
+  }
   for (const employee of employees) {
     if (employee.tags.some((assignment) => !tagIds.has(assignment.tagId))) {
       throw new Error("Employee references a missing Tag.");
@@ -1530,6 +1544,9 @@ const validateStateGraph = (state: OrgToolsState): void => {
   const downloadFilters = [state.ui.download.employeeFilters, state.ui.download.selectedFilters];
   const allFilters = [...systemFilters, ...downloadFilters];
   for (const view of views) {
+    if (view.structure.settings.excludedEmployeeTagIds?.some((id) => !tagIds.has(id))) {
+      throw new Error("View settings reference a missing Tag.");
+    }
     const units = view.structure.units;
     const unitIds = new Set(units.map((unit) => unit.id));
     const unitById = new Map(units.map((unit) => [unit.id, unit] as const));
@@ -1780,6 +1797,7 @@ const normalizeUiState = (value: unknown): OrgToolsUiState | null => {
       "calendar",
       "download",
       "editor",
+      "editorImageExport",
       "employees",
       "expandedUnitIds",
       "locale",
@@ -1812,6 +1830,12 @@ const normalizeUiState = (value: unknown): OrgToolsUiState | null => {
     typeof value.editor.searchOpen !== "boolean" ||
     !isString(value.editor.searchQuery) ||
     !Array.isArray(value.editor.views) ||
+    !isRecord(value.editorImageExport) ||
+    !hasExactKeys(value.editorImageExport, ["excludedTagIds", "hideStaffingSlots"]) ||
+    !isUuidArray(value.editorImageExport.excludedTagIds) ||
+    new Set(value.editorImageExport.excludedTagIds).size !==
+      value.editorImageExport.excludedTagIds.length ||
+    typeof value.editorImageExport.hideStaffingSlots !== "boolean" ||
     !isRecord(value.employees) ||
     !hasExactKeys(value.employees, ["filters", "query"]) ||
     !isString(value.employees.query) ||
@@ -1841,6 +1865,10 @@ const normalizeUiState = (value: unknown): OrgToolsUiState | null => {
       searchQuery: value.editor.searchQuery,
       views: viewUiStates as OrgToolsViewUiState[],
     },
+    editorImageExport: {
+      excludedTagIds: [...value.editorImageExport.excludedTagIds],
+      hideStaffingSlots: value.editorImageExport.hideStaffingSlots,
+    },
     employees: { filters: employeeFilters, query: value.employees.query },
     expandedUnitIds: [...value.expandedUnitIds],
     locale: value.locale,
@@ -1864,7 +1892,10 @@ export const parseOrgToolsUiState = (input: unknown): OrgToolsUiState => {
 const isEmployeeDisplayLineGap = (value: unknown): value is number =>
   typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 24;
 
-export const parseOrgToolsState = (input: unknown): OrgToolsState => {
+export const parseOrgToolsState = (
+  input: unknown,
+  scope: StateScope = "complete",
+): OrgToolsState => {
   if (!isRecord(input)) throw new Error("State must be a JSON object.");
   if (
     !hasExactKeys(input, ["organization", "ui"]) ||
@@ -1912,7 +1943,9 @@ export const parseOrgToolsState = (input: unknown): OrgToolsState => {
   const tags = normalizeTagDefinitions(input.organization.tags);
   if (!employeeFieldDefinitions) throw new Error("State contains invalid custom Employee fields.");
   if (!tags) throw new Error("State contains invalid Tags.");
-  const employees = input.organization.employees.map(normalizeOrganizationEmployee);
+  const employees = input.organization.employees.map((row) =>
+    normalizeOrganizationEmployee(row, scope),
+  );
   if (employees.some((employee) => !employee))
     throw new Error("State contains an invalid Employee.");
   const views = input.organization.views.map(normalizeViewDocument);
@@ -1938,7 +1971,7 @@ export const parseOrgToolsState = (input: unknown): OrgToolsState => {
     },
     ui: parseOrgToolsUiState(input.ui),
   };
-  validateStateGraph(state);
+  validateStateGraph(state, scope);
   return state;
 };
 
@@ -2068,6 +2101,10 @@ export const createBlankOrgToolsState = (
             viewport: editor.viewport,
           },
         ],
+      },
+      editorImageExport: {
+        excludedTagIds: [],
+        hideStaffingSlots: false,
       },
       employees: { filters: createEmptyEmployeeFiltersState(), query: "" },
       expandedUnitIds: [],

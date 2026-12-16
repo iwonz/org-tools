@@ -2,6 +2,7 @@
 
 import type {
   AccessAudience,
+  EnrollmentSettings,
   Permission,
   PermissionGrant,
   PermissionScope,
@@ -14,6 +15,7 @@ import {
   HiOutlineArrowPath,
   HiOutlineClipboardDocumentList,
   HiOutlineIdentification,
+  HiOutlineKey,
   HiOutlineMagnifyingGlass,
   HiOutlinePencilSquare,
   HiOutlinePlus,
@@ -24,6 +26,7 @@ import {
 } from "react-icons/hi2";
 import { useAuth } from "@/components/auth-context";
 import { BackupRestorePanel } from "@/components/backup-restore-panel";
+import { EnrollmentPanel } from "@/components/enrollment-panel";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -40,6 +43,7 @@ import { PERMISSION_LABEL_KEYS, PERMISSION_SCOPE_LABEL_KEYS } from "@/i18n/secur
 import { useAppFormatter, useUiText } from "@/i18n/use-ui-text";
 
 type AdminAccount = {
+  hasPassword: boolean;
   direct_grants: PermissionGrant[];
   email: string;
   employee_id: string | null;
@@ -73,6 +77,7 @@ type AdminResource = {
 };
 
 type AdminData = {
+  enrollment: EnrollmentSettings;
   accounts: AdminAccount[];
   audit: Array<{
     action: string;
@@ -249,11 +254,13 @@ function UserEditor({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {roles.map((role) => (
-                    <SelectItem key={role.id} value={role.id}>
-                      {role.name}
-                    </SelectItem>
-                  ))}
+                  {roles
+                    .filter((role) => account.hasPassword || role.system_key !== "superAdmin")
+                    .map((role) => (
+                      <SelectItem key={role.id} value={role.id}>
+                        {role.name}
+                      </SelectItem>
+                    ))}
                 </SelectContent>
               </Select>
             </div>
@@ -283,18 +290,20 @@ function UserEditor({
             >
               {t("Save")}
             </Button>
-            <Button
-              onClick={() =>
-                void command({ accountId: account.id, type: "user.password.reset" }).then(
-                  (result) => setTemporaryPassword(result?.temporaryPassword ?? null),
-                )
-              }
-              size="sm"
-              type="button"
-              variant="secondary"
-            >
-              {t("Reset password")}
-            </Button>
+            {account.hasPassword && (
+              <Button
+                onClick={() =>
+                  void command({ accountId: account.id, type: "user.password.reset" }).then(
+                    (result) => setTemporaryPassword(result?.temporaryPassword ?? null),
+                  )
+                }
+                size="sm"
+                type="button"
+                variant="secondary"
+              >
+                {t("Reset password")}
+              </Button>
+            )}
             <Button
               onClick={() => void command({ accountId: account.id, type: "user.sessions.revoke" })}
               size="sm"
@@ -795,7 +804,19 @@ export function AdministrationTab() {
             <HiOutlineArchiveBoxArrowDown aria-hidden="true" className="size-4 shrink-0" />
             {t("Backup and Restore")}
           </TabsTrigger>
+          <TabsTrigger value="registration">
+            <HiOutlineKey aria-hidden="true" className="size-4 shrink-0" />
+            {t("Registration")}
+            {data.enrollment.requests.length > 0 && (
+              <span className="rounded-full bg-signal px-1.5 text-xs text-background">
+                {data.enrollment.requests.length}
+              </span>
+            )}
+          </TabsTrigger>
         </TabsList>
+        <TabsContent className="mt-5" value="registration">
+          <EnrollmentPanel settings={data.enrollment} command={command} busy={busy} />
+        </TabsContent>
         <TabsContent className="mt-5 grid gap-5" value="users">
           <section className="grid gap-4 rounded-lg border border-border p-4">
             <h2 className="font-semibold">{t("Create user")}</h2>

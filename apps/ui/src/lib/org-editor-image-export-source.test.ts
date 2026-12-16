@@ -108,6 +108,21 @@ describe("Editor image export source", () => {
     expect(source?.canvasElements.map((element) => element.id)).toEqual([uuid(8)]);
   });
 
+  it("omits tagged Employees from manual and Live image rosters without changing membership", () => {
+    const data = projection();
+    const view = data.views[0];
+    if (!view) throw new Error("Missing View");
+    view.structure.settings.excludedEmployeeTagIds = [tagId];
+    const source = createOrgEditorImageExportSourceFromProjection({
+      distributionEnabledUnitIds: new Set(),
+      projection: data,
+      viewId,
+    });
+    expect(source?.units.map((unit) => unit.employeeIds)).toEqual([[], []]);
+    expect(source?.distributionUnitIdsByEmployeeId.has(employeeId)).toBe(false);
+    expect(view.structure.units[0]?.employeeIds).toEqual([employeeId]);
+  });
+
   it("returns no source for an inaccessible View", () => {
     expect(
       createOrgEditorImageExportSourceFromProjection({

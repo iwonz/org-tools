@@ -1,12 +1,13 @@
 "use client";
 
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { HiOutlineArrowPath, HiOutlineLockClosed } from "react-icons/hi2";
-import { useAuth } from "@/components/auth-context";
+import { requestJson, useAuth } from "@/components/auth-context";
+import { ProviderLogo } from "@/components/provider-brand";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useUiText } from "@/i18n/use-ui-text";
+import { type UiTextKey, useUiText } from "@/i18n/use-ui-text";
 
 export function AuthGate({ children }: { children: React.ReactNode }) {
   const auth = useAuth();
@@ -17,6 +18,44 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   const [nextPassword, setNextPassword] = useState("");
   const [pending, setPending] = useState(false);
 
+  const [signup, setSignup] = useState(false);
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [notice, setNotice] = useState<UiTextKey | null>(null);
+  const [failure, setFailure] = useState<UiTextKey | null>(null);
+  const registering = auth.mode === "login" && auth.options.manual && signup;
+  useEffect(() => {
+    if (window.location.hash === "#approval")
+      setNotice("Registration awaits approval. Sign in again after approval.");
+    else if (window.location.hash === "#sign-in-failed")
+      setFailure("Provider sign-in failed. Try again or contact your administrator.");
+    else return;
+    window.history.replaceState(null, "", window.location.pathname);
+  }, []);
+  const resetForm = () => {
+    setPassword("");
+    setFirstName("");
+    setLastName("");
+    setSetupToken("");
+  };
+  const post = async (url: string, input: object) =>
+    requestJson(url, {
+      body: JSON.stringify(input),
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+    });
+  const start = (id: string) => {
+    setPending(true);
+    setFailure(null);
+    setNotice(null);
+    resetForm();
+    void post("/api/auth/oidc/start", { id })
+      .then((value) => window.location.assign((value as { url: string }).url))
+      .catch(() => {
+        setFailure("Provider sign-in failed. Try again or contact your administrator.");
+        setPending(false);
+      });
+  };
   if (auth.mode === "loading") {
     return (
       <main
@@ -102,30 +141,57 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   const submit = (event: FormEvent) => {
     event.preventDefault();
     setPending(true);
+    setNotice(null);
+    setFailure(null);
+    if (registering) {
+      void post("/api/auth/register", { email, password, firstName, lastName })
+        .then(() => {
+          resetForm();
+          setSignup(false);
+          setNotice(
+            auth.options.approval
+              ? "Registration awaits approval. Sign in again after approval."
+              : "Try signing in. Contact your administrator if you need access.",
+          );
+        })
+        .catch((error) =>
+          setFailure(
+            error.message === "rate_limited"
+              ? "Too many attempts. Try again later."
+              : "Registration failed. Check your details and try again.",
+          ),
+        )
+        .finally(() => setPending(false));
+      return;
+    }
     const operation =
       auth.mode === "setup"
         ? auth.setup({ email, password, setupToken })
         : auth.login({ email, password });
-    void operation.finally(() => setPending(false));
+    void operation.then(resetForm, () => undefined).finally(() => setPending(false));
   };
 
   return (
     <main className="flex min-h-dvh items-center justify-center bg-shell p-6 text-foreground">
       <form
         className="w-full max-w-md rounded-xl border border-border bg-card p-6 shadow-sm"
-        data-demo-id={auth.mode === "setup" ? "setup-form" : "login-form"}
+        data-demo-id={
+          auth.mode === "setup" ? "setup-form" : registering ? "register-form" : "login-form"
+        }
         onSubmit={submit}
       >
         <div className="flex flex-col items-center text-center" data-demo-id="auth-heading">
           <HiOutlineLockClosed className="mb-5 size-9 text-signal" />
           <h1 className="text-xl font-semibold">
-            {t(auth.mode === "setup" ? "Set up Org Tools" : "Sign in")}
+            {t(auth.mode === "setup" ? "Set up Org Tools" : registering ? "Register" : "Sign in")}
           </h1>
           <p className="mt-2 text-sm text-muted-foreground">
             {t(
               auth.mode === "setup"
                 ? "Create the first Super Administrator account."
-                : "Use your organization account to continue.",
+                : registering
+                  ? "Choose a password of 15 to 128 characters."
+                  : "Use your organization account to continue.",
             )}
           </p>
         </div>
@@ -143,6 +209,30 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
               />
             </div>
           )}
+          {registering && (
+            <div className="grid grid-cols-2 gap-3">
+              <div className="grid gap-2">
+                <Label htmlFor="signup-first">{t("First name")}</Label>
+                <Input
+                  autoComplete="given-name"
+                  id="signup-first"
+                  maxLength={120}
+                  value={firstName}
+                  onChange={(event) => setFirstName(event.target.value)}
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="signup-last">{t("Last name")}</Label>
+                <Input
+                  autoComplete="family-name"
+                  id="signup-last"
+                  maxLength={120}
+                  value={lastName}
+                  onChange={(event) => setLastName(event.target.value)}
+                />
+              </div>
+            </div>
+          )}
           <div className="grid gap-2">
             <Label htmlFor="account-email">{t("Email")}</Label>
             <Input
@@ -157,7 +247,9 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
           <div className="grid gap-2">
             <Label htmlFor="account-password">{t("Password")}</Label>
             <Input
-              autoComplete={auth.mode === "setup" ? "new-password" : "current-password"}
+              autoComplete={
+                auth.mode === "setup" || registering ? "new-password" : "current-password"
+              }
               id="account-password"
               minLength={15}
               onChange={(event) => setPassword(event.target.value)}
@@ -167,7 +259,17 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
             />
           </div>
         </div>
-        {auth.error && (
+        {notice && (
+          <p role="status" className="mt-4 text-sm">
+            {t(notice)}
+          </p>
+        )}
+        {failure && (
+          <p role="alert" className="mt-4 text-sm text-destructive">
+            {t(failure)}
+          </p>
+        )}
+        {!registering && !notice && !failure && auth.error && (
           <p className="mt-4 text-sm font-medium text-destructive" role="alert">
             {t(
               auth.error === "invalid_credentials"
@@ -181,8 +283,49 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
           </p>
         )}
         <Button className="mt-6 w-full" disabled={pending} type="submit">
-          {t(auth.mode === "setup" ? "Create Super Administrator" : "Sign in")}
+          {t(
+            auth.mode === "setup"
+              ? "Create Super Administrator"
+              : registering
+                ? "Register"
+                : "Sign in",
+          )}
         </Button>
+        {auth.mode === "login" && auth.options.manual && (
+          <Button
+            className="mt-2 w-full"
+            variant="ghost"
+            type="button"
+            disabled={pending}
+            onClick={() => {
+              setSignup(!signup);
+              resetForm();
+              setNotice(null);
+              setFailure(null);
+            }}
+          >
+            {t(registering ? "Back to sign in" : "Register")}
+          </Button>
+        )}
+        {auth.mode === "login" && !registering && auth.options.providers.length > 0 && (
+          <div className="mt-4 grid gap-2 border-t border-border pt-4">
+            {auth.options.providers.map((provider) => (
+              <Button
+                key={provider.id}
+                className="w-full min-w-0"
+                variant="secondary"
+                type="button"
+                disabled={pending}
+                onClick={() => start(provider.id)}
+              >
+                <ProviderLogo preset={provider.preset} />
+                <span className="truncate">
+                  {t("Continue with {provider}", { provider: provider.name })}
+                </span>
+              </Button>
+            ))}
+          </div>
+        )}
       </form>
     </main>
   );

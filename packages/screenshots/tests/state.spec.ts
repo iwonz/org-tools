@@ -5,6 +5,7 @@ import {
   openBlankState,
   replaceWithSyntheticState,
   resetServerState,
+  waitForAccountUi,
 } from "./helpers.js";
 
 const configuredOrigin = () =>
@@ -19,7 +20,9 @@ const mutationHeaders = (csrfToken: string, origin = configuredOrigin()) => ({
   "X-Org-Tools-CSRF": csrfToken,
 });
 
-test("writes organization and per-account UI automatically", async ({ page }) => {
+test("@core @regression @state writes organization and per-account UI automatically", async ({
+  page,
+}) => {
   await openBlankState(page);
   await expect(page).toHaveURL(/\/$/u);
 
@@ -48,6 +51,7 @@ test("writes organization and per-account UI automatically", async ({ page }) =>
   await organizationWrite;
   await modelDialog.getByRole("button", { name: "Close", exact: true }).first().click();
   await page.reload({ waitUntil: "domcontentloaded" });
+  await waitForAccountUi(page);
   await expect(page.locator('[data-demo-id="employees-list"]')).toContainText("Persisted display");
   await expect(
     page.locator('[data-demo-id="employees-list"] [data-employee-display-content]').first(),
@@ -62,13 +66,17 @@ test("writes organization and per-account UI automatically", async ({ page }) =>
   await page.getByRole("tab", { name: "Calendar", exact: true }).click();
   await uiWrite;
   await page.reload({ waitUntil: "domcontentloaded" });
+  await waitForAccountUi(page);
   await expect(page.getByRole("tab", { name: "Calendar", exact: true })).toHaveAttribute(
     "aria-selected",
     "true",
   );
 });
 
-test("synchronizes organization and UI between authenticated tabs", async ({ page, context }) => {
+test("@regression @state synchronizes organization and UI between authenticated tabs", async ({
+  page,
+  context,
+}) => {
   await page.goto(await resetServerState(page), { waitUntil: "domcontentloaded" });
   const secondPage = await context.newPage();
   await secondPage.goto("/", { waitUntil: "domcontentloaded" });
@@ -98,7 +106,9 @@ test("synchronizes organization and UI between authenticated tabs", async ({ pag
   );
 });
 
-test("requires exact authenticated CSRF, origin, media type, and UI shape", async ({ page }) => {
+test("@core @regression @access @state requires exact authenticated CSRF, origin, media type, and UI shape", async ({
+  page,
+}) => {
   const assertLocalRequests = await expectLocalRequestsOnly(page);
   await page.goto(await resetServerState(page), { waitUntil: "domcontentloaded" });
   const bootstrap = await authenticateSuperAdministrator(page);

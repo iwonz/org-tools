@@ -2,7 +2,7 @@
 
 ## Data boundary
 
-Org Tools is self-hosted. Browsers communicate only with the configured same-origin server;
+Org Tools is self-hosted. Application requests use the configured same-origin server.
 PostgreSQL and the backup directory are deployment-owned. The runtime has no telemetry, analytics
 SDK, remote logging, remote sync, remote fonts, or remote image fetches. Reverse proxies must keep
 PostgreSQL private and expose only the application over HTTPS.
@@ -10,6 +10,15 @@ PostgreSQL private and expose only the application over HTTPS.
 The browser does not persist organization snapshots in cookies, local storage, IndexedDB, Cache
 Storage, service workers, or browser files. A session cookie contains only an opaque random token.
 Theme and locale are the only non-sensitive browser preferences outside PostgreSQL.
+
+OIDC sign-in or explicit account linking redirects the browser to the configured issuer. Only
+these actions permit discovery, code exchange, key retrieval and optional Authelia UserInfo. No local password, organization data or session
+is sent. Verified email and subject identify the applicant, given and family names can initialize a
+card, and group claims are ignored. Raw tokens are discarded. Only Super
+Administrators can view pending requests. Rejection deletes the request and any stored password hash.
+The browser receives preset names and local logos. Only the owner sees their connection status.
+The profile API omits subjects, client IDs, configuration and secrets. Encrypted Backup retains
+identity links and excludes provider credentials and transient login state.
 
 ## Access boundary
 
@@ -49,6 +58,10 @@ access subject. This does not impersonate that account: the server returns only 
 View projection, omits grants, policies, UI state, sessions, administration data, and every hidden
 resource or field value, and records the acting administrator plus subject and export root in
 audit. The selected subject is transient and resets to the administrator on every dialog open.
+Tag-image exclusions and the Hide Staffing Slots preference belong to the acting account's UI
+state. The server removes inaccessible or deleted Tag IDs from the projected preference, and the
+selector is built only from the chosen export subject's already-authorized Tag catalog. Hidden Tag
+definitions or values are therefore never needed to render the selector or image.
 
 Complete Backup is available only with the corresponding permission and current-password
 reauthentication. It includes password hashes, roles, grants, ACL, UI states, and audit so recovery
@@ -58,8 +71,13 @@ copy before its atomic replacement and then revokes all sessions.
 
 ## Publication
 
-The tracked worktree, Docker exclusion contract, production build, image filesystem, and history are
+The tracked worktree, Docker exclusion contract, production build, image filesystem, and image history are
 scanned for `.env`, credentials, database files, dumps, backups, generated reports, and real
 organization data. The locked dependency graph is audited during validation, and dead files or
 dependencies fail the hygiene gate. Public fixtures use fictional names, `example.test`, reserved
 phone numbers, and embedded assets. GHCR images contain only production code and local assets.
+
+Unit tests check literal email domains in test sources and screenshot fixtures. Failures identify
+the file without printing contact values. Contributors also review rendered examples, media
+metadata, and Git attribution. These conventions apply to published examples. Deployments can
+use their own contact domains.

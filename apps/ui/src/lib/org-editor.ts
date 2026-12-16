@@ -671,6 +671,38 @@ export const findOrgEditorEmployeeRowIndex = (
   return low;
 };
 
+export const buildViewDisplayUnits = (
+  units: readonly OrgEditorUnit[],
+  liveMemberships: ReadonlyMap<OrgEditorUnitId, EmployeeId[]>,
+  employees: ReadonlyMap<EmployeeId, Employee>,
+  excludedTagIds: readonly TagId[] = [],
+): OrgEditorUnit[] => {
+  const excludedTags = new Set(excludedTagIds);
+  const excludedEmployees = new Set<EmployeeId>();
+  if (excludedTags.size) {
+    for (const employee of employees.values()) {
+      if (employee.tags.some((tag) => tag.tagId && excludedTags.has(tag.tagId))) {
+        excludedEmployees.add(employee.id);
+      }
+    }
+  }
+  return units.map((unit) => {
+    const members = unit.liveFilter ? (liveMemberships.get(unit.id) ?? []) : unit.employeeIds;
+    if (excludedEmployees.size === 0) {
+      return members === unit.employeeIds ? unit : { ...unit, employeeIds: members };
+    }
+    return {
+      ...unit,
+      bossEmployeeId:
+        unit.bossEmployeeId && excludedEmployees.has(unit.bossEmployeeId)
+          ? null
+          : unit.bossEmployeeId,
+      employeeIds: members.filter((id) => !excludedEmployees.has(id)),
+      employeePositions: unit.employeePositions.filter((p) => !excludedEmployees.has(p.employeeId)),
+    };
+  });
+};
+
 export const createDefaultOrgEditorViewSettings = (): OrgEditorViewSettings => ({
   groupByTag: true,
   showTagCloud: true,

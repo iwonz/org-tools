@@ -55,6 +55,20 @@ const populatedStore = () => {
 };
 
 describe("OrgToolsState", () => {
+  test("loads provisioned Employees with redacted identities only in authorized projections", () => {
+    const { store } = populatedStore();
+    const state = store.createOrgToolsState();
+    const employee = state.organization.employees[0];
+    if (!employee) throw new Error("Missing employee");
+    Object.assign(employee, { firstName: "", lastName: "", username: null, email: null });
+    state.organization.employees.push({ ...employee, id: uuid(739) });
+    expect(() => parseOrgToolsState(state)).toThrow("invalid Employee");
+    store.loadOrgToolsState(state, null, null, "projection");
+    expect(store.createOrgToolsState().organization.employees).toHaveLength(2);
+    state.organization.employees[1] = { ...employee };
+    expect(() => parseOrgToolsState(state, "projection")).toThrow("duplicate Employee IDs");
+  });
+
   test("accepts exactly the six supported interface locales", () => {
     for (const locale of ["ar", "en", "es", "fr", "ru", "zh"] as const) {
       expect(parseOrgToolsState(createBlankOrgToolsState("system", locale)).ui.locale).toBe(locale);
@@ -85,6 +99,35 @@ describe("OrgToolsState", () => {
     });
     expect(Object.hasOwn(organization, "analytics")).toBe(false);
     expect(Object.hasOwn(store.createOrgToolsState().ui, "analytics")).toBe(false);
+    expect(store.createOrgToolsState().ui.editorImageExport).toEqual({
+      excludedTagIds: [],
+      hideStaffingSlots: false,
+    });
+  });
+
+  test("requires exact unique Editor image export preferences", () => {
+    const state = createBlankOrgToolsState();
+    const firstTagId = uuid(801);
+    const secondTagId = uuid(802);
+    state.ui.editorImageExport = {
+      excludedTagIds: [firstTagId, secondTagId],
+      hideStaffingSlots: true,
+    };
+    expect(parseOrgToolsState(state).ui.editorImageExport).toEqual(state.ui.editorImageExport);
+
+    const missing = structuredClone(state) as unknown as { ui: Record<string, unknown> };
+    delete missing.ui.editorImageExport;
+    expect(() => parseOrgToolsState(missing)).toThrow("invalid durable UI state");
+
+    const duplicate = structuredClone(state);
+    duplicate.ui.editorImageExport.excludedTagIds = [firstTagId, firstTagId];
+    expect(() => parseOrgToolsState(duplicate)).toThrow("invalid durable UI state");
+
+    const extra = structuredClone(state) as unknown as {
+      ui: { editorImageExport: Record<string, unknown> };
+    };
+    extra.ui.editorImageExport.legacy = true;
+    expect(() => parseOrgToolsState(extra)).toThrow("invalid durable UI state");
   });
 
   test("rejects removed Analytics state and active-tab values", () => {
@@ -554,6 +597,47 @@ describe("OrgToolsState", () => {
     store.deleteOrgView(customViewId);
     expect(store.activeOrgViewId).toBe(systemViewId);
     expect(store.orgViewList).toHaveLength(1);
+  });
+
+  test("keeps an Employee global while clearing assignments only in the selected View", () => {
+    const { employeeId, store, unitId } = populatedStore();
+    const systemViewId = store.systemOrgViewId;
+    const customViewId = store.createOrgView("Unassigned scenario", {
+      type: "copy",
+      viewId: systemViewId,
+    });
+    const copiedUnit = store.orgEditor.units[0];
+    if (!copiedUnit) throw new Error("Expected a copied Unit.");
+    store.orgEditor.clearHistory();
+
+    store.updateEmployee(employeeId, employeeFields(), [], customViewId);
+
+    expect(store.organizationEmployees.some((employee) => employee.id === employeeId)).toBe(true);
+    expect(store.mainOrgEditor.units.find((unit) => unit.id === unitId)?.employeeIds).toContain(
+      employeeId,
+    );
+    expect(store.orgEditor.units[0]?.employeeIds).not.toContain(employeeId);
+    expect(store.orgEditor.canUndo).toBe(true);
+
+    store.orgEditor.undo();
+    expect(store.orgEditor.units[0]?.employeeIds).toContain(employeeId);
+    store.orgEditor.redo();
+    expect(store.orgEditor.units[0]?.employeeIds).not.toContain(employeeId);
+
+    const persisted = parseOrgToolsState(store.createOrgToolsState());
+    expect(persisted.organization.employees.some((employee) => employee.id === employeeId)).toBe(
+      true,
+    );
+    expect(
+      persisted.organization.views
+        .find((view) => view.id === systemViewId)
+        ?.structure.units[0]?.employeeIds.includes(employeeId),
+    ).toBe(true);
+    expect(
+      persisted.organization.views
+        .find((view) => view.id === customViewId)
+        ?.structure.units[0]?.employeeIds.includes(employeeId),
+    ).toBe(false);
   });
 
   test("keeps View UI isolated and restores the active View", () => {

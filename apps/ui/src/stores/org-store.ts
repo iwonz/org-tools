@@ -12,6 +12,7 @@ import type {
   EmployeeTagAssignment,
   EmployeeTagDefinition,
   OrganizationEmployee,
+  OrgEditorImageExportPreferences,
   OrgToolsState,
   TagId,
   UiActiveTab,
@@ -54,6 +55,7 @@ import {
 import { hasEmployeeLiveFilterCriteria } from "@/lib/live-unit-filter";
 import {
   buildOrgEditorUnitTagSummary,
+  buildViewDisplayUnits,
   getOrgEditorUnitDescendantIds,
   getOrgEditorUnitTagFooterHeight,
   getOrgEditorUnitWidth,
@@ -66,7 +68,7 @@ import {
 } from "@/lib/org-file";
 import { normalizeSearchValue } from "@/lib/search-index";
 import { collectUsedEmployeeTagColors } from "@/lib/tag-color";
-import { moveCatalogTag } from "@/lib/tag-order";
+import { moveCatalogTags } from "@/lib/tag-order";
 import type {
   ExportFieldDropPlacement,
   ExportJsonEmployeeFieldKey,
@@ -149,6 +151,10 @@ export class OrgStore {
   };
   employeesUi = { filters: createEmptyEmployeeFiltersState(), query: "" };
   editorUi = { searchOpen: false, searchQuery: "" };
+  editorImageExportPreferences: OrgEditorImageExportPreferences = {
+    excludedTagIds: [],
+    hideStaffingSlots: false,
+  };
   calendarUi = {
     monthIndex: new Date().getMonth(),
     year: new Date().getFullYear(),
@@ -185,6 +191,7 @@ export class OrgStore {
         unitsUi: observable.ref,
         employeesUi: observable.ref,
         editorUi: observable.ref,
+        editorImageExportPreferences: observable.ref,
         calendarUi: observable.ref,
         downloadUi: observable.ref,
         exportSession: observable.ref,
@@ -244,6 +251,7 @@ export class OrgStore {
       this.unitsUi,
       this.employeesUi,
       this.editorUi,
+      this.editorImageExportPreferences,
       this.calendarUi,
       this.downloadUi,
       this.exportSession.tabMode,
@@ -369,15 +377,20 @@ export class OrgStore {
     return this.exportSession.excludedEmployeeIds;
   }
 
+  private stateScope: "complete" | "projection" = "complete";
+
   loadOrgToolsState(
     state: OrgToolsState,
     sourceFileName: string | null,
     sourceFileSizeBytes: number | null,
+    scope: "complete" | "projection" = "complete",
   ): void {
-    this.applyOrgToolsState(parseOrgToolsState(state), sourceFileName, sourceFileSizeBytes);
+    this.applyOrgToolsState(parseOrgToolsState(state, scope), sourceFileName, sourceFileSizeBytes);
+    this.stateScope = scope;
   }
 
   createBlankState(): void {
+    this.stateScope = "complete";
     this.applyOrgToolsState(createBlankOrgToolsState("system", this.locale), null, null);
   }
 
@@ -408,16 +421,14 @@ export class OrgStore {
         );
         editor.synchronizeLiveResolution(result.liveEmployeeIdsByUnitId);
         const tagOrder = state.organization.tags.map((tag) => tag.id);
-        for (const unit of editor.units) {
-          const displayUnit =
-            unit.liveFilter === null
-              ? unit
-              : {
-                  ...unit,
-                  employeeIds: result.liveEmployeeIdsByUnitId.get(unit.id) ?? [],
-                };
+        for (const unit of buildViewDisplayUnits(
+          editor.units,
+          result.liveEmployeeIdsByUnitId,
+          result.structure.indexes.employeesById,
+          editor.settings.excludedEmployeeTagIds,
+        )) {
           const summary = buildOrgEditorUnitTagSummary(
-            displayUnit,
+            unit,
             result.structure.indexes.employeesById,
             tagOrder,
           );
@@ -468,6 +479,7 @@ export class OrgStore {
         searchOpen: state.ui.editor.searchOpen,
         searchQuery: state.ui.editor.searchQuery,
       };
+      this.editorImageExportPreferences = structuredClone(state.ui.editorImageExport);
       this.calendarUi = { ...state.ui.calendar };
       this.downloadUi = {
         employeeFilters: structuredClone(state.ui.download.employeeFilters),
@@ -513,6 +525,27 @@ export class OrgStore {
     this.editorUi = { ...this.editorUi, ...next };
   }
 
+  setEditorImageExportPreferences(next: Partial<OrgEditorImageExportPreferences>): void {
+    const excludedTagIdSet = new Set(
+      next.excludedTagIds ?? this.editorImageExportPreferences.excludedTagIds,
+    );
+    const excludedTagIds = this.tagDefinitions
+      .map((tag) => tag.id)
+      .filter((tagId) => excludedTagIdSet.has(tagId));
+    const hideStaffingSlots =
+      next.hideStaffingSlots ?? this.editorImageExportPreferences.hideStaffingSlots;
+    if (
+      hideStaffingSlots === this.editorImageExportPreferences.hideStaffingSlots &&
+      excludedTagIds.length === this.editorImageExportPreferences.excludedTagIds.length &&
+      excludedTagIds.every(
+        (tagId, index) => tagId === this.editorImageExportPreferences.excludedTagIds[index],
+      )
+    ) {
+      return;
+    }
+    this.editorImageExportPreferences = { excludedTagIds, hideStaffingSlots };
+  }
+
   setCalendarUi(next: Partial<typeof this.calendarUi>): void {
     this.calendarUi = { ...this.calendarUi, ...next };
   }
@@ -546,13 +579,14 @@ export class OrgStore {
     );
     editor.synchronizeLiveResolution(result.liveEmployeeIdsByUnitId);
     const tagOrder = this.tagDefinitions.map((tag) => tag.id);
-    for (const unit of editor.units) {
-      const displayUnit =
-        unit.liveFilter === null
-          ? unit
-          : { ...unit, employeeIds: result.liveEmployeeIdsByUnitId.get(unit.id) ?? [] };
+    for (const unit of buildViewDisplayUnits(
+      editor.units,
+      result.liveEmployeeIdsByUnitId,
+      result.structure.indexes.employeesById,
+      editor.settings.excludedEmployeeTagIds,
+    )) {
       const summary = buildOrgEditorUnitTagSummary(
-        displayUnit,
+        unit,
         result.structure.indexes.employeesById,
         tagOrder,
       );
@@ -1435,7 +1469,11 @@ export class OrgStore {
   }
 
   moveTag(sourceId: TagId, targetId: TagId, placement: "before" | "after"): void {
-    const next = moveCatalogTag(this.tagDefinitions, sourceId, targetId, placement);
+    this.moveTags([sourceId], targetId, placement);
+  }
+
+  moveTags(sourceIds: readonly TagId[], targetId: TagId, placement: "before" | "after"): void {
+    const next = moveCatalogTags(this.tagDefinitions, sourceIds, targetId, placement);
     if (next === this.tagDefinitions) return;
     this.tagDefinitions = [...next];
     this.rebuildMainModel();
@@ -1488,6 +1526,15 @@ export class OrgStore {
       selectedFilters: clear(this.downloadUi.selectedFilters),
     };
     this.orgViews.forEachEditor((editor, viewId) => {
+      if (editor.settings.excludedEmployeeTagIds?.includes(tagId)) {
+        editor.settings = {
+          ...editor.settings,
+          excludedEmployeeTagIds: editor.settings.excludedEmployeeTagIds.filter(
+            (id) => id !== tagId,
+          ),
+        };
+        this.orgViews.markViewDocumentChanged(viewId);
+      }
       const nextUnits = editor.units.map((unit) => {
         const staffingSlots = unit.staffingSlots.map((position) => ({
           ...position,
@@ -1529,10 +1576,13 @@ export class OrgStore {
   }
 
   createOrgToolsState(): OrgToolsState {
-    return parseOrgToolsState({
-      organization: this.createOrganizationState(),
-      ui: this.createDurableUiState(),
-    });
+    return parseOrgToolsState(
+      {
+        organization: this.createOrganizationState(),
+        ui: this.createDurableUiState(),
+      },
+      this.stateScope,
+    );
   }
 
   createOrganizationState(): OrgToolsState["organization"] {
@@ -1608,6 +1658,7 @@ export class OrgStore {
         activeViewId: this.activeOrgViewId,
         views: this.orgViews.createUiState(),
       },
+      editorImageExport: structuredClone(this.editorImageExportPreferences),
       employees: structuredClone(this.employeesUi),
       expandedUnitIds: [...this.expandedUnitIds],
       locale: this.locale,
@@ -1631,6 +1682,7 @@ export class OrgStore {
       this.unitsUi = structuredClone(ui.units);
       this.employeesUi = structuredClone(ui.employees);
       this.editorUi = { searchOpen: ui.editor.searchOpen, searchQuery: ui.editor.searchQuery };
+      this.editorImageExportPreferences = structuredClone(ui.editorImageExport);
       this.calendarUi = { ...ui.calendar };
       this.downloadUi = {
         employeeFilters: structuredClone(ui.download.employeeFilters),

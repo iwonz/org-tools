@@ -17,6 +17,7 @@ import {
   stabilizeForScreenshot,
   syntheticStatePath,
 } from "./helpers.js";
+import { createScreenshotSelection } from "./screenshot-selection.js";
 
 type ScreenshotScenario = {
   capabilities: string[];
@@ -32,6 +33,10 @@ const screenshotsDirectory = fileURLToPath(new URL("../../../docs/screenshots", 
 const manifestPath = fileURLToPath(new URL("../../../docs/screenshot-demo.json", import.meta.url));
 const screenshotManifest = JSON.parse(await readFile(manifestPath, "utf8")) as ScreenshotScenario[];
 const scenariosById = new Map(screenshotManifest.map((scenario) => [scenario.id, scenario]));
+const selectedScenarioIds = createScreenshotSelection(screenshotManifest, {
+  ids: process.env.ORG_TOOLS_SCREENSHOT_IDS,
+  modules: process.env.ORG_TOOLS_SCREENSHOT_MODULES,
+});
 const screenshotStabilityDirectory = fileURLToPath(
   new URL("../../../test-results/screenshot-stability", import.meta.url),
 );
@@ -49,6 +54,7 @@ function screenshotPath(id: string): string {
 }
 
 async function capture(page: Page, id: string, options: { stabilized?: boolean } = {}) {
+  if (!selectedScenarioIds.has(id)) return;
   if (!options.stabilized) await stabilizeForScreenshot(page);
   const rasterNoiseRegions = await page
     .locator("[data-screenshot-raster-noise]")
@@ -103,6 +109,8 @@ async function capture(page: Page, id: string, options: { stabilized?: boolean }
   }
   await writeFile(path, screenshot);
 }
+
+const hasSelectedScenario = (ids: string[]) => ids.some((id) => selectedScenarioIds.has(id));
 
 async function decodeScreenshot(screenshot: Buffer) {
   const pixels = await sharp(screenshot)
@@ -197,6 +205,17 @@ test.afterAll(async () => {
 });
 
 test("captures sign-in and Administration", async ({ page }) => {
+  test.skip(
+    !hasSelectedScenario([
+      "authentication-login",
+      "administration-users",
+      "administration-roles",
+      "administration-access",
+      "administration-audit",
+      "administration-backup",
+    ]),
+    "No selected screenshot belongs to this workflow.",
+  );
   await page.route("**/api/session", (route) =>
     route.fulfill({
       body: JSON.stringify({ error: { code: "unauthenticated" } }),
@@ -205,10 +224,27 @@ test("captures sign-in and Administration", async ({ page }) => {
     }),
   );
   await page.route("**/api/auth/status", (route) =>
-    route.fulfill({ body: JSON.stringify({ kind: "login" }), contentType: "application/json" }),
+    route.fulfill({
+      body: JSON.stringify({
+        kind: "login",
+        manual: false,
+        approval: true,
+        providers: [
+          { id: "00000000-0000-4000-8000-000000000011", name: "Authentik", preset: "authentik" },
+          { id: "00000000-0000-4000-8000-000000000012", name: "Authelia", preset: "authelia" },
+          { id: "00000000-0000-4000-8000-000000000013", name: "Logto", preset: "logto" },
+        ],
+      }),
+      contentType: "application/json",
+    }),
   );
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await expect(page.locator('[data-demo-id="login-form"]')).toBeVisible();
+  const logos = page.locator('[data-demo-id="login-form"] img');
+  await expect(logos).toHaveCount(3);
+  await logos.evaluateAll((images) =>
+    Promise.all(images.map((image) => (image as HTMLImageElement).decode())),
+  );
   await capture(page, "authentication-login");
 
   await page.unroute("**/api/session");
@@ -256,6 +292,10 @@ test("captures sign-in and Administration", async ({ page }) => {
 });
 
 test("captures both themes and multilingual language states", async ({ page }) => {
+  test.skip(
+    !hasSelectedScenario(["theme-light-shell", "theme", "language", "language-arabic-rtl"]),
+    "No selected screenshot belongs to this workflow.",
+  );
   await openSyntheticState(page);
   await page.locator('[data-demo-id="sidebar-toggle"]').click();
   await expect(page.locator('[data-demo-id="app-sidebar"]')).toHaveAttribute(
@@ -287,6 +327,10 @@ test("captures both themes and multilingual language states", async ({ page }) =
 });
 
 test("captures Team browsing, creation, Live rules, and editing", async ({ page }) => {
+  test.skip(
+    !hasSelectedScenario(["teams", "teams-create-manual", "teams-create-live", "teams-edit"]),
+    "No selected screenshot belongs to this workflow.",
+  );
   await openSyntheticTab(page, "Units");
   let productUnit = page
     .locator('[data-demo-id="unit-tree-item"]')
@@ -322,6 +366,14 @@ test("captures Team browsing, creation, Live rules, and editing", async ({ page 
 });
 
 test("captures the complete Employee workflow", async ({ page }) => {
+  test.skip(
+    !hasSelectedScenario(
+      screenshotManifest
+        .filter((scenario) => scenario.module === "employees")
+        .map((scenario) => scenario.id),
+    ),
+    "No selected screenshot belongs to this workflow.",
+  );
   await openSyntheticTab(page, "Employees");
   await expect(page.locator('[data-demo-id="employees-list"]')).toContainText("Avery Stone");
   await capture(page, "employees");
@@ -448,6 +500,14 @@ test("captures the complete Employee workflow", async ({ page }) => {
 });
 
 test("captures Editor navigation, commands, and export tooling", async ({ page }) => {
+  test.skip(
+    !hasSelectedScenario(
+      screenshotManifest
+        .filter((scenario) => scenario.module === "editor")
+        .map((scenario) => scenario.id),
+    ),
+    "No selected screenshot belongs to this workflow.",
+  );
   await openSyntheticState(page);
   await expect(page.locator('[data-demo-id="org-editor-canvas"]')).toBeVisible();
   const selectedAnnotation = page.locator(
@@ -656,8 +716,29 @@ test("captures Editor navigation, commands, and export tooling", async ({ page }
   await expect(
     page.locator('[data-demo-id="org-editor-image-export-subject-options"]'),
   ).toContainText("Jordan Reed");
-  await capture(page, "editor-image-export");
   await page.keyboard.press("Escape");
+  const tagVisibilityTrigger = viewImageDialog.locator(
+    '[data-demo-id="org-editor-image-tag-visibility-trigger"]',
+  );
+  await tagVisibilityTrigger.click();
+  await page.locator('[data-demo-id="org-editor-image-tag-deselect-all"]').click();
+  await page
+    .locator('[data-demo-id="org-editor-image-tag-options"]')
+    .getByText("Design", { exact: true })
+    .click();
+  const tagVisibilityPopover = page.locator(
+    '[data-demo-id="org-editor-image-tag-visibility-popover"]',
+  );
+  await viewImageDialog.locator('[data-slot="dialog-header"]').click({ position: { x: 8, y: 8 } });
+  await expect(tagVisibilityPopover).toBeHidden();
+  await stabilizeForScreenshot(page);
+  await tagVisibilityTrigger.click();
+  await page.mouse.move(1, 1);
+  await expect(tagVisibilityPopover).toBeVisible();
+  await capture(page, "editor-image-export", { stabilized: true });
+  await viewImageDialog.locator('[data-slot="dialog-header"]').click({ position: { x: 8, y: 8 } });
+  await expect(tagVisibilityPopover).toBeHidden();
+  await expect(viewImageDialog).toBeVisible();
   await viewImageDialog.locator('[data-slot="dialog-body"]').evaluate((element) => {
     element.scrollTop = element.scrollHeight;
   });
@@ -679,6 +760,14 @@ test("captures Editor navigation, commands, and export tooling", async ({ page }
 });
 
 test("captures Calendar overview, day details, and dated-tag history", async ({ page }) => {
+  test.skip(
+    !hasSelectedScenario(
+      screenshotManifest
+        .filter((scenario) => scenario.module === "calendar")
+        .map((scenario) => scenario.id),
+    ),
+    "No selected screenshot belongs to this workflow.",
+  );
   await openSyntheticTab(page, "Calendar");
   await expect(page.locator('[data-demo-id="calendar-weekdays"]')).toBeVisible();
   await capture(page, "calendar");
@@ -697,6 +786,14 @@ test("captures Calendar overview, day details, and dated-tag history", async ({ 
 });
 
 test("captures source selection and every data Download format", async ({ page }) => {
+  test.skip(
+    !hasSelectedScenario(
+      screenshotManifest
+        .filter((scenario) => scenario.module === "download")
+        .map((scenario) => scenario.id),
+    ),
+    "No selected screenshot belongs to this workflow.",
+  );
   await openSyntheticTab(page, "Download");
   await page
     .getByRole("button", { name: "Add Unit Employees to download", exact: true })

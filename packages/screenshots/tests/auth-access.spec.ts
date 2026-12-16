@@ -10,6 +10,7 @@ import {
   authenticateSuperAdministrator,
   configuredOrigin,
   mutationHeaders,
+  openAdministration,
   replaceWithSyntheticState,
   testAdministrator,
 } from "./helpers.js";
@@ -63,6 +64,56 @@ const readAdmin = async (page: Page): Promise<AdminData> => {
   return (await response.json()) as AdminData;
 };
 
+test("@core @regression @authentication retains a successful sign-in for 31 days", async ({
+  page,
+}) => {
+  await authenticateSuperAdministrator(page);
+  const login = await page.request.post("/api/auth/login", {
+    data: testAdministrator,
+    headers: mutationHeaders(),
+  });
+
+  expect(login.ok(), await login.text()).toBe(true);
+  expect(login.headers()["set-cookie"]).toContain("Max-Age=2678400");
+
+  const sessionCookie = (await page.context().cookies()).find((cookie) =>
+    cookie.name.endsWith("id"),
+  );
+  expect(sessionCookie).toBeTruthy();
+  if (!sessionCookie) return;
+  const shortenedExpiry = Math.floor(Date.now() / 1_000) + 60 * 60;
+  await page.context().addCookies([
+    {
+      expires: shortenedExpiry,
+      httpOnly: true,
+      name: sessionCookie.name,
+      sameSite: "Strict",
+      url: configuredOrigin(),
+      value: sessionCookie.value,
+    },
+  ]);
+
+  const firstBootstrap = await page.request.get("/api/session");
+  expect(firstBootstrap.ok(), await firstBootstrap.text()).toBe(true);
+  const firstRenewal = firstBootstrap.headers()["set-cookie"] ?? "";
+  expect(firstRenewal).toContain(`${sessionCookie.name}=${sessionCookie.value}`);
+  const firstRemaining = Number(/Max-Age=(\d+)/u.exec(firstRenewal)?.[1]);
+  expect(firstRemaining).toBeGreaterThan(31 * 24 * 60 * 60 - 60);
+  expect(firstRemaining).toBeLessThanOrEqual(31 * 24 * 60 * 60);
+
+  const renewedCookie = (await page.context().cookies()).find(
+    (cookie) => cookie.name === sessionCookie.name,
+  );
+  expect(renewedCookie?.expires ?? 0).toBeGreaterThan(shortenedExpiry);
+
+  await page.waitForTimeout(1_100);
+  const secondBootstrap = await page.request.get("/api/session");
+  expect(secondBootstrap.ok(), await secondBootstrap.text()).toBe(true);
+  const secondRenewal = secondBootstrap.headers()["set-cookie"] ?? "";
+  const secondRemaining = Number(/Max-Age=(\d+)/u.exec(secondRenewal)?.[1]);
+  expect(secondRemaining).toBeLessThan(firstRemaining);
+});
+
 const adminCommand = async <T extends object>(page: Page, value: T) => {
   const session = await authenticateSuperAdministrator(page);
   const response = await page.request.post("/api/admin", {
@@ -72,6 +123,196 @@ const adminCommand = async <T extends object>(page: Page, value: T) => {
   expect(response.ok(), await response.text()).toBe(true);
   return (await response.json()) as { temporaryPassword?: string };
 };
+
+test("@regression @authentication reviews password signup and manages OIDC without exposing secrets", async ({
+  browser,
+  page,
+}) => {
+  test.setTimeout(180000);
+  await replaceWithSyntheticState(page);
+  const session = await authenticateSuperAdministrator(page);
+  const backup = await page.request.post("/api/backup", {
+    headers: mutationHeaders(session.csrfToken),
+    data: {
+      action: "create",
+      currentPassword: testAdministrator.password,
+      passphrase: backupPassphrase,
+    },
+  });
+  expect(backup.ok()).toBe(true);
+  const baseline = (await backup.body()).toString("base64");
+  const context = await browser.newContext({ baseURL: configuredOrigin(), locale: "en-US" });
+  const applicant = await context.newPage();
+  const email = "taylor.signup@example.test";
+  const password = "Example registration password 2026";
+  const register = (address: string) =>
+    applicant.request.post("/api/auth/register", {
+      headers: mutationHeaders(),
+      data: { email: address, firstName: "Taylor", lastName: "Lake", password },
+    });
+  const login = (address: string) =>
+    applicant.request.post("/api/auth/login", {
+      headers: mutationHeaders(),
+      data: { email: address, password },
+    });
+  try {
+    expect((await register(email)).ok()).toBe(false);
+    expect(await readAdmin(page)).toMatchObject({
+      enrollment: { manual: false, approval: true, providers: [], requests: [] },
+    });
+    await openAdministration(page);
+    const tab = page.getByRole("tab", { name: "Registration" });
+    await tab.click();
+    const panel = page.getByRole("tabpanel", { name: "Registration" });
+    const manual = panel.getByRole("checkbox", { name: "Allow password registration" });
+    await expect(manual).not.toBeChecked();
+    await manual.click();
+    await panel.getByRole("button", { name: "Save", exact: true }).click();
+    await expect
+      .poll(async () => (await (await applicant.request.get("/api/auth/status")).json()).manual)
+      .toBe(true);
+    await panel.getByRole("button", { name: "Add OIDC provider" }).click();
+    const form = page.getByRole("dialog").locator("form");
+    const redirect = await form.getByLabel("Redirect URI").inputValue();
+    expect(redirect).toMatch(/\/oidc\/callback\/[0-9a-f-]{36}$/u);
+    for (const [product, clue] of [
+      ["Authentik", "strict redirect URI"],
+      ["Authelia", "response_modes"],
+      ["Logto", "ES384"],
+      ["Auth0", "Allowed Callback URLs"],
+      ["Custom OIDC", "HTTPS issuer"],
+      ["Keycloak", "Standard flow"],
+    ] as const) {
+      await form.getByRole("button", { name: product, exact: true }).click();
+      await expect(form).toContainText(clue);
+      await expect(form.getByLabel("Redirect URI")).toHaveValue(redirect);
+    }
+    await expect(form.getByLabel("Groups claim")).toHaveCount(0);
+    await expect(form.getByLabel("Additional scopes")).toHaveValue("");
+    await expect(form).toContainText("New users start as Employees.");
+    await form.getByLabel("Name", { exact: true }).fill("Example identity");
+    await form.getByLabel("Issuer URL").fill("https://id.example.test");
+    await form.getByLabel("Client ID").fill("example-client");
+    const secret = crypto.randomUUID();
+    await form.getByLabel("Client secret").fill(secret);
+    await form.getByRole("checkbox", { name: "Enable provider" }).click();
+    await form.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(form).toHaveCount(0);
+    const settings = async () => (await (await page.request.get("/api/admin")).json()).enrollment;
+    const saved = await settings();
+    expect(JSON.stringify(saved)).not.toContain(secret);
+    expect(saved.providers[0]).toMatchObject({ hasSecret: true, preset: "keycloak", redirect });
+    expect(saved.providers[0]).not.toHaveProperty("rules");
+    expect(saved.providers[0]).not.toHaveProperty("fallback");
+    await panel.getByRole("button", { name: "Edit", exact: true }).click();
+    await expect(form.getByLabel("Client secret")).toHaveValue("");
+    await form.getByLabel("Additional scopes").fill("profile");
+    await form.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(form).toHaveCount(0);
+    const updated = await settings();
+    expect(updated.providers[0]).toMatchObject({
+      hasSecret: true,
+      scopes: "profile",
+      enabled: true,
+    });
+    const options = await (await applicant.request.get("/api/auth/status")).json();
+    expect(options.providers).toEqual([
+      { id: saved.providers[0].id, name: "Example identity", preset: "keycloak" },
+    ]);
+    await applicant.goto("/");
+    await expect(
+      applicant.getByRole("button", { name: "Continue with Example identity" }),
+    ).toBeVisible();
+    await applicant.getByRole("button", { name: "Register", exact: true }).click();
+    await applicant.getByLabel("First name").fill("Taylor");
+    await applicant.getByLabel("Last name").fill("Lake");
+    await applicant.getByLabel("Email", { exact: true }).fill(email);
+    await applicant.getByLabel("Password", { exact: true }).fill(password);
+    await applicant.getByRole("button", { name: "Register", exact: true }).click();
+    await expect(applicant.getByText(/Registration awaits approval/)).toBeVisible();
+    expect((await login(email)).ok()).toBe(false);
+    expect((await applicant.request.get("/api/session")).status()).toBe(401);
+    expect((await register(email)).status()).toBe(202);
+    const pending = await settings();
+    expect(pending.requests).toHaveLength(1);
+    expect(pending.requests[0]).not.toHaveProperty("password_hash");
+    expect((await readAdmin(page)).accounts.some((a) => a.email === email)).toBe(false);
+    await page.reload();
+    await openAdministration(page);
+    await tab.click();
+    await panel.getByRole("button", { name: "Approve", exact: true }).click();
+    await expect(panel.getByText("No pending registrations")).toBeVisible();
+    expect((await login(email)).ok()).toBe(true);
+    const bootstrap = await (await applicant.request.get("/api/session")).json();
+    expect(bootstrap.account.roleSystemKey).toBe("employee");
+    const card = bootstrap.projection.employees.find(
+      (employee: { id: string }) => employee.id === bootstrap.account.employeeId,
+    );
+    expect(card).toMatchObject({ firstName: "Taylor", lastName: "Lake" });
+    expect(card).not.toHaveProperty("email");
+    const identities = (await (await page.request.get("/api/admin")).json()).employees;
+    expect(identities).toContainEqual(
+      expect.objectContaining({ id: bootstrap.account.employeeId, normalized_email: email }),
+    );
+    const denied = await applicant.request.post("/api/admin", {
+      headers: mutationHeaders(bootstrap.csrfToken),
+      data: { type: "registration.policy", manual: true, approval: false },
+    });
+    expect(denied.status()).toBe(404);
+    expect(
+      (
+        await applicant.request.post("/api/auth/methods", {
+          headers: mutationHeaders(),
+          data: { action: "disconnect", id: saved.providers[0].id, password },
+        })
+      ).status(),
+    ).toBe(403);
+    const methods = await (await applicant.request.get("/api/auth/methods")).json();
+    expect(methods.methods).toEqual([{ ...options.providers[0], connected: false, enabled: true }]);
+    await applicant.reload({ waitUntil: "domcontentloaded" });
+    await applicant.locator('[data-demo-id="account-menu"]').click();
+    await applicant.getByRole("button", { name: "Sign-in methods" }).click();
+    const methodsDialog = applicant.getByRole("dialog", { name: "Sign-in methods" });
+    await expect(methodsDialog).toContainText(email);
+    await methodsDialog.getByRole("button", { name: "Connect", exact: true }).click();
+    await expect(methodsDialog).toContainText("Example identity");
+    await methodsDialog.getByLabel("Current password").fill("Incorrect password for testing");
+    await methodsDialog.getByRole("button", { name: "Continue" }).click();
+    await expect(methodsDialog.getByRole("alert")).toHaveText("Check your password and try again.");
+    await applicant.keyboard.press("Escape");
+    const rejected = "rejected.signup@example.test";
+    await register(rejected);
+    const next = await settings();
+    await adminCommand(page, {
+      type: "registration.decide",
+      id: next.requests[0].id,
+      approve: false,
+    });
+    expect((await login(rejected)).ok()).toBe(false);
+    await adminCommand(page, { type: "registration.policy", manual: true, approval: false });
+    const instant = "instant.signup@example.test";
+    expect((await register(instant)).status()).toBe(202);
+    expect((await login(instant)).ok()).toBe(true);
+    await adminCommand(page, { type: "registration.policy", manual: false, approval: true });
+    expect((await register("closed@example.test")).ok()).toBe(false);
+    expect((await login(instant)).ok()).toBe(true);
+  } finally {
+    await context.close();
+    const current = await authenticateSuperAdministrator(page);
+    const request = page.context().request;
+    await page.close();
+    const restored = await request.post("/api/backup", {
+      headers: mutationHeaders(current.csrfToken),
+      data: {
+        action: "restore",
+        currentPassword: testAdministrator.password,
+        passphrase: backupPassphrase,
+        fileBase64: baseline,
+      },
+    });
+    expect(restored.ok(), await restored.text()).toBe(true);
+  }
+});
 
 const createAccount = async (
   page: Page,
@@ -114,7 +355,7 @@ const loginAndChangeTemporaryPassword = async (
   return page;
 };
 
-test("enforces roles, scopes, ACL projections, and Administration isolation", async ({
+test("@core @regression @access enforces roles, scopes, ACL projections, and Administration isolation", async ({
   browser,
   page,
 }, testInfo) => {
@@ -404,6 +645,14 @@ test("enforces roles, scopes, ACL projections, and Administration isolation", as
     expect((await fullProjectionResponse).ok()).toBe(true);
     await expect(subjectTrigger).toContainText("Jordan Reed");
     await expect(viewPreview).toBeVisible();
+    const subjectTagTrigger = imageDialog.locator(
+      '[data-demo-id="org-editor-image-tag-visibility-trigger"]',
+    );
+    await subjectTagTrigger.click();
+    const subjectTagOptions = page.locator('[data-demo-id="org-editor-image-tag-options"]');
+    await expect(subjectTagOptions).not.toContainText("Content");
+    await expect(subjectTagOptions).toContainText("Design");
+    await page.keyboard.press("Escape");
     await expect(imageDialog.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
     const adminAfterExport = (await (await page.request.get("/api/session")).json()) as Bootstrap;
     expect(adminAfterExport.account.email).toBe(testAdministrator.email);

@@ -33,7 +33,7 @@ const hydrateState = (bootstrap: SessionBootstrap): OrgToolsState => {
     views,
   };
   try {
-    return parseOrgToolsState({ organization, ui: bootstrap.ui });
+    return parseOrgToolsState({ organization, ui: bootstrap.ui }, "projection");
   } catch {
     const ui = {
       ...blank.ui,
@@ -41,7 +41,7 @@ const hydrateState = (bootstrap: SessionBootstrap): OrgToolsState => {
       sidebarCollapsed: bootstrap.ui.sidebarCollapsed,
       theme: bootstrap.ui.theme,
     };
-    return parseOrgToolsState({ organization, ui });
+    return parseOrgToolsState({ organization, ui }, "projection");
   }
 };
 
@@ -115,7 +115,7 @@ export const AuthenticatedStateController = observer(function AuthenticatedState
       installAuthorizedTemplateValues(bootstrap.projection.employees);
       const state = hydrateState(bootstrap);
       applyingRef.current = true;
-      store.loadOrgToolsState(state, null, null);
+      store.loadOrgToolsState(state, null, null, "projection");
       store.resetChangeTracking();
       committedOrganizationJsonByStore.set(store, JSON.stringify(state.organization));
       organizationSequenceRef.current = store.organizationChangeSequence;

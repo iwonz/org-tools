@@ -4,6 +4,15 @@ Contributions must preserve the self-hosted privacy boundary, server-enforced ac
 synthetic public data, English engineering artifacts, six complete product catalogs, and accessible
 UI conventions.
 
+## Public contributions
+
+Org Tools is an independent, general-purpose open source project. Use fictional names,
+`example.test` email addresses, and reserved `555-01xx` phone numbers. Keep private affiliations,
+internal domains, aliases, and identifiers out of examples, tests, docs, and review discussions.
+Keep licenses, credits, and the names of supported integrations accurate. Check screenshots and
+their metadata before publishing. Review your Git author and committer details and use a public
+handle and your host's no-reply email address to protect your contact information.
+
 ## Prepare
 
 1. Install Docker and Git.
@@ -29,6 +38,7 @@ Run through the toolbox:
 ./bin/org-tools run pnpm lint
 ./bin/org-tools run pnpm typecheck
 ./bin/org-tools run pnpm test:unit
+./bin/org-tools run pnpm architecture:check
 ./bin/org-tools run pnpm hygiene:dead-code
 ./bin/org-tools run pnpm security:audit
 ./bin/org-tools-dev-check
@@ -39,13 +49,15 @@ Run through the toolbox:
 ./bin/org-tools run pnpm spec:validate
 ```
 
-Also test migrations from empty PostgreSQL, restart, Backup/Restore, the non-root production image,
-and external bind persistence. Generate the 56 PNG gallery twice, compare SHA-256, and inspect every
-frame. Sync and archive OpenSpec before integration.
+Changed selects migrations, restart, affected browser domains, screenshots, and image inspection
+from the actual diff. Use `./bin/org-tools validate full` for validation infrastructure and release
+work. Full tests empty PostgreSQL and restart, the non-root production image, all browser scenarios,
+and both 56-PNG passes. Sync and archive OpenSpec before integration.
 
 ## Publish
 
-Merge the completed branch into fresh `main` and push without rewriting history. Release Please
+Merge the completed branch into fresh `main` and push without rewriting history. Confirm the
+expected workflows started; ordinary delivery does not wait for their completion. Release Please
 creates the SemVer release PR. Approve the CI workflow held for that bot-created PR, review its
 version and `CHANGELOG.md`, and merge it only when that version is intended for publication. Release
 Please then creates the tag and GitHub Release and explicitly dispatches the container workflow for
