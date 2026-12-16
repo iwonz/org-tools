@@ -37,7 +37,14 @@ describe("development image reuse", () => {
         join(home, "docker"),
         `#!/bin/sh
 case "$*" in
+  "image inspect"*"@sha256:"*) exit 1 ;;
   "image inspect"*) echo "$3"; test "$CACHE" = hit ;;
+  *"config --images prepare") echo "public.ecr.aws/docker/library/alpine:3@sha256:${"a".repeat(64)}" ;;
+  *"config --images db") echo "public.ecr.aws/docker/library/postgres:18@sha256:${"b".repeat(64)}" ;;
+  "pull "*)
+    echo "$2" >&2
+    case "$2" in mirror.gcr.io/*) test "$MIRROR" = available ;; *) exit 1 ;; esac ;;
+  *" up "*) echo "$ORG_TOOLS_ALPINE_REGISTRY $ORG_TOOLS_POSTGRES_REGISTRY $ORG_TOOLS_DEV_KEY $*" ;;
   *" build "*) echo "build $ORG_TOOLS_TOOLBOX_TARGET"; test "$CACHE" != broken ;;
   *) echo "$ORG_TOOLS_TOOLBOX_TARGET:$ORG_TOOLS_DEV_KEY $*" ;;
 esac
@@ -65,6 +72,18 @@ esac
       expect(run(["dev"], { CACHE: "broken" }).status).not.toBe(0);
       expect(run(["dev"], { CACHE: "broken" }).stdout).not.toContain(" up ");
       expect(run(["dev"], { ORG_TOOLS_COMPILER: "unknown" }).status).toBe(2);
+      const hosted = run(["dev", "-d"], { GITHUB_ACTIONS: "true", MIRROR: "available" });
+      expect(hosted.status, hosted.stderr).toBe(0);
+      expect(hosted.stdout).toContain("mirror.gcr.io/library mirror.gcr.io/library");
+      const attempts = hosted.stderr.trim().split("\n");
+      expect(attempts).toEqual(
+        [`alpine:3@sha256:${"a".repeat(64)}`, `postgres:18@sha256:${"b".repeat(64)}`].flatMap(
+          (ref) => [`public.ecr.aws/docker/library/${ref}`, `mirror.gcr.io/library/${ref}`],
+        ),
+      );
+      const unavailable = run(["dev"], { GITHUB_ACTIONS: "true", MIRROR: "missing" });
+      expect(unavailable.status).not.toBe(0);
+      expect(unavailable.stdout).not.toContain(" up ");
       expect(run(["dev-build"]).stdout).toContain("build toolbox");
       expect(run(["run", "--no-deps", "pnpm", "test:browser"]).stdout).toContain("browser:");
       expect(run(["down"]).stdout).not.toContain("--volumes");

@@ -165,7 +165,8 @@ only for installation and the architecture-specific Next cache only for producti
 
 The development and build stages use the same Node 26 image as the production runtime.
 Docker uses the built-in BuildKit frontend. Node, PostgreSQL and Alpine come from the Docker
-Official Images collection on Amazon ECR Public, including storage preparation and test cleanup. The
+Official Images collection on Amazon ECR Public. The hosted runtime can also fetch the same pinned
+Alpine and PostgreSQL indexes from the Google mirror, including the Alpine helper for test cleanup. The
 base stage uses npm to install the exact pnpm release declared in `package.json` with lifecycle
 scripts disabled. It verifies the version before installing the frozen workspace dependencies.
 The runtime starts from a fresh Node image and does not inherit the build stage's pnpm installation.

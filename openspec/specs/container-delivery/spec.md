@@ -277,3 +277,8 @@ credentials or direct Docker Hub pulls and MUST retain native platform and relea
 #### Scenario: Missing build input
 - **WHEN** a required image cannot be acquired or verified
 - **THEN** the affected check fails and publication cannot tag an incomplete index
+
+#### Scenario: Handle throttled runtime pulls
+- **WHEN** a hosted runner cannot pull a storage helper or database image from one source
+- **THEN** it tries another public source with the same pinned multi-platform digest
+- **AND** it prepares the images sequentially and fails before starting services if neither source works

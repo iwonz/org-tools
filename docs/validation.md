@@ -12,10 +12,13 @@ CI restores the Next compiler cache before Compose mounts development output. Th
 extract files with its normal permissions. Keys cover architecture, build recipe, lockfile and Next
 configuration.
 Docker production builds use a separate platform-scoped BuildKit cache.
-The runners pull Node, PostgreSQL and Alpine from `public.ecr.aws/docker/library`. Buildx uses
-`mirror.gcr.io` for BuildKit and the release SBOM scanner. These public pulls require no Docker
-Hub credentials. The publisher authenticates separately to GHCR. An unavailable image fails
-its job and prevents publication of an incomplete index.
+The runners pull Node from `public.ecr.aws/docker/library`. Before starting a runtime, GitHub
+Actions resolves Alpine and PostgreSQL sequentially, reusing cached images or pulling from
+ECR Public with `mirror.gcr.io/library` as a fallback. Both sources use the same pinned index
+digest per image. A missing image on both sources fails the job before service startup.
+Update the multi-platform digest alongside each new Alpine or PostgreSQL tag in Compose and
+the launcher scripts. Buildx uses `mirror.gcr.io` for BuildKit and the release SBOM scanner.
+These public pulls require no Docker Hub credentials. The publisher authenticates separately to GHCR.
 Run `./bin/org-tools-dev-check` to wait for the initial compilation and verify the UI in Chromium.
 
 | Docker and Git entry point | Optional pnpm shortcut | Effect |

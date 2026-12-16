@@ -12,3 +12,8 @@
 
 - [x] 3.1 Document the behavior and run Changed, full browser, gallery and production checks.
 - [x] 3.2 Synchronize specs, archive and validate publication safety.
+
+## 4. Hosted runtime pulls
+
+- [x] 4.1 Verify sequential pinned pulls, fallback and fail-closed behavior.
+- [x] 4.2 Check both platforms and repeat validation before delivery.

@@ -42,8 +42,11 @@ describe("Compose application security", () => {
       ["prepare", "alpine"],
     ]) {
       const ref = serviceBlock(compose, service).match(/image: (\S+)/u)?.[1];
-      expect(ref).toMatch(new RegExp(`^${library.replaceAll(".", "\\.")}${image}:`, "u"));
-      expect(raw).toContain(ref);
+      const variable = `ORG_TOOLS_${image.toUpperCase()}_REGISTRY`;
+      const prefix = `\${${variable}:-${library.slice(0, -1)}}/`;
+      expect(ref.startsWith(`${prefix}${image}:`)).toBe(true);
+      expect(ref).toMatch(/@sha256:[a-f0-9]{64}$/u);
+      expect(raw).toContain(library + ref.slice(prefix.length));
       if (service === "prepare") expect(launcher).toContain(ref);
     }
   });

@@ -24,3 +24,7 @@ validation. No storage migrations, browser network integrations or changes to re
 External registries can still be unavailable. Fail the job on a missing input. Do not skip a
 check, substitute an unverified runtime or publish partial output. Exercise clean Compose builds,
 synchronization, gallery determinism and full regression before publishing.
+
+Hosted runners can share rate limits. Pull the two Compose runtime dependencies one at a time.
+Use immutable index digests across public sources, including the helper used by Linux cleanup.
+Static validation and ordinary warm development do not incur an extra pull.

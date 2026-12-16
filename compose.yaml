@@ -14,7 +14,7 @@ x-runtime-environment: &runtime-environment
 
 services:
   prepare:
-    image: public.ecr.aws/docker/library/alpine:3.22
+    image: ${ORG_TOOLS_ALPINE_REGISTRY:-public.ecr.aws/docker/library}/alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
     command: ["sh", "-c", "chmod 711 /backups && chown 10001:10001 /backups"]
     restart: "no"
     volumes:
@@ -23,7 +23,7 @@ services:
         target: /backups
 
   db:
-    image: public.ecr.aws/docker/library/postgres:18.6-alpine
+    image: ${ORG_TOOLS_POSTGRES_REGISTRY:-public.ecr.aws/docker/library}/postgres:18.6-alpine@sha256:9ba53c7d41ea093baf5c1ba635ba5434c4f979880527d49bb7d9237d3193085b
     environment:
       PGDATA: /var/lib/postgresql/18/docker
       POSTGRES_DB: ${POSTGRES_DB}
