@@ -149,8 +149,9 @@ The production image uses Next standalone output, bundled assets, a read-only ro
 dropped Linux capabilities, and UID/GID `10001:10001`. GHCR publishes amd64 and arm64 manifests,
 OCI metadata, SBOM, and provenance. Release Please creates conventional SemVer releases. Because
 GitHub suppresses workflow events created by the repository token, a successful Release Please
-release explicitly dispatches the Container workflow at the returned SemVer tag. The dispatch uses
-workflow-scoped `actions: write`; repository default token permissions remain read-only.
+release explicitly dispatches the Container workflow at the returned SemVer tag. The release job
+passes `GITHUB_REPOSITORY` to the GitHub CLI so dispatch works without a checkout. The job uses
+workflow-scoped `actions: write`. Repository default token permissions remain read-only.
 
 The authenticated Next.js server image is the only production runtime. The repository has no
 static-export application or hosted-site deployment; browser validation always exercises the
