@@ -46,7 +46,7 @@ function SelectContent({
     <SelectPrimitive.Portal>
       <SelectPrimitive.Content
         className={cn(
-          "relative max-h-96 min-w-32 overflow-hidden rounded-xl border border-border/80 bg-popover text-popover-foreground shadow-[0_12px_36px_-12px_rgb(16_16_48/0.24)]",
+          "relative max-h-96 min-w-32 overflow-hidden rounded-xl border border-border/80 bg-popover text-popover-foreground shadow-[0_12px_36px_-12px_rgb(var(--shadow-ink)/0.24)]",
           SURFACE_LAYER_CLASS.select,
           position === "popper" &&
             "data-[side=bottom]:translate-y-1 data-[side=top]:-translate-y-1",

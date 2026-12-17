@@ -77,7 +77,9 @@ Capabilities: Audit log, Search, Pagination, Correlation IDs.
 [![Dark theme dialog](screenshots/demo-theme.png)](screenshots/demo-theme.png)
 
 Choose Light, Dark, or System appearance from Theme in the sidebar footer. The account menu
-and destination search sit above navigation.
+and destination search sit above navigation. Both themes use graphite neutrals and teal for active
+controls, selection and focus. The editor uses the light theme’s teal for manager badges and links
+in PNG exports. Tag and drawing colors follow the document.
 
 Capabilities: Dark theme, Light option, System option, Expanded sidebar.
 

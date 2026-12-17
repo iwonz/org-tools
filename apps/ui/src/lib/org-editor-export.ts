@@ -171,6 +171,9 @@ const ORG_EDITOR_EXPORT_UNIT_TITLE_FONT_SIZE = 14;
 const ORG_EDITOR_EXPORT_UNIT_SUMMARY_FONT_SIZE = 12;
 const ORG_EDITOR_EXPORT_BOSS_BADGE_RADIUS = 7;
 const ORG_EDITOR_EXPORT_EMPLOYEE_TAG_LINE_HEIGHT = ORG_EDITOR_EMPLOYEE_TAG_STYLE.lineHeight;
+// PNG uses the light workspace signal regardless of the current browser theme.
+export const ORG_EDITOR_EXPORT_SIGNAL = "oklch(0.435 0.075 185)";
+
 export const ORG_EDITOR_EXPORT_EMPLOYEE_TAG_STYLE = {
   ...ORG_EDITOR_EMPLOYEE_TAG_STYLE,
   fillStyle: "rgba(29, 29, 29, 0.1)",
@@ -888,11 +891,11 @@ const drawOrgEditorEmployeeRichLine = ({
         );
         context.fill();
       }
-      context.fillStyle = node.href ? "#2563eb" : "#0f172a";
+      context.fillStyle = node.href ? ORG_EDITOR_EXPORT_SIGNAL : "#0f172a";
       context.fillText(text, cursorX, baseline);
       if ((node.href || node.marks.strike) && width > 0) {
         context.beginPath();
-        context.strokeStyle = node.href ? "#2563eb" : "#0f172a";
+        context.strokeStyle = node.href ? ORG_EDITOR_EXPORT_SIGNAL : "#0f172a";
         context.lineWidth = 1;
         const lineY = node.marks.strike ? baseline - 4 : baseline + 1;
         context.moveTo(cursorX, lineY);
@@ -1059,7 +1062,7 @@ const drawOrgEditorBossBadge = (
   context.fill();
   context.beginPath();
   context.arc(avatarX, centerY, ORG_EDITOR_EXPORT_BOSS_BADGE_RADIUS, 0, Math.PI * 2);
-  context.fillStyle = "#2787f5";
+  context.fillStyle = ORG_EDITOR_EXPORT_SIGNAL;
   context.fill();
 
   context.fillStyle = "#ffffff";
@@ -2024,7 +2027,7 @@ export const createOrgEditorImageExportResult = async ({
       if (isBoss) {
         context.beginPath();
         context.arc(avatarX, avatarY, ORG_EDITOR_AVATAR_RADIUS + 3, 0, Math.PI * 2);
-        context.strokeStyle = "#2787f5";
+        context.strokeStyle = ORG_EDITOR_EXPORT_SIGNAL;
         context.lineWidth = 2;
         context.stroke();
       }

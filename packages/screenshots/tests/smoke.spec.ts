@@ -1166,6 +1166,72 @@ test("@regression @localization contains the collapsible sidebar at narrow and d
   }
 });
 
+async function expectWorkspacePalette(shell: Locator, expected: Record<string, string>) {
+  const { tokens, contrast } = await shell.evaluate((element) => {
+    const style = getComputedStyle(element);
+    const token = (name: string) => style.getPropertyValue(`--${name}`).trim();
+    const context = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+    if (!context) throw new Error("Missing canvas color support");
+
+    const luminance = (name: string) => {
+      const color = token(name);
+      if (!CSS.supports("color", color)) throw new Error(`Invalid color ${name}`);
+      context.fillStyle = color;
+      context.fillRect(0, 0, 1, 1);
+      const pixel = context.getImageData(0, 0, 1, 1).data;
+      const linear = (channel: number) => {
+        const value = channel / 255;
+        return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+      };
+      return (
+        0.2126 * linear(pixel[0] ?? 0) +
+        0.7152 * linear(pixel[1] ?? 0) +
+        0.0722 * linear(pixel[2] ?? 0)
+      );
+    };
+
+    function ratio(text: string, surface: string) {
+      const a = luminance(text);
+      const b = luminance(surface);
+      return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    }
+
+    return {
+      tokens: Object.fromEntries(
+        [
+          "accent",
+          "accent-strong",
+          "background",
+          "primary",
+          "signal",
+          "shell",
+          "sidebar-active",
+          "ring",
+        ].map((name) => [name, token(name)]),
+      ),
+      contrast: {
+        body: ratio("foreground", "background"),
+        muted: ratio("muted-foreground", "muted"),
+        primary: ratio("primary-foreground", "primary"),
+        selected: ratio("signal", "sidebar-active"),
+        destructive: ratio("destructive-foreground", "destructive"),
+        error: ratio("destructive", "card"),
+      },
+    };
+  });
+
+  expect(tokens.shell).not.toBe(tokens.background);
+  expect(tokens.signal).toBe(tokens.primary);
+  expect(tokens.ring).toBe(tokens.signal);
+  expect(tokens["sidebar-active"]).toBe(tokens.accent);
+  for (const [name, color] of Object.entries(expected)) {
+    expect(normalizeCssToken(tokens[name] ?? ""), name).toBe(color);
+  }
+  for (const [name, ratio] of Object.entries(contrast)) {
+    expect(ratio, name).toBeGreaterThanOrEqual(4.5);
+  }
+}
+
 test("@regression @editor uses inset desktop workflows with a distinct Editor canvas", async ({
   page,
 }) => {
@@ -1175,30 +1241,12 @@ test("@regression @editor uses inset desktop workflows with a distinct Editor ca
   const shell = page.locator('[data-demo-id="app-shell"]');
   const header = page.locator('[data-demo-id="app-header"]');
   const lightShellBackground = await getBackgroundColor(shell);
-  const lightSurfaceTokens = await shell.evaluate((element) => {
-    const style = window.getComputedStyle(element);
-    return {
-      accent: style.getPropertyValue("--accent").trim(),
-      accentStrong: style.getPropertyValue("--accent-strong").trim(),
-      background: style.getPropertyValue("--background").trim(),
-      primary: style.getPropertyValue("--primary").trim(),
-      shell: style.getPropertyValue("--shell").trim(),
-      signal: style.getPropertyValue("--signal").trim(),
-    };
-  });
-
   expect(lightShellBackground).not.toBe("rgba(0, 0, 0, 0)");
-  expect(lightSurfaceTokens.shell).not.toBe(lightSurfaceTokens.background);
-  expect(
-    Object.fromEntries(
-      Object.entries(lightSurfaceTokens).map(([key, value]) => [key, normalizeCssToken(value)]),
-    ),
-  ).toMatchObject({
-    accent: "oklch(0.959 0.021 288)",
-    accentStrong: "oklch(0.91 0.049 288)",
-    primary: "oklch(0.505 0.213 286)",
-    shell: "oklch(0.985 0.004 285)",
-    signal: "oklch(0.487 0.201 286)",
+  await expectWorkspacePalette(shell, {
+    accent: "oklch(0.951 0.019 185)",
+    "accent-strong": "oklch(0.901 0.037 185)",
+    primary: "oklch(0.435 0.075 185)",
+    shell: "oklch(0.979 0.003 210)",
   });
   await expect(header).toHaveCount(0);
   await expectTransparentBackground(page.locator('[data-demo-id="top-level-empty-state"]'));
@@ -1260,27 +1308,12 @@ test("@regression @editor uses inset desktop workflows with a distinct Editor ca
   await selectDialogRadio(page, "theme-toggle", "theme-dialog", "dark");
   await expect(page.locator("html")).toHaveClass(/dark/);
   const darkShellBackground = await getBackgroundColor(shell);
-  const darkInteractionTokens = await shell.evaluate((element) => {
-    const style = window.getComputedStyle(element);
-    return {
-      accent: style.getPropertyValue("--accent").trim(),
-      accentStrong: style.getPropertyValue("--accent-strong").trim(),
-      primary: style.getPropertyValue("--primary").trim(),
-      shell: style.getPropertyValue("--shell").trim(),
-      signal: style.getPropertyValue("--signal").trim(),
-    };
-  });
   expect(darkShellBackground).not.toBe(lightShellBackground);
-  expect(
-    Object.fromEntries(
-      Object.entries(darkInteractionTokens).map(([key, value]) => [key, normalizeCssToken(value)]),
-    ),
-  ).toEqual({
-    accent: "oklch(0.31 0.05 286)",
-    accentStrong: "oklch(0.372 0.074 286)",
-    primary: "oklch(0.78 0.126 286)",
-    shell: "oklch(0.159 0.016 277)",
-    signal: "oklch(0.798 0.114 286)",
+  await expectWorkspacePalette(shell, {
+    accent: "oklch(0.305 0.03 185)",
+    "accent-strong": "oklch(0.366 0.048 185)",
+    primary: "oklch(0.79 0.093 181)",
+    shell: "oklch(0.17 0.006 210)",
   });
   await expectTransparentBackground(employeeCard);
   expect(await getBackgroundColor(header)).not.toBe("rgba(0, 0, 0, 0)");
@@ -3323,6 +3356,15 @@ test("@regression @editor @output exports an aligned long-roster hierarchy as a 
   });
   expect(geometry.avatarCenterY).toBe(geometry.rowHeight / 2);
   await expect(firstRow).toBeVisible();
+  const badge = firstRow.locator("[data-org-editor-employee-avatar] > span:last-child");
+  const badgeColor = await badge.evaluate((element) => {
+    const context = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+    if (!context) throw new Error("Missing canvas color support");
+    context.fillStyle = getComputedStyle(element).backgroundColor;
+    context.fillRect(0, 0, 1, 1);
+    return Array.from(context.getImageData(0, 0, 1, 1).data);
+  });
+  expect(badgeColor[3]).toBe(255);
 
   await page.evaluate(() => {
     const paintedText: string[] = [];
@@ -3381,7 +3423,10 @@ test("@regression @editor @output exports an aligned long-roster hierarchy as a 
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toBe("Product.png");
   const path = await download.path();
-  const metadata = await sharp(await readFile(path ?? "")).metadata();
+  const image = sharp(await readFile(path ?? ""));
+  const metadata = await image.metadata();
+  const pixels = await image.ensureAlpha().raw().toBuffer();
+  expect(pixels.includes(Buffer.from(badgeColor))).toBe(true);
   expect(metadata).toMatchObject({ format: "png", hasAlpha: true });
   expect(metadata.width ?? 0).toBeGreaterThanOrEqual(300);
   expect(metadata.height ?? 0).toBeGreaterThan(1_000);

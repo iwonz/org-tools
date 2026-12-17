@@ -6,8 +6,10 @@ Define the restrained layered shell, interaction states, workflow grouping, and 
 ### Requirement: Application chrome uses a restrained layered visual system
 The application SHALL use a theme-aware collapsible sidebar, a compact location header outside
 Editor, and clearly delineated workflow surfaces. Editor SHALL omit the shared 64 px header and use
-that height for its canvas. Violet actions, selection and focus SHALL remain distinguishable from
-destructive and calendar-event colors in both themes.
+that height for its canvas. Neutral graphite surfaces and a shared teal color family SHALL distinguish
+actions, selection, focus and hierarchy in both themes. Destructive feedback, warnings and calendar
+events SHALL remain visually distinct. The palette SHALL preserve user-defined colors and integration
+artwork.
 
 The interface SHALL use the locally bundled Noto Sans superfamily consistently: Noto Sans for
 Latin/Cyrillic, Noto Sans SC for Simplified Chinese, and Noto Sans Arabic for Arabic. A font chosen
@@ -38,7 +40,17 @@ for an image-export artifact MAY differ only inside that artifact or preview.
 
 #### Scenario: Interaction palette
 - **WHEN** a user selects a destination or focuses a control
-- **THEN** violet accents and a soft active fill distinguish the current choice and keyboard focus
+- **THEN** teal accents and a soft active fill distinguish the current choice and keyboard focus
+
+#### Scenario: Theme contrast
+- **WHEN** the user switches between light and dark themes
+- **THEN** the normal text, muted labels, selected navigation, primary button and destructive button
+  foregrounds each maintain at least 4.5 to 1 contrast against their respective resting backgrounds
+
+#### Scenario: Output colors
+- **WHEN** a canvas with manager indicators and links is exported as an image
+- **THEN** those indicators and links use the light interaction color regardless of the UI theme
+- **AND** configured Tag, annotation and export background colors stay intact
 
 ### Requirement: Product workflows use purposeful grouping
 Units, Employees, Calendar, Administration and Download SHALL group content in a rounded desktop

@@ -12,8 +12,9 @@ layout. Editor-only font declarations travel with the editor chunk. PNG renderin
 for the requested fonts. All font files are served from the application.
 
 The UI targets Chrome and Edge 111+, Firefox 113+ and Safari 16.4+ to preserve the established
-OKLCH tokens. The browser suite checks both palettes after compilation and verifies that editor
-font declarations are absent on the sign-in screen and available in the editor.
+OKLCH tokens. Browser tests sample both compiled palettes in sRGB, check text contrast and
+compare a manager badge with the exported PNG. They also verify that editor font declarations
+are absent on the sign-in screen and available in the editor.
 
 ## Validation
 

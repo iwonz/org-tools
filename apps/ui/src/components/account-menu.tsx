@@ -97,7 +97,7 @@ export function AccountMenu({
             ) : (
               <span
                 aria-hidden="true"
-                className="grid size-9 shrink-0 place-items-center rounded-full bg-amber-100 text-base font-bold text-amber-900"
+                className="grid size-9 shrink-0 place-items-center rounded-full bg-accent-strong text-base font-bold text-accent-foreground"
               >
                 {Array.from(email)[0]?.toUpperCase()}
               </span>

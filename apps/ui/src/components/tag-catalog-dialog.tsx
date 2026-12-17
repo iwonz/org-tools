@@ -599,7 +599,7 @@ export const TagCatalogDialog = observer(function TagCatalogDialog({
           <AlertDialogFooter>
             <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
             <AlertDialogAction
-              className="bg-destructive text-white hover:bg-destructive/90"
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               onClick={() => {
                 if (deletingEmployee) store.deleteOrganizationEmployee(deletingEmployee.id);
                 setDeletingEmployee(null);
@@ -621,7 +621,7 @@ export const TagCatalogDialog = observer(function TagCatalogDialog({
           <AlertDialogFooter>
             <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
             <AlertDialogAction
-              className="bg-destructive text-white hover:bg-destructive/90"
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               onClick={() => {
                 if (deleteId) store.deleteTagDefinition(deleteId);
                 setDeleteId(null);

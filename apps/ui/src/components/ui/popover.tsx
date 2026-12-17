@@ -25,7 +25,7 @@ function PopoverContent({
       <PopoverPrimitive.Content
         align={align}
         className={cn(
-          "pointer-events-auto rounded-xl border border-border/80 bg-popover text-popover-foreground shadow-[0_12px_36px_-12px_rgb(16_16_48/0.24)] outline-none",
+          "pointer-events-auto rounded-xl border border-border/80 bg-popover text-popover-foreground shadow-[0_12px_36px_-12px_rgb(var(--shadow-ink)/0.24)] outline-none",
           SURFACE_LAYER_CLASS.popover,
           className,
         )}

@@ -91,7 +91,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     return (
       <main className="auth-workspace flex h-dvh flex-col items-center overflow-y-auto bg-shell p-4 text-foreground">
         <form
-          className="my-auto w-full max-w-md rounded-3xl border border-border bg-card p-6 shadow-[0_16px_64px_-24px_rgb(23_18_68/0.22)] sm:p-8"
+          className="my-auto w-full max-w-md rounded-3xl border border-border bg-card p-6 shadow-[0_16px_64px_-24px_rgb(var(--shadow-ink)/0.22)] sm:p-8"
           data-demo-id="forced-password-form"
           onSubmit={change}
         >
@@ -180,7 +180,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   return (
     <main className="auth-workspace flex h-dvh flex-col items-center overflow-y-auto bg-shell p-4 text-foreground">
       <form
-        className="my-auto w-full max-w-md rounded-3xl border border-border bg-card p-6 shadow-[0_16px_64px_-24px_rgb(23_18_68/0.22)] sm:p-8"
+        className="my-auto w-full max-w-md rounded-3xl border border-border bg-card p-6 shadow-[0_16px_64px_-24px_rgb(var(--shadow-ink)/0.22)] sm:p-8"
         data-demo-id={
           auth.mode === "setup" ? "setup-form" : registering ? "register-form" : "login-form"
         }

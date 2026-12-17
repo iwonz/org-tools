@@ -52,6 +52,7 @@ import {
   ORG_EDITOR_EXPORT_EMPLOYEE_TAG_STYLE,
   ORG_EDITOR_EXPORT_FONT_FAMILY,
   ORG_EDITOR_EXPORT_GRADIENTS,
+  ORG_EDITOR_EXPORT_SIGNAL,
   ORG_EDITOR_EXPORT_STAFFING_SLOT_OUTLINE_STYLE,
 } from "@/lib/org-editor-export";
 import { getTagColorCanvasStyle } from "@/lib/tag-color";
@@ -446,8 +447,8 @@ describe("Org Editor image export", () => {
       fillStyle: "rgba(29, 29, 29, 0.1)",
       textStyle: "#1d1d1d",
     });
-    expect(ORG_EDITOR_EXPORT_EMPLOYEE_TAG_STYLE.fillStyle).not.toContain("39, 135, 245");
-    expect(ORG_EDITOR_EXPORT_EMPLOYEE_TAG_STYLE.textStyle).not.toBe("#2787f5");
+    expect(ORG_EDITOR_EXPORT_EMPLOYEE_TAG_STYLE.fillStyle).not.toBe(ORG_EDITOR_EXPORT_SIGNAL);
+    expect(ORG_EDITOR_EXPORT_EMPLOYEE_TAG_STYLE.textStyle).not.toBe(ORG_EDITOR_EXPORT_SIGNAL);
 
     const unitWidth = getOrgEditorUnitBounds(unit).width;
     expect(getOrgEditorEmployeeTextMaxWidth(unitWidth)).toBe(310);

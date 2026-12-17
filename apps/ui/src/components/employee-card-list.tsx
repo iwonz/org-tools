@@ -173,14 +173,6 @@ export function EmployeeIdentity({
   );
 }
 
-const avatarTones = [
-  "bg-accent-strong text-accent-foreground",
-  "bg-teal-100 text-teal-900 dark:bg-teal-950 dark:text-teal-200",
-  "bg-orange-100 text-orange-900 dark:bg-orange-950 dark:text-orange-200",
-  "bg-sky-100 text-sky-900 dark:bg-sky-950 dark:text-sky-200",
-  "bg-pink-100 text-pink-900 dark:bg-pink-950 dark:text-pink-200",
-];
-
 function EmployeeAvatarWithBossMarker({
   avatarClassName,
   bossPosition,
@@ -198,8 +190,7 @@ function EmployeeAvatarWithBossMarker({
     >
       <EmployeeAvatar
         className={cn(
-          "font-semibold outline -outline-offset-1 outline-foreground/10",
-          avatarTones[(employee.fullName.codePointAt(0) ?? 0) % avatarTones.length],
+          "bg-accent-strong font-semibold text-accent-foreground outline -outline-offset-1 outline-foreground/10",
           avatarClassName,
           bossPosition && "ring-2 ring-signal ring-offset-2 ring-offset-background",
         )}

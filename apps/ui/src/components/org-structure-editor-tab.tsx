@@ -2109,7 +2109,7 @@ function OrgEditorNode({
                         <EmployeeAvatar
                           className={cn(
                             "size-5 text-[9px]",
-                            isBoss && "ring-2 ring-[#2787f5] ring-offset-1 ring-offset-background",
+                            isBoss && "ring-2 ring-signal ring-offset-1 ring-offset-background",
                           )}
                           employee={employee}
                         />
@@ -2117,14 +2117,14 @@ function OrgEditorNode({
                         <span
                           className={cn(
                             "flex size-5 items-center justify-center rounded-full bg-muted text-muted-foreground",
-                            isBoss && "ring-2 ring-[#2787f5] ring-offset-1 ring-offset-background",
+                            isBoss && "ring-2 ring-signal ring-offset-1 ring-offset-background",
                           )}
                         >
                           <HiOutlineUsers className="size-3" />
                         </span>
                       )}
                       {isBoss && (
-                        <span className="absolute left-1/2 top-full inline-flex size-3.5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-[#2787f5] text-[8px] font-semibold leading-none text-white ring-1 ring-background">
+                        <span className="absolute left-1/2 top-full inline-flex size-3.5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-signal text-[8px] font-semibold leading-none text-signal-foreground ring-1 ring-background">
                           <HiOutlineUserGroup className="size-2.5" />
                         </span>
                       )}

@@ -22,7 +22,7 @@ function AlertDialogOverlay({
   return (
     <AlertDialogPrimitive.Overlay
       className={cn(
-        "fixed inset-0 bg-slate-950/30 backdrop-blur-[3px] dark:bg-black/55",
+        "fixed inset-0 bg-scrim/30 backdrop-blur-[3px] dark:bg-black/55",
         SURFACE_LAYER_CLASS.dialog,
         className,
       )}
@@ -41,7 +41,7 @@ function AlertDialogContent({
       <AlertDialogOverlay />
       <AlertDialogPrimitive.Content
         className={cn(
-          "fixed left-1/2 top-1/2 grid w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-0 overflow-hidden rounded-2xl bg-card p-0 shadow-[0_22px_78px_-20px_rgb(10_12_36/0.35)]",
+          "fixed left-1/2 top-1/2 grid w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-0 overflow-hidden rounded-2xl bg-card p-0 shadow-[0_22px_78px_-20px_rgb(var(--shadow-ink)/0.35)]",
           SURFACE_LAYER_CLASS.dialog,
           className,
         )}

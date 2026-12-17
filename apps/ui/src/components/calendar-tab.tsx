@@ -609,7 +609,7 @@ export const CalendarTab = observer(() => {
           <AlertDialogFooter>
             <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
             <AlertDialogAction
-              className="bg-destructive text-white hover:bg-destructive/90"
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               data-demo-id="calendar-confirm-delete-employee"
               onClick={() => {
                 if (deletingEmployee) store.deleteOrganizationEmployee(deletingEmployee.id);

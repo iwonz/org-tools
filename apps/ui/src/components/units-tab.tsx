@@ -736,7 +736,7 @@ export const UnitsTab = observer(() => {
           <AlertDialogFooter>
             <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
             <AlertDialogAction
-              className="bg-destructive text-white hover:bg-destructive/90"
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               data-demo-id="unit-delete-employee-confirm"
               onClick={() => {
                 if (deletingEmployee) {
@@ -770,7 +770,7 @@ export const UnitsTab = observer(() => {
               {t("Cancel")}
             </Button>
             <Button
-              className="bg-destructive text-white hover:bg-destructive/90"
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               onClick={() => {
                 if (deletingUnit) store.deleteUnit(deletingUnit.id);
                 setDeletingUnit(null);

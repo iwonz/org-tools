@@ -21,6 +21,8 @@
   --color-signal: var(--signal);
   --color-signal-foreground: var(--signal-foreground);
   --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-scrim: rgb(var(--shadow-ink));
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -43,36 +45,38 @@
   --font-ui:
     "Noto Sans", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --radius: 0.5rem;
-  --shell: oklch(0.985 0.004 285);
-  --canvas: oklch(0.977 0.006 272);
-  --calendar-weekend: oklch(0.965 0.018 20);
-  --calendar-weekend-hover: oklch(0.94 0.03 20);
+  --shadow-ink: 15 24 24;
+  --shell: oklch(0.979 0.003 210);
+  --canvas: oklch(0.97 0.004 210);
+  --calendar-weekend: oklch(0.971 0.011 34);
+  --calendar-weekend-hover: oklch(0.943 0.023 34);
   --background: oklch(1 0 0);
-  --foreground: oklch(0.236 0.028 273);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.236 0.028 273);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.236 0.028 273);
-  --primary: oklch(0.505 0.213 286);
+  --foreground: oklch(0.235 0.012 210);
+  --card: var(--background);
+  --card-foreground: var(--foreground);
+  --popover: var(--background);
+  --popover-foreground: var(--foreground);
+  --primary: oklch(0.435 0.075 185);
   --primary-foreground: oklch(1 0 0);
-  --secondary: oklch(0.963 0.007 275);
-  --secondary-foreground: oklch(0.32 0.028 273);
-  --muted: oklch(0.959 0.009 280);
-  --muted-foreground: oklch(0.485 0.027 273);
-  --accent: oklch(0.959 0.021 288);
-  --accent-strong: oklch(0.91 0.049 288);
-  --accent-foreground: oklch(0.31 0.073 281);
-  --signal: oklch(0.487 0.201 286);
-  --signal-foreground: oklch(1 0 0);
-  --destructive: oklch(0.58 0.22 27);
-  --border: oklch(0.913 0.01 275);
-  --input: oklch(0.875 0.012 275);
+  --secondary: oklch(0.959 0.004 210);
+  --secondary-foreground: oklch(0.315 0.014 210);
+  --muted: var(--secondary);
+  --muted-foreground: oklch(0.475 0.016 210);
+  --accent: oklch(0.951 0.019 185);
+  --accent-strong: oklch(0.901 0.037 185);
+  --accent-foreground: oklch(0.321 0.052 185);
+  --signal: var(--primary);
+  --signal-foreground: var(--primary-foreground);
+  --destructive: oklch(0.49 0.179 25);
+  --destructive-foreground: var(--primary-foreground);
+  --border: oklch(0.906 0.005 210);
+  --input: oklch(0.842 0.009 210);
   --ring: var(--signal);
-  --sidebar: oklch(1 0 0);
-  --sidebar-foreground: oklch(0.236 0.028 273);
-  --sidebar-muted: oklch(0.396 0.029 273);
-  --sidebar-hover: oklch(0.969 0.009 275);
-  --sidebar-active: oklch(0.951 0.026 288);
+  --sidebar: var(--background);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-muted: oklch(0.399 0.016 210);
+  --sidebar-hover: var(--secondary);
+  --sidebar-active: var(--accent);
 }
 
 html[lang="zh"] {
@@ -84,36 +88,37 @@ html[lang="ar"] {
 }
 
 .dark {
-  --shell: oklch(0.159 0.016 277);
-  --canvas: oklch(0.184 0.017 277);
-  --calendar-weekend: oklch(0.225 0.025 20);
-  --calendar-weekend-hover: oklch(0.255 0.038 20);
-  --background: oklch(0.209 0.018 275);
-  --foreground: oklch(0.952 0.008 280);
-  --card: oklch(0.23 0.019 275);
-  --card-foreground: oklch(0.952 0.008 280);
-  --popover: oklch(0.248 0.023 275);
-  --popover-foreground: oklch(0.952 0.008 280);
-  --primary: oklch(0.78 0.126 286);
-  --primary-foreground: oklch(0.18 0.035 280);
-  --secondary: oklch(0.272 0.022 275);
-  --secondary-foreground: oklch(0.94 0.007 280);
-  --muted: oklch(0.281 0.019 277);
-  --muted-foreground: oklch(0.755 0.023 277);
-  --accent: oklch(0.31 0.05 286);
-  --accent-strong: oklch(0.372 0.074 286);
-  --accent-foreground: oklch(0.944 0.018 286);
-  --signal: oklch(0.798 0.114 286);
-  --signal-foreground: oklch(0.167 0.024 286);
-  --destructive: oklch(0.7 0.18 24);
-  --border: oklch(0.337 0.022 275);
-  --input: oklch(0.412 0.03 275);
+  --shell: oklch(0.17 0.006 210);
+  --canvas: oklch(0.19 0.006 210);
+  --calendar-weekend: oklch(0.263 0.022 34);
+  --calendar-weekend-hover: oklch(0.306 0.032 34);
+  --background: oklch(0.216 0.007 210);
+  --foreground: oklch(0.958 0.003 210);
+  --card: oklch(0.237 0.008 210);
+  --card-foreground: var(--foreground);
+  --popover: oklch(0.254 0.009 210);
+  --popover-foreground: var(--foreground);
+  --primary: oklch(0.79 0.093 181);
+  --primary-foreground: oklch(0.181 0.023 185);
+  --secondary: oklch(0.278 0.009 210);
+  --secondary-foreground: var(--foreground);
+  --muted: var(--secondary);
+  --muted-foreground: oklch(0.759 0.012 210);
+  --accent: oklch(0.305 0.03 185);
+  --accent-strong: oklch(0.366 0.048 185);
+  --accent-foreground: oklch(0.929 0.033 181);
+  --signal: var(--primary);
+  --signal-foreground: var(--primary-foreground);
+  --destructive: oklch(0.765 0.127 25);
+  --destructive-foreground: oklch(0.175 0.025 25);
+  --border: oklch(0.344 0.011 210);
+  --input: oklch(0.448 0.016 210);
   --ring: var(--signal);
-  --sidebar: oklch(0.204 0.019 275);
-  --sidebar-foreground: oklch(0.952 0.008 280);
-  --sidebar-muted: oklch(0.793 0.023 277);
-  --sidebar-hover: oklch(0.273 0.023 275);
-  --sidebar-active: oklch(0.321 0.056 286);
+  --sidebar: var(--background);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-muted: oklch(0.8 0.012 210);
+  --sidebar-hover: var(--secondary);
+  --sidebar-active: var(--accent);
 }
 
 * {
@@ -276,12 +281,12 @@ textarea::placeholder {
   background-image:
     radial-gradient(
       ellipse at 18% 12%,
-      color-mix(in oklab, var(--primary) 10%, transparent),
+      color-mix(in oklab, var(--primary) 6%, transparent),
       transparent 48%
     ),
     radial-gradient(
       ellipse at 88% 85%,
-      color-mix(in oklab, #ffab86 12%, transparent),
+      color-mix(in oklab, var(--accent-strong) 36%, transparent),
       transparent 42%
     ),
     radial-gradient(
@@ -298,7 +303,7 @@ textarea::placeholder {
 .workspace-panel {
   background-image: radial-gradient(
     ellipse at 95% 100%,
-    color-mix(in oklab, var(--primary) 4%, transparent),
+    color-mix(in oklab, var(--muted) 30%, transparent),
     transparent 58%
   );
 }
