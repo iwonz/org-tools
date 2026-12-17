@@ -11,6 +11,10 @@ Org Tools is one Next.js standalone application backed by PostgreSQL.
 - The UI uses one MobX runtime with matching React bindings. Stores track replacement of viewport
   and settings objects by reference. Shallow collections track membership without recursively
   converting employee and canvas records.
+- Workspace search reads the same permission-filtered navigation entries as the sidebar. It keeps
+  its query in the open dialog and never searches records or requests an additional projection.
+  The editor uses its container width to arrange controls, with a viewport-only dot grid aligned
+  to the adaptive document grid. These layers are separate from the exported node layout.
 - `packages/types` owns exact organization, UI, account, role, permission, ACL, projection, and
   command contracts.
 - `packages/screenshots` owns authenticated production browser tests and the deterministic gallery.

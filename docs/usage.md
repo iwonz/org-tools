@@ -41,10 +41,21 @@ authenticate users. A Super Administrator manages their permissions in **Adminis
 
 ## Navigation and access
 
-The sidebar contains only product destinations allowed to the current account: Employees, Units,
-Editor, Calendar, and Data Download. Its footer keeps the account, theme, and language controls in
-that order. Administration is available only from a Super Administrator's account menu. An
-unavailable action is also rejected by the server if called directly.
+Your account and role appear above the sidebar navigation. If your linked Employee is visible,
+the sidebar shows that name and avatar. Open the account menu to manage sign-in
+methods or change your password. Super Administrators can also open Administration here. Use the
+footer to switch theme or language, or collapse the desktop sidebar. New accounts start with labels
+on desktop. A narrow window always uses the icon rail.
+
+Choose **Search** or press **Ctrl+K** (**⌘K** on Mac) to find an available section by its translated
+name. Use ↑ and ↓ to highlight a result, Enter to switch, or Escape to cancel. This local shortcut
+leaves text entry and dialogs alone. Results include only the Employees, Units, Editor, Calendar and
+Data Download destinations you can open. Use the search inside a section to find records.
+The server also checks access on each request.
+
+Editor uses the full height of the workspace. The dotted background moves with the viewport.
+View controls and search float above the canvas, with history, zoom and drawing tools along the
+bottom. Neither the grid nor the controls appear in exported images.
 
 The system roles are:
 

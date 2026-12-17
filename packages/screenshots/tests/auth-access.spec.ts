@@ -523,6 +523,12 @@ test("@core @regression @access enforces roles, scopes, ACL projections, and Adm
 
     for (const restrictedPage of [managerPage, employeePage, customPage]) {
       await expect(restrictedPage.getByRole("tab", { name: "Administration" })).toHaveCount(0);
+      const destinations = await restrictedPage
+        .locator('[data-demo-id="product-tabs-list"] [role="tab"]')
+        .evaluateAll((tabs) => tabs.map((tab) => tab.getAttribute("aria-label") ?? ""));
+      await restrictedPage.locator('[data-demo-id="workspace-search"]').click();
+      await expect(restrictedPage.getByRole("option")).toHaveText(destinations);
+      await restrictedPage.keyboard.press("Escape");
       await restrictedPage.locator('[data-demo-id="account-menu"]').click();
       await expect(restrictedPage.locator('[data-demo-id="account-administration"]')).toHaveCount(
         0,

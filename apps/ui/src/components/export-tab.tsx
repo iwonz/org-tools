@@ -524,7 +524,7 @@ export const ExportTab = observer(() => {
           data-demo-id="export-selection-grid"
         >
           <aside
-            className="flex min-h-0 min-w-0 flex-col bg-muted/25"
+            className="flex min-h-0 min-w-0 flex-col bg-muted/40"
             data-demo-id="export-source-panel"
           >
             <Tabs

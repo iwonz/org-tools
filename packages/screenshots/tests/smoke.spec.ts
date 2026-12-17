@@ -142,7 +142,9 @@ async function getBackgroundColor(locator: Locator) {
 
 const normalizeCssToken = (value: string) =>
   value
-    .replace(/(-?\d+(?:\.\d+)?)%/gu, (_match, number: string) => String(Number(number) / 100))
+    .replace(/(-?\d+(?:\.\d+)?)%/gu, (_match, number: string) =>
+      String(Number((Number(number) / 100).toFixed(8))),
+    )
     .replace(
       /(^|[\s(])\.(\d+)/gu,
       (_match, prefix: string, decimals: string) => `${prefix}0.${decimals}`,
@@ -651,7 +653,8 @@ async function expectSidebarNavigation(page: Page, expectedWidth: 64 | 240) {
 
 async function expectSidebarActions(page: Page) {
   const actions = page.locator('[data-demo-id="sidebar-actions"]');
-  const buttons = actions.locator("button");
+  const buttons = actions.locator("button:visible");
+  const desktop = (page.viewportSize()?.width ?? 0) >= 1024;
   const groupStyle = await actions.evaluate((element) => {
     const style = window.getComputedStyle(element);
     return {
@@ -673,12 +676,12 @@ async function expectSidebarActions(page: Page) {
   );
 
   expect(groupStyle).toEqual({ borderWidth: "0px", columnGap: "4px", flexDirection: "column" });
-  expect(buttonStyles).toHaveLength(3);
+  expect(buttonStyles).toHaveLength(desktop ? 3 : 2);
   expect(
     await buttons.evaluateAll((elements) =>
       elements.map((element) => element.getAttribute("data-demo-id")),
     ),
-  ).toEqual(["account-menu", "theme-toggle", "language-toggle"]);
+  ).toEqual(["theme-toggle", "language-toggle", ...(desktop ? ["sidebar-toggle"] : [])]);
   expect(new Set(buttonStyles.map(({ height }) => height)).size).toBe(1);
   expect(new Set(buttonStyles.map(({ height }) => height))).toEqual(new Set([40]));
   expect(new Set(buttonStyles.map(({ borderWidth }) => borderWidth))).toEqual(new Set(["0px"]));
@@ -692,6 +695,8 @@ async function expectSidebarActions(page: Page) {
   expect(preferenceBackgrounds[0]).toBe("rgba(0, 0, 0, 0)");
   const accountMenu = page.locator('[data-demo-id="account-menu"]');
   await expect(accountMenu).toHaveCSS("border-width", "0px");
+  await expect(accountMenu).toHaveCSS("height", "64px");
+  await expect(page.locator('[data-demo-id="workspace-search"]')).toBeVisible();
   await accountMenu.hover();
   expect(
     await accountMenu.evaluate((element) => window.getComputedStyle(element).boxShadow),
@@ -716,7 +721,7 @@ async function expectSidebarActions(page: Page) {
           return Math.abs(iconBox.left + iconBox.width / 2 - (rowBox.left + rowBox.width / 2));
         }),
       ),
-    ).toEqual(Array.from({ length: 3 }, () => 0));
+    ).toEqual(Array.from({ length: buttonStyles.length }, () => 0));
   }
 }
 
@@ -784,7 +789,7 @@ async function expectUniformUiFont(page: Page) {
   expect(families.every((family) => family.startsWith('"Noto Sans'))).toBe(true);
 }
 
-async function expectFullBleedProductSurface(surface: Locator) {
+async function expectFlatWorkflowContent(surface: Locator) {
   await expect(surface).toBeVisible();
   expect(
     await surface.evaluate((element) => {
@@ -841,8 +846,7 @@ test("@core @regression @employees @units @editor opens a blank state with all p
   await expect(sidebar.locator('[data-demo-id="product-navigation"]')).toHaveCount(1);
   await expect(sidebar.locator('[data-demo-id="sidebar-actions"]')).toHaveCount(1);
   await expect(header).toHaveCount(0);
-  await expect(page.locator('[data-demo-id="brand-wordmark"]')).toHaveCount(0);
-  await expect(sidebar.getByText("Org Tools", { exact: true })).toHaveCount(0);
+  await expect(sidebar.getByText("Org Tools", { exact: true })).toBeHidden();
   await expect(page.locator('[data-demo-id="sidebar-header"] svg')).toHaveCount(1);
   await expect(page.locator('[data-demo-id="app-title"]')).toHaveCount(0);
   await expect(sidebar).toHaveCSS("box-shadow", "none");
@@ -851,7 +855,9 @@ test("@core @regression @employees @units @editor opens a blank state with all p
   expect(navigationBox).not.toBeNull();
   expect(actionsBox).not.toBeNull();
   expect(navigationBox?.y ?? 0).toBeLessThan(actionsBox?.y ?? 0);
-  await expect(page.locator('[data-demo-id="account-menu"] svg')).toBeVisible();
+  const account = sidebar.locator('[data-demo-id="account-menu"]');
+  await expect(account.locator('[aria-hidden="true"]').first()).toBeVisible();
+  expect((await account.boundingBox())?.y).toBeLessThan(navigationBox?.y ?? 0);
   await page.locator('[data-demo-id="theme-toggle"]').click();
   const themeDialog = page.locator('[data-demo-id="theme-dialog"]');
   await expect(themeDialog).toBeVisible();
@@ -921,6 +927,40 @@ test("@core @regression @employees @units @editor opens a blank state with all p
   await assertLocalRequests();
 });
 
+test("@regression @localization @access searches permitted workspace sections with the keyboard", async ({
+  page,
+}) => {
+  await openBlankState(page);
+  const trigger = page.locator('[data-demo-id="workspace-search"]');
+  const dialog = page.getByRole("dialog", { name: "Search workspace" });
+  const field = dialog.getByRole("combobox");
+  await trigger.click();
+  await expect(field).toBeFocused();
+  await expect(dialog.getByRole("option")).toHaveText([...productTabs]);
+  await field.fill("Administration");
+  await expect(dialog.getByRole("status")).toHaveText("No matching sections.");
+  await field.press("Escape");
+  await expect(trigger).toBeFocused();
+  await page.keyboard.press("Control+k");
+  await expect(field).toHaveValue("");
+  await field.press("ArrowDown");
+  await expect(dialog.getByRole("option", { selected: true })).toHaveText("Units");
+  await field.press("Enter");
+  await expect(page.locator('[data-demo-id="app-title"]')).toHaveText("Units");
+  await page.keyboard.press("Meta+k");
+  await field.fill("cale");
+  await field.press("Enter");
+  await expect(page.locator('[data-demo-id="app-title"]')).toHaveText("Calendar");
+  await page.locator('[data-demo-id="theme-toggle"]').click();
+  await page.keyboard.press("Control+k");
+  await expect(dialog).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await replaceWithSyntheticState(page);
+  await page.locator('[data-demo-id="tab-employees"]').click();
+  await page.locator('[data-demo-id="employees-search"]').getByRole("searchbox").press("Control+k");
+  await expect(dialog).toHaveCount(0);
+});
+
 test("@regression @localization keeps interaction cues accessible with reduced motion", async ({
   page,
 }) => {
@@ -960,7 +1000,7 @@ test("@regression @localization contains the collapsible sidebar at narrow and d
   const header = page.locator('[data-demo-id="app-header"]');
   const sidebar = page.locator('[data-demo-id="app-sidebar"]');
   const sidebarToggle = page.locator('[data-demo-id="sidebar-toggle"]');
-  const accountLabel = page.locator('[data-demo-id="account-menu"] span');
+  const accountLabel = page.locator('[data-demo-id="account-menu"] [data-sidebar-label]');
 
   await expectSidebarNavigation(page, 64);
   await expectSidebarActions(page);
@@ -1008,7 +1048,7 @@ test("@regression @localization contains the collapsible sidebar at narrow and d
       getSidebarControlGeometry(compactNavigationItem),
     ]);
     expect(toggleStyle).toMatchObject({
-      borderRadius: "6px",
+      borderRadius: "12px",
       boxShadow: "none",
     });
     expect(compactToggleGeometry).toEqual(compactNavigationGeometry);
@@ -1095,6 +1135,7 @@ test("@regression @localization contains the collapsible sidebar at narrow and d
     expect(transitionSamples.at(-1)?.labelOpacity).toBe(1);
     await expectSidebarNavigation(page, 240);
     await expect(accountLabel).toBeVisible();
+    await expect(page.locator('[data-demo-id="account-menu"]')).toHaveCSS("border-width", "1px");
     const [expandedHeaderBox, expandedToggleBox, expandedToggleGeometry] = await Promise.all([
       page.locator('[data-demo-id="sidebar-header"]').boundingBox(),
       sidebarToggle.boundingBox(),
@@ -1102,7 +1143,9 @@ test("@regression @localization contains the collapsible sidebar at narrow and d
     ]);
     expect(expandedHeaderBox).not.toBeNull();
     expect(expandedToggleBox).not.toBeNull();
-    expect(expandedToggleGeometry).toEqual(compactNavigationGeometry);
+    expect(expandedToggleGeometry).toEqual(await getSidebarControlGeometry(compactNavigationItem));
+    await expect(sidebar.getByText("Org Tools", { exact: true })).toBeVisible();
+    await expect(sidebarToggle).toHaveText("Collapse sidebar");
     expect(expandedToggleBox?.x ?? 0).toBeCloseTo((expandedHeaderBox?.x ?? 0) + 8, 1);
     const [expandedToggleIconBox, expandedNavigationIconBox] = await Promise.all([
       sidebarToggle.locator("svg").boundingBox(),
@@ -1123,7 +1166,7 @@ test("@regression @localization contains the collapsible sidebar at narrow and d
   }
 });
 
-test("@regression @editor uses full-bleed tonal workflows with a distinct Editor canvas", async ({
+test("@regression @editor uses inset desktop workflows with a distinct Editor canvas", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
@@ -1151,11 +1194,11 @@ test("@regression @editor uses full-bleed tonal workflows with a distinct Editor
       Object.entries(lightSurfaceTokens).map(([key, value]) => [key, normalizeCssToken(value)]),
     ),
   ).toMatchObject({
-    accent: "oklch(0.955 0.014 240)",
-    accentStrong: "oklch(0.92 0.028 240)",
-    primary: "oklch(0.245 0 0)",
-    shell: "oklch(0.975 0.004 245)",
-    signal: "oklch(0.53 0.095 240)",
+    accent: "oklch(0.959 0.021 288)",
+    accentStrong: "oklch(0.91 0.049 288)",
+    primary: "oklch(0.505 0.213 286)",
+    shell: "oklch(0.985 0.004 285)",
+    signal: "oklch(0.487 0.201 286)",
   });
   await expect(header).toHaveCount(0);
   await expectTransparentBackground(page.locator('[data-demo-id="top-level-empty-state"]'));
@@ -1185,14 +1228,18 @@ test("@regression @editor uses full-bleed tonal workflows with a distinct Editor
     await expect(header).toBeVisible();
     expect(await header.evaluate((element) => element.getBoundingClientRect().height)).toBe(64);
     const surface = page.locator(selector);
-    await expectFullBleedProductSurface(surface);
+    await expectFlatWorkflowContent(surface);
+    const panel = page.locator(".workspace-panel:visible");
+    await expect(panel).toHaveCSS("border-radius", "16px");
+    await expect(panel).toHaveCSS("border-width", "1px");
+    await expectContainedBy(panel, surface);
     const surfaceBox = await surface.boundingBox();
     expect(surfaceBox).not.toBeNull();
     expect(Math.abs((surfaceBox?.y ?? 0) - (editorCanvasBox?.y ?? 0) - 64)).toBeLessThanOrEqual(1);
-    expect(Math.abs((surfaceBox?.x ?? 0) - (editorCanvasBox?.x ?? 0))).toBeLessThanOrEqual(1);
-    expect(Math.abs((surfaceBox?.width ?? 0) - (editorCanvasBox?.width ?? 0))).toBeLessThanOrEqual(
-      1,
-    );
+    expect(Math.abs((surfaceBox?.x ?? 0) - (editorCanvasBox?.x ?? 0) - 21)).toBeLessThanOrEqual(1);
+    expect(
+      Math.abs((surfaceBox?.width ?? 0) - (editorCanvasBox?.width ?? 0) + 42),
+    ).toBeLessThanOrEqual(1);
     for (const leadingSelector of leadingSelectors) {
       await expectContainedBy(surface, page.locator(leadingSelector));
     }
@@ -1201,6 +1248,7 @@ test("@regression @editor uses full-bleed tonal workflows with a distinct Editor
   await page.locator('[data-demo-id="tab-org-editor"]').click();
   await expect(header).toHaveCount(0);
   const canvas = page.locator('[data-demo-id="org-editor-canvas"]');
+  await expect(canvas).toHaveCSS("background-image", /radial-gradient/);
   expect(await getBackgroundColor(canvas)).not.toBe(lightShellBackground);
   expect(await getBackgroundColor(canvas)).not.toBe("rgba(0, 0, 0, 0)");
 
@@ -1228,11 +1276,11 @@ test("@regression @editor uses full-bleed tonal workflows with a distinct Editor
       Object.entries(darkInteractionTokens).map(([key, value]) => [key, normalizeCssToken(value)]),
     ),
   ).toEqual({
-    accent: "oklch(0.255 0.028 240)",
-    accentStrong: "oklch(0.3 0.04 240)",
-    primary: "oklch(0.92 0 0)",
-    shell: "oklch(0.115 0.006 245)",
-    signal: "oklch(0.72 0.085 235)",
+    accent: "oklch(0.31 0.05 286)",
+    accentStrong: "oklch(0.372 0.074 286)",
+    primary: "oklch(0.78 0.126 286)",
+    shell: "oklch(0.159 0.016 277)",
+    signal: "oklch(0.798 0.114 286)",
   });
   await expectTransparentBackground(employeeCard);
   expect(await getBackgroundColor(header)).not.toBe("rgba(0, 0, 0, 0)");
@@ -2119,7 +2167,7 @@ test("@regression @state atomically opens a complete synthetic state", async ({ 
   await expect(firstUnitRow).toHaveCSS("border-width", "0px");
   await expectTransparentBackground(page.locator('[data-demo-id="unit-tree-item"]').nth(1));
   const unitsSurface = page.locator('[data-demo-id="units-surface"]');
-  await expectFullBleedProductSurface(unitsSurface);
+  await expectFlatWorkflowContent(unitsSurface);
   await expectContainedBy(unitsSurface, page.locator('[data-demo-id="units-tree-panel"]'));
   await expectContainedBy(unitsSurface, page.locator('[data-demo-id="units-employee-panel"]'));
   const [treeHeaderBox, firstUnitBox] = await Promise.all([
@@ -2189,7 +2237,7 @@ test("@regression @state atomically opens a complete synthetic state", async ({ 
   );
   await expectTonalTabGroup(page.locator('[data-demo-id="export-source-tabs"]'));
   const exportSurface = page.locator('[data-demo-id="export-surface"]');
-  await expectFullBleedProductSurface(exportSurface);
+  await expectFlatWorkflowContent(exportSurface);
   await expectContainedBy(exportSurface, page.locator('[data-demo-id="export-selection-grid"]'));
   await assertLocalRequests();
 });
@@ -2202,10 +2250,13 @@ test("@regression @employees shows reactive total and filtered Employee counts",
   await replaceWithSyntheticState(page);
   await page.getByRole("tab", { name: "Employees", exact: true }).click();
 
-  await expectNoHorizontalRule(page.locator('[data-demo-id="employees-header"]'));
+  await expect(page.locator('[data-demo-id="employees-header"]')).toHaveCSS(
+    "border-bottom-width",
+    "1px",
+  );
 
   const employeesSurface = page.locator('[data-demo-id="employees-surface"]');
-  await expectFullBleedProductSurface(employeesSurface);
+  await expectFlatWorkflowContent(employeesSurface);
   await expectContainedBy(employeesSurface, page.locator('[data-demo-id="employees-header"]'));
   await expectContainedBy(employeesSurface, page.locator('[data-demo-id="employees-list"]'));
 
@@ -2298,8 +2349,14 @@ test("@regression @employees shows reactive total and filtered Employee counts",
 
   await page.locator('[data-demo-id="employee-create-button"]').click();
   const createDialog = page.getByRole("dialog", { name: "Create Employee" });
-  await expectNoHorizontalRule(createDialog.locator('[data-slot="dialog-header"]'));
-  await expectNoHorizontalRule(createDialog.locator('[data-slot="dialog-footer"]'));
+  await expect(createDialog.locator('[data-slot="dialog-header"]')).toHaveCSS(
+    "border-bottom-width",
+    "1px",
+  );
+  await expect(createDialog.locator('[data-slot="dialog-footer"]')).toHaveCSS(
+    "border-top-width",
+    "1px",
+  );
   await expect(
     createDialog.getByText("The Employee is stored only in this in-memory workspace.", {
       exact: true,
@@ -2343,11 +2400,54 @@ test("@regression @employees shows reactive total and filtered Employee counts",
   await editDialog.getByRole("button", { name: "Cancel", exact: true }).click();
   await createdEmployee.getByRole("button", { name: "Delete", exact: true }).click();
   const deleteDialog = page.getByRole("alertdialog");
-  await expectNoHorizontalRule(deleteDialog.locator('[data-slot="alert-dialog-header"]'));
-  await expectNoHorizontalRule(deleteDialog.locator('[data-slot="alert-dialog-footer"]'));
+  await expect(deleteDialog.locator('[data-slot="alert-dialog-header"]')).toHaveCSS(
+    "border-bottom-width",
+    "1px",
+  );
+  await expect(deleteDialog.locator('[data-slot="alert-dialog-footer"]')).toHaveCSS(
+    "border-top-width",
+    "1px",
+  );
   await page.locator('[data-demo-id="confirm-delete-employee"]').click();
   await expect(page.locator('[data-demo-id="employees-total-count"]')).toHaveText("4 Employees");
   await assertLocalRequests();
+});
+
+test("@regression @editor keeps tools and canvas search inside a narrow workspace", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openBlankState(page);
+  await replaceWithSyntheticState(page);
+  await page.locator('[data-demo-id="tab-org-editor"]').click();
+  const canvas = page.locator('[data-demo-id="org-editor-canvas"]');
+  const top = page.locator('[data-demo-id="org-editor-actions"]');
+  const input = page.locator('[data-demo-id="org-editor-search-input"]');
+  for (const width of [390, 1024]) {
+    await page.setViewportSize({ width, height: 844 });
+    if (width === 1024) await page.locator('[data-demo-id="sidebar-toggle"]').click();
+    await page.locator('[data-demo-id="org-editor-search-button"]').click();
+    await input.fill("Product");
+    await expect(input).toBeVisible();
+    await expectContainedBy(canvas, top);
+    await expectContainedBy(canvas, input);
+    for (const id of [
+      "org-editor-view-actions",
+      "org-editor-search-results",
+      "org-editor-viewport-actions",
+      "org-editor-canvas-tool-actions",
+    ]) {
+      const group = page.locator(`[data-demo-id="${id}"]`);
+      await expect(group).toBeVisible();
+      await expectContainedBy(canvas, group);
+    }
+    const header = await top.boundingBox();
+    expect((await input.boundingBox())?.y).toBeGreaterThanOrEqual(
+      (header?.y ?? 0) + (header?.height ?? 0),
+    );
+    expect(await top.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    await page.locator('[data-demo-id="org-editor-search-button"]').click();
+  }
 });
 
 test("@regression @editor renders split Org Editor controls and reveals search to the left", async ({
@@ -2388,32 +2488,26 @@ test("@regression @editor renders split Org Editor controls and reveals search t
     };
   });
   expect(topStyle).toMatchObject({
-    borderRadius: "8px",
+    borderRadius: "12px",
     borderWidth: "0px",
     columnGap: "4px",
     padding: "6px",
   });
   expect(viewportStyle).toMatchObject({
-    borderRadius: "8px",
+    borderRadius: "12px",
     borderWidth: "0px",
     columnGap: "4px",
     padding: "6px",
   });
-  const isShadowVisuallyEmpty = (boxShadow: string) =>
-    boxShadow === "none" ||
-    (boxShadow.match(/rgba?\([^)]+\)/gu) ?? []).every((color) => /,\s*0\)$/u.test(color));
-  expect(isShadowVisuallyEmpty(topStyle.boxShadow)).toBe(true);
-  expect(isShadowVisuallyEmpty(viewportStyle.boxShadow)).toBe(true);
+  expect(topStyle.boxShadow).not.toBe("none");
+  expect(viewportStyle.boxShadow).toBe(topStyle.boxShadow);
   expect(topStyle.backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
   expect(viewportStyle.backgroundColor).toBe(topStyle.backgroundColor);
   for (const surface of [viewSurface, topActions, viewportActions, toolSurface]) {
     await expect(surface).toHaveCSS("height", "48px");
     await expect(surface).toHaveCSS("border-width", "0px");
-    expect(
-      isShadowVisuallyEmpty(
-        await surface.evaluate((element) => window.getComputedStyle(element).boxShadow),
-      ),
-    ).toBe(true);
+    await expect(surface).toHaveCSS("box-shadow", topStyle.boxShadow);
+    await expect(surface).toHaveCSS("border-radius", "12px");
   }
   for (const button of [
     viewSurface.getByRole("button").first(),
@@ -2525,7 +2619,7 @@ test("@regression @editor renders split Org Editor controls and reveals search t
       .backgroundSize.split(",")
       .flatMap((layer) => layer.trim().split(" ").map(Number.parseFloat)),
   );
-  expect(renderedGridSizes).toHaveLength(4);
+  expect(renderedGridSizes).toHaveLength(2);
   expect(renderedGridSizes.every((size) => Math.abs(size - adaptiveScreenGridSize) <= 0.001)).toBe(
     true,
   );
@@ -3569,14 +3663,17 @@ test("@regression @employees keeps Calendar navigation in the header and fits Ju
   await page.getByRole("tab", { name: "Calendar", exact: true }).click();
 
   const navigation = page.locator('[data-demo-id="calendar-header-navigation"]');
-  await expectNoHorizontalRule(page.locator('[data-demo-id="calendar-header"]'));
+  await expect(page.locator('[data-demo-id="calendar-header"]')).toHaveCSS(
+    "border-bottom-width",
+    "1px",
+  );
   await expectNoHorizontalRule(page.locator('[data-demo-id="dated-tag-rail"]'));
   const emptyDate = page.locator('[data-calendar-date="2026-07-01"]');
   const eventDate = page.locator('[data-calendar-date="2026-07-10"]');
   const weekendDate = page.locator('[data-calendar-date="2026-07-04"]');
   await expect(emptyDate).not.toHaveRole("button");
   await expect(eventDate).toHaveRole("button");
-  await expect(emptyDate).toHaveCSS("border-top-width", "0px");
+  await expect(emptyDate).toHaveCSS("border-top-width", "1px");
   await expect(emptyDate).not.toHaveCSS("cursor", "pointer");
   await expect(eventDate).toHaveCSS("cursor", "pointer");
   expect(await getBackgroundColor(weekendDate)).not.toBe(await getBackgroundColor(emptyDate));

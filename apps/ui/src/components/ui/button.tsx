@@ -5,14 +5,14 @@ import type * as React from "react";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex cursor-pointer select-none items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-semibold outline-none transition-colors duration-150 ease-out focus-visible:ring-2 focus-visible:ring-ring/45 focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-45 motion-reduce:transition-none [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+  "inline-flex cursor-pointer select-none items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-medium outline-none transition-colors duration-150 ease-out focus-visible:ring-2 focus-visible:ring-ring/45 focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-45 motion-reduce:transition-none [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
         default: "bg-primary text-primary-foreground hover:bg-primary/88 active:bg-primary/80",
         destructive: "bg-destructive text-white hover:bg-destructive/90 active:bg-destructive/80",
         outline:
-          "bg-secondary/70 text-foreground hover:bg-accent-strong/70 active:bg-accent-strong/85",
+          "border border-border bg-background text-foreground hover:bg-accent-strong/70 active:bg-accent-strong/85",
         secondary:
           "bg-secondary text-secondary-foreground hover:bg-accent-strong/60 active:bg-accent-strong/80",
         ghost: "hover:bg-accent/85 hover:text-accent-foreground active:bg-accent-strong/70",

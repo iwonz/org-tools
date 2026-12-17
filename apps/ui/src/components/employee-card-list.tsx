@@ -173,6 +173,14 @@ export function EmployeeIdentity({
   );
 }
 
+const avatarTones = [
+  "bg-accent-strong text-accent-foreground",
+  "bg-teal-100 text-teal-900 dark:bg-teal-950 dark:text-teal-200",
+  "bg-orange-100 text-orange-900 dark:bg-orange-950 dark:text-orange-200",
+  "bg-sky-100 text-sky-900 dark:bg-sky-950 dark:text-sky-200",
+  "bg-pink-100 text-pink-900 dark:bg-pink-950 dark:text-pink-200",
+];
+
 function EmployeeAvatarWithBossMarker({
   avatarClassName,
   bossPosition,
@@ -190,6 +198,8 @@ function EmployeeAvatarWithBossMarker({
     >
       <EmployeeAvatar
         className={cn(
+          "font-semibold outline -outline-offset-1 outline-foreground/10",
+          avatarTones[(employee.fullName.codePointAt(0) ?? 0) % avatarTones.length],
           avatarClassName,
           bossPosition && "ring-2 ring-signal ring-offset-2 ring-offset-background",
         )}
@@ -694,7 +704,7 @@ export const EmployeeCard = observer(function EmployeeCard({
     <article
       aria-label={employee.fullName}
       className={cn(
-        "relative flex min-w-0 items-start gap-3 rounded-none bg-transparent p-3.5 transition-colors hover:bg-accent/45 active:bg-accent-strong/55",
+        "relative flex min-w-0 items-center gap-3 rounded-none bg-transparent p-3.5 after:pointer-events-none after:absolute after:inset-x-3.5 after:bottom-0 after:h-px after:bg-border/75 transition-colors hover:bg-accent/45 active:bg-accent-strong/55",
         isInteractive && "cursor-pointer",
         draggable && "cursor-grab active:cursor-grabbing",
         selected && "bg-secondary text-foreground",
@@ -727,7 +737,10 @@ export const EmployeeCard = observer(function EmployeeCard({
         />
       </div>
       {actions && (
-        <div className="flex shrink-0 items-start gap-1" data-employee-card-actions>
+        <div
+          className="flex shrink-0 items-center gap-1 text-muted-foreground"
+          data-employee-card-actions
+        >
           {actions(employee)}
         </div>
       )}

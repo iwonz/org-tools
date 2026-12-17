@@ -27,6 +27,7 @@ import {
 import { useAuth } from "@/components/auth-context";
 import { BackupRestorePanel } from "@/components/backup-restore-panel";
 import { EnrollmentPanel } from "@/components/enrollment-panel";
+import { useAppLocale } from "@/components/locale-provider";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -226,8 +227,14 @@ function UserEditor({
   return (
     <article className="grid gap-3 border-t border-border p-4 first:border-t-0">
       <div className="flex flex-wrap items-center gap-3">
+        <span
+          aria-hidden="true"
+          className="grid size-10 shrink-0 place-items-center rounded-full bg-accent-strong font-semibold text-accent-foreground"
+        >
+          {Array.from(account.email)[0]?.toUpperCase()}
+        </span>
         <div className="min-w-0 flex-1">
-          <p className="truncate font-medium">{account.email}</p>
+          <p className="truncate font-semibold">{account.email}</p>
           <p className="text-xs text-muted-foreground">
             {roles.find((role) => role.id === account.role_id)?.name} ·{" "}
             {t(account.status === "active" ? "Active" : "Disabled")}
@@ -389,7 +396,7 @@ function RoleEditor({
   const immutable = role?.system_key === "superAdmin";
   if (!editing && role) {
     return (
-      <article className="rounded-lg border border-border p-4">
+      <article className="rounded-xl border border-border bg-card p-4">
         <div className="flex items-center justify-between gap-3">
           <div>
             <h2 className="font-semibold">{role.name}</h2>
@@ -419,7 +426,7 @@ function RoleEditor({
     );
   }
   return (
-    <article className="grid gap-3 rounded-lg border border-border p-4">
+    <article className="grid gap-3 rounded-xl border border-border bg-card p-4">
       <div className="grid gap-1.5">
         <Label>{t("Role name")}</Label>
         <Input
@@ -665,6 +672,7 @@ function AccessEditor({
 }
 
 export function AdministrationTab() {
+  const { locale } = useAppLocale();
   const auth = useAuth();
   const t = useUiText();
   const format = useAppFormatter();
@@ -768,7 +776,7 @@ export function AdministrationTab() {
   return (
     <div
       aria-busy={busy}
-      className="min-h-0 flex-1 overflow-auto p-5"
+      className="min-h-0 flex-1 overflow-auto px-4 pb-5 md:px-6"
       data-demo-id="administration-tab"
     >
       {commandError && (
@@ -779,9 +787,9 @@ export function AdministrationTab() {
           {t("The action could not be completed.")}
         </div>
       )}
-      <Tabs defaultValue="users">
+      <Tabs defaultValue="users" dir={locale === "ar" ? "rtl" : "ltr"}>
         <TabsList
-          className="max-w-full self-start justify-start overflow-x-auto rtl:self-end"
+          className="workspace-tabs h-14 w-full justify-start gap-2 overflow-x-auto border-b"
           data-demo-id="administration-tabs-list"
         >
           <TabsTrigger value="users">
@@ -818,7 +826,7 @@ export function AdministrationTab() {
           <EnrollmentPanel settings={data.enrollment} command={command} busy={busy} />
         </TabsContent>
         <TabsContent className="mt-5 grid gap-5" value="users">
-          <section className="grid gap-4 rounded-lg border border-border p-4">
+          <section className="grid gap-4 rounded-xl border border-border bg-card p-4">
             <h2 className="font-semibold">{t("Create user")}</h2>
             <div className="grid gap-3 md:grid-cols-3">
               <div className="grid gap-1.5">
@@ -897,7 +905,7 @@ export function AdministrationTab() {
               </div>
             )}
           </section>
-          <section className="overflow-hidden rounded-lg border border-border">
+          <section className="overflow-hidden rounded-xl border border-border bg-card">
             {data.accounts.map((account) => (
               <UserEditor account={account} command={command} key={account.id} roles={data.roles} />
             ))}
@@ -909,7 +917,7 @@ export function AdministrationTab() {
             <RoleEditor command={command} key={role.id} role={role} />
           ))}
         </TabsContent>
-        <TabsContent className="mt-5 rounded-lg border border-border p-4" value="access">
+        <TabsContent className="mt-5 rounded-xl border border-border bg-card p-4" value="access">
           <AccessEditor command={command} data={data} />
         </TabsContent>
         <TabsContent className="mt-5 grid gap-3" value="audit">
@@ -926,7 +934,7 @@ export function AdministrationTab() {
               value={auditQuery}
             />
           </div>
-          <div className="overflow-x-auto rounded-lg border border-border">
+          <div className="overflow-x-auto rounded-xl border border-border bg-card">
             <table className="w-full text-sm">
               <thead className="bg-muted/60 text-left">
                 <tr>

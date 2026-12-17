@@ -2110,7 +2110,7 @@ export const createBlankOrgToolsState = (
       expandedUnitIds: [],
       locale,
       selectedUnitId: null,
-      sidebarCollapsed: true,
+      sidebarCollapsed: false,
       theme,
       units: {
         employeeFilters: createEmptyEmployeeFiltersState(),

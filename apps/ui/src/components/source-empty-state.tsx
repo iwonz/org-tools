@@ -11,12 +11,12 @@ type EmptyStateContentProps = {
 
 function EmptyStateContent({ action, description, icon, title }: EmptyStateContentProps) {
   return (
-    <div className="grid max-w-sm justify-items-center gap-4 text-center">
-      <span className="inline-flex size-14 items-center justify-center rounded-lg bg-[linear-gradient(135deg,var(--accent-strong),var(--accent))] text-signal">
+    <div className="grid max-w-sm justify-items-center gap-5 text-center">
+      <span className="inline-flex size-16 items-center justify-center rounded-2xl bg-[linear-gradient(135deg,var(--accent-strong),var(--accent))] text-signal">
         {icon}
       </span>
       <div className="grid gap-1.5">
-        <h2 className="text-lg font-semibold tracking-tight text-foreground">{title}</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">{title}</h2>
         {description && <p className="text-sm text-muted-foreground">{description}</p>}
       </div>
       {action}

@@ -4,15 +4,10 @@
 Define the restrained layered shell, interaction states, workflow grouping, and overlay hierarchy.
 ## Requirements
 ### Requirement: Application chrome uses a restrained layered visual system
-The application SHALL use a dark collapsible navigation sidebar, a compact workflow header outside
-Editor, a low-contrast shell, full-bleed workflows, and restrained tonal grouping in light and dark
-themes. Editor SHALL omit the shared 64 px header and use that height for its canvas. Primary,
-focus, active, and semantic states SHALL retain the established utilitarian palette without remote
-assets or requests.
-
-The shared interaction signal SHALL use a restrained steel-blue hue, while larger active, selected,
-and hover surfaces SHALL remain nearly neutral blue-gray rather than violet or lavender. The signal
-SHALL NOT replace graphite primary actions or semantic destructive and calendar-event colors.
+The application SHALL use a theme-aware collapsible sidebar, a compact location header outside
+Editor, and clearly delineated workflow surfaces. Editor SHALL omit the shared 64 px header and use
+that height for its canvas. Violet actions, selection and focus SHALL remain distinguishable from
+destructive and calendar-event colors in both themes.
 
 The interface SHALL use the locally bundled Noto Sans superfamily consistently: Noto Sans for
 Latin/Cyrillic, Noto Sans SC for Simplified Chinese, and Noto Sans Arabic for Arabic. A font chosen
@@ -20,7 +15,7 @@ for an image-export artifact MAY differ only inside that artifact or preview.
 
 #### Scenario: Light hierarchy
 - **WHEN** a product workflow renders in the light theme
-- **THEN** the header, full-bleed workflow, internal groups, and semantic controls are distinguishable
+- **THEN** the header, workflow, internal groups, and semantic controls are distinguishable
   through restrained tone, typography, alignment, and spacing without floating repeated rows
 
 #### Scenario: Dark hierarchy
@@ -41,23 +36,19 @@ for an image-export artifact MAY differ only inside that artifact or preview.
 - **WHEN** headings, body text, placeholders, native controls, portals, or template inputs render
 - **THEN** the active locale's bundled Noto family member is used consistently without remote fonts
 
-#### Scenario: Utilitarian interaction palette
-- **WHEN** the application renders focus, selection, active, or hover feedback in either theme
-- **THEN** small signal details use restrained steel-blue and larger tonal surfaces use low-chroma
-  blue-gray without a violet or lavender cast
+#### Scenario: Interaction palette
+- **WHEN** a user selects a destination or focuses a control
+- **THEN** violet accents and a soft active fill distinguish the current choice and keyboard focus
 
 ### Requirement: Product workflows use purposeful grouping
-Teams, Employees, Calendar, and Download SHALL render their primary task content full-bleed without
-an outer panel border, radius, shadow, or shell-colored gap. Teams and Download SHALL distinguish
-source and detail panes through tone, typography, and compact layout without a decorative separator.
-Calendar SHALL group its header, Tag rail, and month grid through spacing and tone while individual
-day cells keep semantic boundaries. The Editor SHALL retain an edge-to-edge neutral canvas with
-floating toolbar surfaces and bounded data nodes.
+Units, Employees, Calendar, Administration and Download SHALL group content in a rounded desktop
+surface with a fine boundary and compact narrow layout. Split workflows SHALL distinguish panes
+through tone and alignment. Calendar SHALL group its controls and month grid while retaining semantic
+day boundaries. Editor SHALL use the full canvas with floating toolbar groups and bounded data nodes.
 
 #### Scenario: Split workflow
-- **WHEN** populated Teams or Download renders adjacent source and detail panes
-- **THEN** the panes share one full-bleed workflow and remain distinguishable without an outer frame,
-  empty gutter, decorative separator, or a card around each row
+- **WHEN** populated Units or Download renders adjacent source and detail panes
+- **THEN** the panes share one workflow surface and distinguish rows without a card around each row
 
 #### Scenario: Calendar workflow
 - **WHEN** Calendar contains birthdays or dated tag events
@@ -73,13 +64,10 @@ floating toolbar surfaces and bounded data nodes.
 Shared controls SHALL use consistent heights, corner radii, text hierarchy, icon sizing, focus
 rings, and disabled treatment across buttons, fields, choices, empty states, dialogs, popovers,
 status feedback, and destructive actions. Primary actions SHALL be visually stronger than
-secondary and icon-only actions, and every state SHALL remain identifiable without motion. Buttons
-SHALL NOT use a permanent decorative border. Pointer hover, active, and selected states SHALL NOT
-introduce a decorative border, outline, inset hairline, elevation shadow, transform, or geometry
-change. Ordinary in-flow controls, selected choices, cards, shell chrome, and toolbars SHALL NOT use
-decorative resting shadows. Keyboard focus, destructive boundaries, editable fields, calendar
-geometry, data previews, and canvas selection MAY retain purposeful boundaries. True dialog,
-popover, tooltip, and drag overlay layers MAY use at most one restrained separation shadow.
+secondary and icon-only actions, and every state SHALL remain identifiable without motion.
+Thin resting edges MAY delineate fields and secondary actions. Elevation SHALL distinguish floating
+tools, dialogs, popovers and the authentication panel from their background. In-flow list rows SHALL
+remain flat. Interaction SHALL preserve geometry and a visible keyboard focus ring.
 
 #### Scenario: Primary and secondary actions
 - **WHEN** a workflow presents a main action beside supporting actions
@@ -143,7 +131,6 @@ visibility, and bounded scrolling SHALL remain unchanged.
 - **WHEN** an Employee row contains tags that wrap across multiple lines
 - **THEN** all tags remain visible, the virtualizer remeasures the content, and adjacent rows do not
   overlap
-
 
 ### Requirement: Download source and selection panes remain geometrically stable
 At 768 px and wider, Data Download SHALL render source and selected-Employee panes at equal width.
@@ -236,8 +223,10 @@ The responsive sidebar SHALL preserve its compact and expanded geometry and curr
 remove State Import/Export, and add an account menu. Administration SHALL appear only for a Super
 Administrator inside that account menu and SHALL NOT occupy a product-navigation item. Workflow
 actions SHALL render only when their command is permitted. Editor SHALL retain its full-height
-canvas behavior. The sidebar footer SHALL order account, theme, and language controls from top to
-bottom.
+canvas behavior. The account control SHALL appear above navigation with a visible linked
+Employee avatar or account initial and expanded identity. New desktop accounts SHALL begin with an
+expanded sidebar. Saved preferences SHALL take precedence. Theme and language SHALL remain
+together in the footer.
 
 #### Scenario: Render an Employee account
 - **WHEN** an authenticated Employee opens the shell
@@ -322,3 +311,19 @@ remain local at startup. Deferred editor fonts MUST remain available to both dis
 #### Scenario: An inaccessible tab was saved
 - **WHEN** permissions exclude the saved tab
 - **THEN** navigation selects an available tab without displaying the excluded feature
+
+### Requirement: Search readable destinations
+The sidebar SHALL expose a localized destination search over permitted product tabs only. Search SHALL
+work locally in either sidebar width and support keyboard selection, dismissal and an empty result.
+
+#### Scenario: Switch workflows
+- **WHEN** a user opens destination search via the sidebar or Control/Command+K and filters by a localized name
+- **THEN** only matching readable workflows are offered and Enter opens the highlighted workflow
+
+#### Scenario: Leave search
+- **WHEN** a user dismisses search with Escape and reopens it
+- **THEN** the complete authorized list is restored without navigating or issuing a directory request
+
+#### Scenario: Preserve input ownership
+- **WHEN** a text field or another dialog owns input
+- **THEN** the keyboard shortcut does not open destination search

@@ -159,7 +159,7 @@ export function OrgEditorCanvasToolbar({
 
   return (
     <div
-      className="flex w-max max-w-[min(52rem,calc(100vw-1.5rem))] flex-col-reverse items-center gap-1"
+      className="flex w-max max-w-[min(52rem,calc(100cqw-1.5rem))] flex-col-reverse items-center gap-1"
       data-demo-id="org-editor-canvas-tools"
     >
       <div
@@ -184,7 +184,8 @@ export function OrgEditorCanvasToolbar({
               aria-pressed={activeTool === tool}
               className={cn(
                 ORG_EDITOR_TOOLBAR_ICON_BUTTON_CLASS_NAME,
-                activeTool === tool && "bg-accent-strong text-foreground",
+                activeTool === tool &&
+                  "bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground",
               )}
               data-canvas-tool={tool}
               key={tool}
@@ -205,7 +206,7 @@ export function OrgEditorCanvasToolbar({
       {selected && selected.type !== "image" && (
         <div
           className={cn(
-            "inline-flex w-max max-w-[min(46rem,calc(100vw-1.5rem))] items-center gap-1 overflow-x-auto",
+            "inline-flex w-max max-w-[min(46rem,calc(100cqw-1.5rem))] items-center gap-1 overflow-x-auto",
             ORG_EDITOR_TOOLBAR_SURFACE_CLASS_NAME,
           )}
           data-demo-id="org-editor-canvas-properties"

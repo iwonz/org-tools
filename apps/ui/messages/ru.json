@@ -768,6 +768,9 @@
     "Own profile only": "Только собственный профиль",
     "Directly managed Units": "Непосредственно управляемые команды",
     "Managed Units and descendants": "Управляемые команды и их вложенность",
-    "Entire organization": "Вся организация"
+    "Entire organization": "Вся организация",
+    "Workspace": "Рабочая область",
+    "Search workspace": "Поиск по разделам",
+    "No matching sections.": "Разделы не найдены."
   }
 }

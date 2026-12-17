@@ -143,7 +143,7 @@ export class OrgStore {
   selectedUnitId: UnitId | null = null;
   expandedUnitIds: UnitId[] = [];
   locale: AppLocale = "en";
-  sidebarCollapsed = true;
+  sidebarCollapsed = false;
   unitsUi = {
     employeeFilters: createEmptyEmployeeFiltersState(),
     employeeQuery: "",

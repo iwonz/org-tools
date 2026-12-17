@@ -66,7 +66,7 @@ export const UnitCard = forwardRef<HTMLDivElement, UnitCardProps>(function UnitC
   const body = (
     <>
       <UnitAvatar
-        className={avatarClassName}
+        className={cn("outline -outline-offset-1 outline-foreground/10", avatarClassName)}
         unit={unit}
         {...(employeesById ? { employeesById } : {})}
       />
@@ -85,8 +85,8 @@ export const UnitCard = forwardRef<HTMLDivElement, UnitCardProps>(function UnitC
   return (
     <div
       className={cn(
-        "relative flex min-w-0 items-center gap-3 rounded-md bg-transparent p-3 pr-4 transition-colors hover:bg-accent/50 active:bg-accent-strong/55",
-        selected && "bg-secondary text-foreground",
+        "relative flex min-w-0 items-center gap-3 rounded-xl bg-transparent p-3 pe-4 transition-colors hover:bg-accent/50 active:bg-accent-strong/55",
+        selected && "bg-accent text-accent-foreground",
         dropTarget?.active && "border-signal bg-accent-strong/65",
         className,
       )}

@@ -133,6 +133,7 @@ async function openSyntheticState(page: Page) {
 
 async function openSyntheticTab(page: Page, tab: string) {
   await openSyntheticState(page);
+  await page.locator('[data-demo-id="sidebar-toggle"]').click();
   await page.getByRole("tab", { name: tab, exact: true }).click();
 }
 
@@ -276,6 +277,7 @@ test("captures sign-in and Administration", async ({ page }) => {
       contentType: "application/json",
     });
   });
+  await page.locator('[data-demo-id="sidebar-toggle"]').click();
   await openAdministration(page);
   const administration = page.locator('[data-demo-id="administration-tab"]');
   await expect(administration).toBeVisible();

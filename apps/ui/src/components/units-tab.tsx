@@ -354,7 +354,7 @@ export const UnitsTab = observer(() => {
         className="grid min-h-0 flex-1 grid-rows-2 md:grid-cols-2 md:grid-rows-1"
         data-demo-id="units-surface"
       >
-        <div className="flex min-h-0 min-w-0 flex-col bg-muted/25" data-demo-id="units-tree-panel">
+        <div className="flex min-h-0 min-w-0 flex-col bg-muted/40" data-demo-id="units-tree-panel">
           <div className="flex shrink-0 items-start gap-2 p-3" data-demo-id="units-tree-header">
             <UnitSearchInput
               ariaLabel={t("Search Units by name")}
@@ -492,7 +492,7 @@ export const UnitsTab = observer(() => {
           data-demo-id="units-employee-panel"
         >
           <div
-            className="grid shrink-0 gap-2 bg-muted/15 p-3 px-3.5"
+            className="grid shrink-0 gap-2 bg-muted/25 p-3 px-3.5"
             data-demo-id="units-employee-header"
           >
             <EmployeeSearchInput
@@ -530,7 +530,7 @@ export const UnitsTab = observer(() => {
               )}
             </div>
             <div className="min-w-0">
-              <div className="truncate text-sm font-medium">{selectedUnit.name}</div>
+              <div className="truncate text-sm font-semibold">{selectedUnit.name}</div>
               <nav
                 aria-label={t("Selected Unit path")}
                 className="scrollbar-hidden mt-1 min-w-0 overflow-x-auto overflow-y-hidden"

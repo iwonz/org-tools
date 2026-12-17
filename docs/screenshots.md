@@ -76,8 +76,8 @@ Capabilities: Audit log, Search, Pagination, Correlation IDs.
 
 [![Dark theme dialog](screenshots/demo-theme.png)](screenshots/demo-theme.png)
 
-Use the expanded sidebar theme dialog to choose Light, Dark, or System appearance. Footer actions
-remain ordered as profile, theme, and language.
+Choose Light, Dark, or System appearance from Theme in the sidebar footer. The account menu
+and destination search sit above navigation.
 
 Capabilities: Dark theme, Light option, System option, Expanded sidebar.
 
@@ -85,8 +85,8 @@ Capabilities: Dark theme, Light option, System option, Expanded sidebar.
 
 [![Light shell and expanded navigation](screenshots/feature-theme-light-shell.png)](screenshots/feature-theme-light-shell.png)
 
-Inspect the light interface with expanded module labels, product-only navigation, and locally
-accessible profile actions.
+Inspect the account and role, workspace search, expanded section labels and floating canvas tools.
+Use Control+K or Command+K to open the destination picker.
 
 Capabilities: Light theme, Expanded sidebar, Module labels, Local actions.
 

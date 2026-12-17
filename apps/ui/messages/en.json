@@ -768,6 +768,9 @@
     "Own profile only": "Own profile only",
     "Directly managed Units": "Directly managed Units",
     "Managed Units and descendants": "Managed Units and descendants",
-    "Entire organization": "Entire organization"
+    "Entire organization": "Entire organization",
+    "Workspace": "Workspace",
+    "Search workspace": "Search workspace",
+    "No matching sections.": "No matching sections."
   }
 }

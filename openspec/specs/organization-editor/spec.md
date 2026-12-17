@@ -3,7 +3,6 @@
 ## Purpose
 Define the current organization Editor, its retained interactions, and birthday-driven product behavior.
 ## Requirements
-
 ### Requirement: Editor coordinates follow an adaptive snap grid
 The Org Editor SHALL use one 24-unit document-space base grid for visible grid lines and every
 coordinate produced by an explicit Unit movement or arrangement. The visible grid SHALL use
@@ -988,11 +987,6 @@ long-text input-to-next-paint delay at 50 milliseconds.
 - **AND** preview writes remain absent and each completed operation retains its existing single-write
   contract
 
-
-
-
-
-
 ### Requirement: Editor color controls and renderers preserve real alpha
 
 Every Editor control backed by the shared color dropdown SHALL provide the same independent opacity draft and explicit Apply or Cancel workflow as the Tag catalog. Canonical eight-digit colors SHALL retain their actual alpha in Text foreground and fill, Sticker foreground, surface, and border, Arrow stroke and markers, distribution rows, Tag-bearing DOM surfaces, and matching full-View or Unit/subtree PNG. Foreground text on semantic surfaces SHALL remain opaque and readable after the fill is composited against maintained light or dark backgrounds.
@@ -1188,15 +1182,15 @@ Every Editor image preview Fit action SHALL place the `HiOutlineArrowsPointingIn
 
 ### Requirement: The generic editor retains five product surfaces
 The application SHALL provide localized Employees, Units, Editor, Calendar, and Download surfaces in
-that visual and keyboard order, with Editor active for a blank workspace, no visible wordmark or
-brand icon, and consistent actionable top-level empty states. A populated Employees surface SHALL
+that visual and keyboard order, with Editor active for a blank workspace, a local brand mark in the
+sidebar, and consistent actionable top-level empty states. A populated Employees surface SHALL
 show the total catalog count below search and SHALL additionally show the visible match count only
 while search or filters are active. The populated Editor SHALL place Search, layout, hierarchy, and
 Image export controls in one compact top logical-end toolbar surface, a View selector and lifecycle
 actions at the top logical start, history plus viewport controls at the bottom logical start, and
 tools at the bottom geometric center. Editor and Units SHALL operate on the same Unit document only
 while the system View is active; custom Views SHALL keep independent Unit documents over the global
-Employee catalog. The Editor canvas SHALL retain a distinct neutral-gray background while the
+Employee catalog. The Editor canvas SHALL retain a distinct dotted background while the
 sidebar, context header, and ordinary workflows use the layered shell system. Selected Team nodes
 SHALL retain the same opaque background as their resting state and communicate selection only
 through the existing semantic boundary. Layout and hierarchy commands SHALL use normal text weight
@@ -1221,9 +1215,8 @@ empty query SHALL render no explanatory result surface.
 
 #### Scenario: Sidebar application shell
 - **WHEN** the product shell renders in light or dark theme
-- **THEN** one dark 240 px sidebar contains the five product destinations followed by Import, Export,
-  locale, and theme controls without a visible wordmark or Org Tools title
-- **AND** one 64 px content header contains the active workflow icon, localized title, and at most one contextual workflow action
+- **THEN** the expanded 240 px sidebar shows the product name, account, search, authorized destinations and footer controls
+- **AND** outside Editor one 64 px header contains location, localized title and permitted contextual actions
 
 #### Scenario: Narrow application shell
 - **WHEN** the viewport is narrower than 1024 px
@@ -1241,12 +1234,17 @@ empty query SHALL render no explanatory result surface.
 #### Scenario: Editor control surfaces
 - **WHEN** current Units exist
 - **THEN** View management is top-left, Search, layout, hierarchy, and Image export are top-right, history plus viewport controls are bottom-left without an internal separator, and tools are centered at the bottom
-- **AND** every toolbar surface shares the same background, blur, radius, six-pixel padding, 48-pixel height, and 36-pixel control height without a decorative border or shadow
+- **AND** every toolbar surface shares the same background, blur, radius, six-pixel padding, 48-pixel height, and 36-pixel control height with a subtle separation shadow
 
 #### Scenario: Editor search placement
 - **WHEN** Search is the inner-start control in the top logical-end group and the user opens it
-- **THEN** the field expands inward from its trigger while the complete group remains within the viewport
+- **THEN** the field expands inward on wide canvases or below its toolbar when horizontal space is limited
+- **AND** the toolbar, input and search results stay within the canvas width
 - **AND** no results surface appears until the user enters a non-empty query
+
+#### Scenario: Zoom the canvas
+- **WHEN** the canvas pans or zooms
+- **THEN** the dots track the grid intersections at the adaptive spacing without changing snapping or exported images
 
 #### Scenario: Selected Team node
 - **WHEN** a Team node is selected or passively hovered in either theme

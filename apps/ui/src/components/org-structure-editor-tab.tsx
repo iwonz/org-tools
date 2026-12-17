@@ -1450,14 +1450,14 @@ function OrgEditorSearchControl({
 
   return (
     <div
-      className="relative flex items-center justify-end gap-1"
+      className="flex items-center justify-end gap-1 @[70rem]/editor:relative"
       data-demo-id="org-editor-search"
       onPointerDown={(event) => event.stopPropagation()}
       ref={rootRef}
     >
       <div
         className={cn(
-          "grid overflow-hidden transition-all duration-200 ease-out",
+          "grid overflow-hidden transition-all duration-200 ease-out @max-[70rem]/editor:absolute @max-[70rem]/editor:end-0 @max-[70rem]/editor:top-14 @max-[70rem]/editor:max-w-[calc(100cqw-1.5rem)] @max-[70rem]/editor:rounded-lg @max-[70rem]/editor:shadow-md",
           open ? "visible w-72 opacity-100" : "invisible w-0 opacity-0",
         )}
         data-demo-id="org-editor-search-field"
@@ -1496,7 +1496,7 @@ function OrgEditorSearchControl({
       </OrgEditorToolbarButton>
       {open && hasQuery && (
         <div
-          className="absolute end-0 top-11 z-50 w-[min(420px,calc(100vw-2rem))] overflow-hidden rounded-md border border-border/80 bg-popover text-popover-foreground shadow-[0_10px_28px_-22px_rgb(0_0_0/0.45)]"
+          className="absolute end-0 top-11 z-50 w-[min(420px,calc(100cqw-1.5rem))] overflow-hidden rounded-xl @max-[70rem]/editor:top-24 border border-border/80 bg-popover text-popover-foreground shadow-[0_10px_28px_-22px_rgb(0_0_0/0.45)]"
           data-demo-id="org-editor-search-results"
         >
           {results.length === 0 ? (
@@ -2888,7 +2888,7 @@ export const OrgStructureEditorTab = observer(() => {
       const gridScreenSize = gridSize * scale;
 
       if (canvas) {
-        canvas.style.backgroundPosition = `${viewport.x}px ${viewport.y}px`;
+        canvas.style.backgroundPosition = `${viewport.x - gridScreenSize / 2}px ${viewport.y - gridScreenSize / 2}px`;
         canvas.style.backgroundSize = `${gridScreenSize}px ${gridScreenSize}px`;
         canvas.dataset.gridScreenSize = String(gridScreenSize);
         canvas.dataset.gridSize = String(gridSize);
@@ -6122,7 +6122,7 @@ export const OrgStructureEditorTab = observer(() => {
   return (
     <>
       <section
-        className="relative min-h-0 min-w-0 flex-1 overflow-hidden bg-transparent"
+        className="@container/editor relative min-h-0 min-w-0 flex-1 overflow-hidden bg-transparent"
         data-demo-id="org-structure-editor-tab"
         dir={textDirection}
       >
@@ -6154,13 +6154,8 @@ export const OrgStructureEditorTab = observer(() => {
           role="application"
           style={{
             backgroundImage:
-              editor.units.length > 0
-                ? `
-              linear-gradient(to right, color-mix(in oklab, var(--border) 55%, transparent) 1px, transparent 1px),
-              linear-gradient(to bottom, color-mix(in oklab, var(--border) 55%, transparent) 1px, transparent 1px)
-            `
-                : "none",
-            backgroundPosition: `${renderedViewport.x}px ${renderedViewport.y}px`,
+              "radial-gradient(circle, color-mix(in oklab, var(--muted-foreground) 33%, transparent) 0.9px, transparent 1.2px)",
+            backgroundPosition: `${renderedViewport.x - canvasGridScreenSize / 2}px ${renderedViewport.y - canvasGridScreenSize / 2}px`,
             backgroundSize: `${canvasGridScreenSize}px ${canvasGridScreenSize}px`,
           }}
         >
@@ -6754,7 +6749,7 @@ export const OrgStructureEditorTab = observer(() => {
 
         <div
           className={cn(
-            "absolute end-3 top-16 z-30 flex max-w-[calc(100%-1.5rem)] items-stretch justify-end gap-1 lg:top-3",
+            "absolute end-3 top-16 z-30 flex max-w-[calc(100%-1.5rem)] items-stretch justify-end gap-1 @[40rem]/editor:top-3",
             ORG_EDITOR_TOOLBAR_SURFACE_CLASS_NAME,
           )}
           data-demo-id="org-editor-actions"
@@ -6802,7 +6797,7 @@ export const OrgStructureEditorTab = observer(() => {
                   ) : (
                     <HiOutlineArrowsPointingIn />
                   )}
-                  <span>{toggleAllUnitsLabel}</span>
+                  <span className="@max-[60rem]/editor:sr-only">{toggleAllUnitsLabel}</span>
                 </OrgEditorToolbarButton>
               )}
             </>
@@ -6814,19 +6809,19 @@ export const OrgStructureEditorTab = observer(() => {
               title={t("Export View image")}
             >
               <HiOutlineArrowDownTray />
-              <span>{t("Export image")}</span>
+              <span className="@max-[60rem]/editor:sr-only">{t("Export image")}</span>
             </OrgEditorToolbarButton>
           )}
         </div>
 
         <div
-          className="pointer-events-none absolute inset-x-3 bottom-3 z-30 grid grid-cols-1 items-end gap-1 lg:grid-cols-[1fr_auto_1fr] lg:grid-rows-[auto_auto]"
+          className="pointer-events-none absolute inset-x-3 bottom-3 z-30 grid grid-cols-1 items-end gap-2 @[54rem]/editor:grid-cols-[1fr_13rem_1fr] @[54rem]/editor:grid-rows-[auto_auto]"
           data-demo-id="org-editor-bottom-controls"
         >
           {(editor.units.length > 0 || editor.canvasElements.length > 0) && (
             <div
               className={cn(
-                "pointer-events-auto flex items-center gap-1 justify-self-start lg:col-start-1 lg:row-start-2",
+                "pointer-events-auto flex items-center gap-1 max-w-full justify-self-start overflow-x-auto @[54rem]/editor:col-start-1 @[54rem]/editor:row-start-2",
                 ORG_EDITOR_TOOLBAR_SURFACE_CLASS_NAME,
               )}
               data-demo-id="org-editor-viewport-actions"
@@ -6891,10 +6886,10 @@ export const OrgStructureEditorTab = observer(() => {
               </OrgEditorToolbarButton>
             </div>
           )}
-          <div className="pointer-events-auto flex flex-col items-center gap-1 justify-self-center lg:col-start-2 lg:row-span-2 lg:row-start-1">
+          <div className="pointer-events-auto flex w-52 min-w-0 flex-col items-center gap-1 justify-self-center @[54rem]/editor:col-start-2 @[54rem]/editor:row-span-2 @[54rem]/editor:row-start-1">
             {canvasToolError && (
               <p
-                className="max-w-sm rounded-md border border-destructive/30 bg-background/95 px-3 py-2 text-xs text-destructive shadow"
+                className="w-max max-w-[min(24rem,calc(100cqw-1.5rem))] rounded-md border border-destructive/30 bg-background/95 px-3 py-2 text-xs text-destructive shadow"
                 role="alert"
               >
                 {canvasToolError}

@@ -768,6 +768,9 @@
     "Own profile only": "الملف الشخصي فقط",
     "Directly managed Units": "الفرق المُدارة مباشرةً",
     "Managed Units and descendants": "الفرق المُدارة وتفرعاتها",
-    "Entire organization": "المؤسسة بالكامل"
+    "Entire organization": "المؤسسة بالكامل",
+    "Workspace": "مساحة العمل",
+    "Search workspace": "البحث في مساحة العمل",
+    "No matching sections.": "لا توجد أقسام مطابقة."
   }
 }

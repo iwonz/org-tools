@@ -1,12 +1,13 @@
 "use client";
 
 import { type FormEvent, useEffect, useState } from "react";
-import { HiOutlineArrowPath, HiOutlineLockClosed } from "react-icons/hi2";
+import { HiOutlineArrowPath } from "react-icons/hi2";
 import { requestJson, useAuth } from "@/components/auth-context";
 import { ProviderLogo } from "@/components/provider-brand";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { WorkspaceMark } from "@/components/workspace-mark";
 import { type UiTextKey, useUiText } from "@/i18n/use-ui-text";
 
 export function AuthGate({ children }: { children: React.ReactNode }) {
@@ -88,14 +89,19 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
       void auth.changePassword(password, nextPassword).finally(() => setPending(false));
     };
     return (
-      <main className="flex min-h-dvh items-center justify-center bg-shell p-6 text-foreground">
+      <main className="auth-workspace flex h-dvh flex-col items-center overflow-y-auto bg-shell p-4 text-foreground">
         <form
-          className="w-full max-w-md rounded-xl border border-border bg-card p-6 shadow-sm"
+          className="my-auto w-full max-w-md rounded-3xl border border-border bg-card p-6 shadow-[0_16px_64px_-24px_rgb(23_18_68/0.22)] sm:p-8"
           data-demo-id="forced-password-form"
           onSubmit={change}
         >
-          <HiOutlineLockClosed className="mb-5 size-9 text-signal" />
-          <h1 className="text-xl font-semibold">{t("Change temporary password")}</h1>
+          <div className="mb-6 flex items-center gap-2.5 text-lg font-bold tracking-tight">
+            <WorkspaceMark className="size-9" />
+            {t("Org Tools")}
+          </div>
+          <h1 className="text-2xl font-semibold tracking-tight">
+            {t("Change temporary password")}
+          </h1>
           <p className="mt-2 text-sm text-muted-foreground">
             {t("Choose a new password before continuing.")}
           </p>
@@ -172,17 +178,20 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-shell p-6 text-foreground">
+    <main className="auth-workspace flex h-dvh flex-col items-center overflow-y-auto bg-shell p-4 text-foreground">
       <form
-        className="w-full max-w-md rounded-xl border border-border bg-card p-6 shadow-sm"
+        className="my-auto w-full max-w-md rounded-3xl border border-border bg-card p-6 shadow-[0_16px_64px_-24px_rgb(23_18_68/0.22)] sm:p-8"
         data-demo-id={
           auth.mode === "setup" ? "setup-form" : registering ? "register-form" : "login-form"
         }
         onSubmit={submit}
       >
         <div className="flex flex-col items-center text-center" data-demo-id="auth-heading">
-          <HiOutlineLockClosed className="mb-5 size-9 text-signal" />
-          <h1 className="text-xl font-semibold">
+          <div className="mb-6 flex items-center gap-2.5 text-lg font-bold tracking-tight">
+            <WorkspaceMark className="size-9" />
+            {t("Org Tools")}
+          </div>
+          <h1 className="text-2xl font-semibold tracking-tight">
             {t(auth.mode === "setup" ? "Set up Org Tools" : registering ? "Register" : "Sign in")}
           </h1>
           <p className="mt-2 text-sm text-muted-foreground">
@@ -313,7 +322,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
               <Button
                 key={provider.id}
                 className="w-full min-w-0"
-                variant="secondary"
+                variant="outline"
                 type="button"
                 disabled={pending}
                 onClick={() => start(provider.id)}

@@ -22,7 +22,7 @@ function AlertDialogOverlay({
   return (
     <AlertDialogPrimitive.Overlay
       className={cn(
-        "fixed inset-0 bg-black/45 backdrop-blur-[2px]",
+        "fixed inset-0 bg-slate-950/30 backdrop-blur-[3px] dark:bg-black/55",
         SURFACE_LAYER_CLASS.dialog,
         className,
       )}
@@ -41,7 +41,7 @@ function AlertDialogContent({
       <AlertDialogOverlay />
       <AlertDialogPrimitive.Content
         className={cn(
-          "fixed left-1/2 top-1/2 grid w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-0 overflow-hidden rounded-2xl bg-card p-0 shadow-[0_18px_48px_-36px_rgb(0_0_0/0.55)]",
+          "fixed left-1/2 top-1/2 grid w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-0 overflow-hidden rounded-2xl bg-card p-0 shadow-[0_22px_78px_-20px_rgb(10_12_36/0.35)]",
           SURFACE_LAYER_CLASS.dialog,
           className,
         )}
@@ -55,7 +55,7 @@ function AlertDialogContent({
 function AlertDialogHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
-      className={cn("grid gap-1.5 bg-card px-5 py-4 text-start", className)}
+      className={cn("grid gap-1.5 border-b bg-card px-5 py-4 text-start", className)}
       data-slot="alert-dialog-header"
       {...props}
     />
@@ -66,7 +66,7 @@ function AlertDialogFooter({ className, ...props }: React.ComponentProps<"div">)
   return (
     <div
       className={cn(
-        "flex flex-col-reverse gap-2 bg-muted/35 px-5 py-4 sm:flex-row sm:justify-end",
+        "flex flex-col-reverse gap-2 border-t bg-muted/35 px-5 py-4 sm:flex-row sm:justify-end",
         className,
       )}
       data-slot="alert-dialog-footer"
@@ -81,7 +81,7 @@ function AlertDialogTitle({
 }: React.ComponentProps<typeof AlertDialogPrimitive.Title>) {
   return (
     <AlertDialogPrimitive.Title
-      className={cn("font-semibold leading-none tracking-normal", className)}
+      className={cn("text-lg font-semibold leading-tight tracking-tight", className)}
       data-slot="alert-dialog-title"
       {...props}
     />

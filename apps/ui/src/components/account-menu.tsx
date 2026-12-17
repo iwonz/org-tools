@@ -1,14 +1,16 @@
 "use client";
 
+import type { Employee } from "@org-tools/types";
 import { type FormEvent, useEffect, useState } from "react";
 import {
   HiOutlineArrowRightOnRectangle,
+  HiOutlineChevronDown,
   HiOutlineCog6Tooth,
   HiOutlineKey,
   HiOutlineLink,
-  HiOutlineUserCircle,
 } from "react-icons/hi2";
 import { useAuth } from "@/components/auth-context";
+import { EmployeeAvatar } from "@/components/employee-avatar";
 import { SignInMethods } from "@/components/sign-in-methods";
 import { Button } from "@/components/ui/button";
 import {
@@ -27,11 +29,13 @@ import { cn } from "@/lib/utils";
 
 export function AccountMenu({
   collapsed,
+  employee,
   labelClassName,
   onOpenAdministration,
   triggerClassName,
 }: {
   collapsed: boolean;
+  employee: Employee | undefined;
   labelClassName: string;
   onOpenAdministration?: (() => void) | undefined;
   triggerClassName: string;
@@ -75,17 +79,41 @@ export function AccountMenu({
         <PopoverTrigger asChild>
           <Button
             aria-label={t("Account menu")}
-            className={cn("group relative", triggerClassName)}
+            className={cn(
+              triggerClassName,
+              "h-16 min-w-0 gap-2 overflow-hidden px-1.5",
+              !collapsed && "lg:border lg:border-border lg:px-[5px]",
+            )}
             data-demo-id="account-menu"
             title={email}
             type="button"
             variant="ghost"
           >
-            <HiOutlineUserCircle className="!size-5 shrink-0" />
-            <span className={labelClassName}>{email}</span>
+            {employee ? (
+              <EmployeeAvatar
+                className="size-9 bg-accent-strong font-semibold text-accent-foreground"
+                employee={employee}
+              />
+            ) : (
+              <span
+                aria-hidden="true"
+                className="grid size-9 shrink-0 place-items-center rounded-full bg-amber-100 text-base font-bold text-amber-900"
+              >
+                {Array.from(email)[0]?.toUpperCase()}
+              </span>
+            )}
+            <span className={cn(labelClassName, "grow text-start")} data-sidebar-label="">
+              <bdi className="block truncate text-sm text-foreground">
+                {employee?.fullName || email}
+              </bdi>
+              <span className="block truncate text-xs font-normal">
+                {auth.bootstrap?.account.roleName}
+              </span>
+            </span>
+            <HiOutlineChevronDown className={cn("hidden", !collapsed && "lg:block")} />
           </Button>
         </PopoverTrigger>
-        <PopoverContent align={collapsed ? "start" : "end"} className="w-64 p-2" side="right">
+        <PopoverContent align="start" className="w-64 p-2" side="bottom">
           <p className="truncate px-2 py-2 text-sm font-medium">{email}</p>
           {onOpenAdministration && (
             <Button

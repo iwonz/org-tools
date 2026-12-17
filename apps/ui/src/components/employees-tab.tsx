@@ -129,10 +129,13 @@ export const EmployeesTab = observer(() => {
       ) : (
         <ProductSurface className="flex min-h-0 flex-1 flex-col" data-demo-id="employees-surface">
           <div
-            className="flex min-h-16 shrink-0 flex-wrap items-start gap-3 bg-muted/30 p-4"
+            className="flex min-h-16 shrink-0 flex-wrap items-start gap-3 border-b bg-muted/20 px-5 py-4"
             data-demo-id="employees-header"
           >
-            <div className="grid min-w-56 flex-1 gap-1" data-demo-id="employees-search-column">
+            <div
+              className="grid min-w-0 max-w-2xl flex-1 gap-2"
+              data-demo-id="employees-search-column"
+            >
               <EmployeeSearchInput
                 ariaLabel={t("Search Employees")}
                 className="w-full"
@@ -147,7 +150,10 @@ export const EmployeesTab = observer(() => {
                 tagOptions={units.indexes.tagOptions}
                 value={query}
               />
-              <div className="px-1 text-xs text-muted-foreground" data-demo-id="employees-summary">
+              <div
+                className="px-1 text-xs font-medium text-muted-foreground"
+                data-demo-id="employees-summary"
+              >
                 <span data-demo-id="employees-total-count">
                   {countText("employees", { count: sortedEmployees.length })}
                 </span>

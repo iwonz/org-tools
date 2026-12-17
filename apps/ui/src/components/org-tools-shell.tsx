@@ -9,6 +9,7 @@ import {
   HiOutlineBuildingOffice2,
   HiOutlineCalendarDays,
   HiOutlineChevronLeft,
+  HiOutlineChevronRight,
   HiOutlineCog6Tooth,
   HiOutlineFolder,
   HiOutlineShare,
@@ -26,6 +27,8 @@ import { useStateRuntime } from "@/components/state-runtime-context";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { WorkspaceMark } from "@/components/workspace-mark";
+import { WorkspaceSearch } from "@/components/workspace-search";
 import { type UiTextKey, useUiText } from "@/i18n/use-ui-text";
 import { cn } from "@/lib/utils";
 import { useOrgStore } from "@/stores/org-store-context";
@@ -98,7 +101,7 @@ const ADMINISTRATION_NAVIGATION_ITEM = {
 };
 
 const SIDEBAR_CONTROL_CLASS_NAME =
-  "h-10 w-full justify-start gap-3 rounded-md bg-transparent px-3.5 text-sidebar-muted hover:bg-sidebar-hover hover:text-sidebar-foreground active:bg-sidebar-active focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-signal/70 focus-visible:ring-offset-0 data-[state=open]:bg-sidebar-active data-[state=open]:text-sidebar-foreground";
+  "h-10 w-full justify-start gap-3 rounded-xl bg-transparent px-3.5 text-sidebar-muted hover:bg-sidebar-hover hover:text-sidebar-foreground active:bg-sidebar-active focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-signal/70 focus-visible:ring-offset-0 data-[state=open]:bg-sidebar-active data-[state=open]:text-sidebar-foreground";
 
 function SidebarTooltip({ children, collapsed }: { children: ReactNode; collapsed: boolean }) {
   return (
@@ -137,6 +140,7 @@ export const OrgToolsShell = observer(function OrgToolsShell() {
     if (item.value === "calendar") return can("calendar.read");
     return can("dataDownload.create");
   });
+  const accountEmployeeId = auth.bootstrap?.account.employeeId;
   const isSuperAdmin = auth.bootstrap?.account.roleSystemKey === "superAdmin";
   const availableItems = isSuperAdmin
     ? [...navigationItems, ADMINISTRATION_NAVIGATION_ITEM]
@@ -202,38 +206,56 @@ export const OrgToolsShell = observer(function OrgToolsShell() {
         >
           <aside
             className={cn(
-              "relative z-40 flex h-full w-16 shrink-0 flex-col overflow-visible bg-sidebar text-sidebar-foreground transition-[width] duration-200 ease-out motion-reduce:transition-none lg:w-60",
+              "workspace-sidebar relative z-40 flex h-full w-16 shrink-0 flex-col overflow-visible bg-sidebar text-sidebar-foreground after:absolute after:inset-y-0 after:end-0 after:w-px after:bg-border/80 after:pointer-events-none transition-[width] duration-200 ease-out motion-reduce:transition-none lg:w-60",
               sidebarCollapsed && "lg:w-16",
             )}
             data-collapsed={sidebarCollapsed ? "true" : "false"}
             data-demo-id="app-sidebar"
           >
             <div
-              className="relative flex h-0 shrink-0 items-center px-2 lg:h-16"
+              className="flex h-16 shrink-0 items-center gap-3 overflow-hidden px-4"
               data-demo-id="sidebar-header"
             >
-              <Button
-                aria-label={t(sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar")}
-                className="z-40 hidden h-10 w-12 shrink-0 justify-start rounded-md bg-transparent px-3.5 text-sidebar-muted hover:bg-sidebar-hover hover:text-sidebar-foreground active:bg-sidebar-active active:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-signal/70 focus-visible:ring-offset-0 lg:inline-flex"
-                data-demo-id="sidebar-toggle"
-                onClick={() => store.setSidebarCollapsed(!sidebarCollapsed)}
-                title={t(sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar")}
-                type="button"
-                variant="ghost"
-              >
-                <HiOutlineChevronLeft
-                  className={cn(
-                    "!size-5 transition-transform duration-200 ease-out motion-reduce:transition-none",
-                    sidebarCollapsed && "rotate-180",
-                  )}
-                />
-              </Button>
+              <WorkspaceMark className="size-8 shrink-0" />
+              <span className={cn(sidebarLabelClassName, "text-lg font-bold tracking-tight")}>
+                {t("Org Tools")}
+              </span>
+            </div>
+            <div className="grid shrink-0 grid-cols-1 gap-4 px-2">
+              <AccountMenu
+                collapsed={sidebarCollapsed}
+                employee={
+                  accountEmployeeId
+                    ? store.units?.indexes.employeesById.get(accountEmployeeId)
+                    : undefined
+                }
+                labelClassName={sidebarLabelClassName}
+                onOpenAdministration={
+                  isSuperAdmin ? () => store.setActiveTab("administration") : undefined
+                }
+                triggerClassName={SIDEBAR_CONTROL_CLASS_NAME}
+              />
+              <WorkspaceSearch
+                items={navigationItems}
+                labelClassName={sidebarLabelClassName}
+                onSelect={(value) => store.setActiveTab(value)}
+                triggerClassName={SIDEBAR_CONTROL_CLASS_NAME}
+              />
             </div>
             <nav
               aria-label={t("Product navigation")}
-              className="min-h-0 flex-1 px-2 py-3"
+              className="min-h-0 flex-1 px-2 py-4"
               data-demo-id="product-navigation"
             >
+              <p
+                className={cn(
+                  sidebarLabelClassName,
+                  "ps-3 text-xs font-medium text-muted-foreground",
+                  sidebarCollapsed ? "lg:hidden" : "mb-2",
+                )}
+              >
+                {t("Workspace")}
+              </p>
               <TabsList
                 className="flex h-auto w-full flex-col items-stretch justify-start gap-1"
                 data-demo-id="product-tabs-list"
@@ -245,7 +267,7 @@ export const OrgToolsShell = observer(function OrgToolsShell() {
                   return (
                     <TabsTrigger
                       aria-label={label}
-                      className="group relative h-10 w-full justify-start gap-3 rounded-md px-3.5 text-sidebar-muted hover:bg-sidebar-hover hover:text-sidebar-foreground active:bg-sidebar-active data-[state=active]:bg-sidebar-active data-[state=active]:text-sidebar-foreground data-[state=active]:hover:bg-sidebar-active"
+                      className="group relative h-10 w-full justify-start gap-3 rounded-xl px-3.5 text-sidebar-muted hover:bg-sidebar-hover hover:text-sidebar-foreground active:bg-sidebar-active data-[state=active]:bg-sidebar-active data-[state=active]:text-signal data-[state=active]:hover:bg-sidebar-active"
                       data-demo-id={`tab-${item.value === "orgEditor" ? "org-editor" : item.value}`}
                       key={item.value}
                       title={label}
@@ -262,14 +284,6 @@ export const OrgToolsShell = observer(function OrgToolsShell() {
               </TabsList>
             </nav>
             <div className="flex shrink-0 flex-col gap-1 p-2 pb-3" data-demo-id="sidebar-actions">
-              <AccountMenu
-                collapsed={sidebarCollapsed}
-                labelClassName={sidebarLabelClassName}
-                onOpenAdministration={
-                  isSuperAdmin ? () => store.setActiveTab("administration") : undefined
-                }
-                triggerClassName={SIDEBAR_CONTROL_CLASS_NAME}
-              />
               <div className="group relative">
                 <ThemeToggle
                   labelClassName={sidebarLabelClassName}
@@ -284,15 +298,37 @@ export const OrgToolsShell = observer(function OrgToolsShell() {
                 />
                 <SidebarTooltip collapsed={sidebarCollapsed}>{t("Language")}</SidebarTooltip>
               </div>
+              <Button
+                aria-label={t(sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar")}
+                className="z-40 hidden h-10 w-full shrink-0 justify-start gap-3 rounded-xl bg-transparent px-3.5 text-sidebar-muted hover:bg-sidebar-hover hover:text-sidebar-foreground active:bg-sidebar-active active:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-signal/70 focus-visible:ring-offset-0 lg:inline-flex"
+                data-demo-id="sidebar-toggle"
+                onClick={() => store.setSidebarCollapsed(!sidebarCollapsed)}
+                title={t(sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar")}
+                type="button"
+                variant="ghost"
+              >
+                <HiOutlineChevronLeft
+                  className={cn(
+                    "!size-5 transition-transform duration-200 ease-out motion-reduce:transition-none",
+                    sidebarCollapsed ? "rotate-180 rtl:rotate-0" : "rtl:rotate-180",
+                  )}
+                />
+                <span className={sidebarLabelClassName} data-sidebar-label="">
+                  {t(sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar")}
+                </span>
+              </Button>
             </div>
           </aside>
-          <section className="flex min-w-0 flex-1 flex-col bg-background" data-demo-id="content">
+          <section className="flex min-w-0 flex-1 flex-col bg-shell" data-demo-id="content">
             {effectiveActiveTab !== "orgEditor" && (
               <header
-                className="relative z-20 flex h-16 shrink-0 items-center gap-3 bg-background/96 px-5 backdrop-blur-sm"
+                className="relative z-20 flex h-16 shrink-0 items-center gap-2 bg-shell px-3 md:px-5"
                 data-demo-id="app-header"
               >
-                <ActiveNavigationIcon className="size-5 text-muted-foreground" />
+                <span className="hidden items-center gap-2 text-sm text-muted-foreground xl:flex">
+                  {t("Workspace")} <HiOutlineChevronRight className="size-4 rtl:rotate-180" />
+                </span>
+                <ActiveNavigationIcon className="size-5 shrink-0 text-signal" />
                 <h1 className="truncate text-base font-semibold" data-demo-id="app-title">
                   {t(activeNavigationItem.label)}
                 </h1>
@@ -300,7 +336,7 @@ export const OrgToolsShell = observer(function OrgToolsShell() {
                   className="ms-auto flex min-h-9 min-w-9 shrink-0 items-center justify-end gap-2"
                   data-demo-id="context-header-action-slot"
                 >
-                  {contextHeaderActions.map((contextHeaderAction) => {
+                  {contextHeaderActions.map((contextHeaderAction, index) => {
                     const ContextHeaderActionIcon = contextHeaderAction.icon;
                     return (
                       <div className="group relative flex" key={contextHeaderAction.id}>
@@ -311,6 +347,9 @@ export const OrgToolsShell = observer(function OrgToolsShell() {
                           disabled={contextHeaderAction.disabled}
                           onClick={contextHeaderAction.onClick}
                           title={contextHeaderAction.label}
+                          variant={
+                            index === contextHeaderActions.length - 1 ? "default" : "outline"
+                          }
                           type="button"
                         >
                           {contextHeaderAction.iconPlacement !== "trailing" && (
@@ -334,14 +373,14 @@ export const OrgToolsShell = observer(function OrgToolsShell() {
               </header>
             )}
             <TabsContent
-              className="flex min-h-0 flex-1"
+              className="workspace-panel flex min-h-0 flex-1 overflow-hidden bg-background md:mx-5 md:mb-5 md:rounded-2xl md:border"
               data-demo-id="units-tab-content"
               value="units"
             >
               <UnitsTab />
             </TabsContent>
             <TabsContent
-              className="flex min-h-0 flex-1"
+              className="workspace-panel flex min-h-0 flex-1 overflow-hidden bg-background md:mx-5 md:mb-5 md:rounded-2xl md:border"
               data-demo-id="employees-tab-content"
               value="employees"
             >
@@ -355,21 +394,21 @@ export const OrgToolsShell = observer(function OrgToolsShell() {
               <OrgStructureEditorTab />
             </TabsContent>
             <TabsContent
-              className="flex min-h-0 flex-1"
+              className="workspace-panel flex min-h-0 flex-1 overflow-hidden bg-background md:mx-5 md:mb-5 md:rounded-2xl md:border"
               data-demo-id="calendar-tab-content"
               value="calendar"
             >
               <CalendarTab />
             </TabsContent>
             <TabsContent
-              className="flex min-h-0 flex-1"
+              className="workspace-panel flex min-h-0 flex-1 overflow-hidden bg-background md:mx-5 md:mb-5 md:rounded-2xl md:border"
               data-demo-id="export-tab-content"
               value="export"
             >
               <ExportTab />
             </TabsContent>
             <TabsContent
-              className="flex min-h-0 flex-1"
+              className="workspace-panel flex min-h-0 flex-1 overflow-hidden bg-background md:mx-5 md:mb-5 md:rounded-2xl md:border"
               data-demo-id="administration-tab-content"
               value="administration"
             >

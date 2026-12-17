@@ -26,7 +26,7 @@ function DialogOverlay({
   return (
     <DialogPrimitive.Overlay
       className={cn(
-        "fixed inset-0 bg-black/45 backdrop-blur-[2px]",
+        "fixed inset-0 bg-slate-950/30 backdrop-blur-[3px] dark:bg-black/55",
         SURFACE_LAYER_CLASS.dialog,
         className,
       )}
@@ -50,7 +50,7 @@ function DialogContent({
       <DialogOverlay />
       <DialogPrimitive.Content
         className={cn(
-          "fixed left-1/2 top-1/2 grid w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-0 overflow-hidden rounded-2xl bg-card p-0 shadow-[0_18px_48px_-36px_rgb(0_0_0/0.55)]",
+          "fixed left-1/2 top-1/2 grid w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-0 overflow-hidden rounded-2xl bg-card p-0 shadow-[0_22px_78px_-20px_rgb(10_12_36/0.35)]",
           SURFACE_LAYER_CLASS.dialog,
           className,
         )}
@@ -75,7 +75,7 @@ function DialogContent({
 function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
-      className={cn("grid shrink-0 gap-1.5 bg-card px-5 py-4 pe-16 text-start", className)}
+      className={cn("grid shrink-0 gap-1.5 border-b bg-card px-5 py-4 pe-16 text-start", className)}
       data-slot="dialog-header"
       {...props}
     />
@@ -90,7 +90,7 @@ function DialogFooter({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       className={cn(
-        "flex shrink-0 flex-col-reverse gap-2 bg-muted/35 px-5 py-4 sm:flex-row sm:justify-end",
+        "flex shrink-0 flex-col-reverse gap-2 border-t bg-muted/35 px-5 py-4 sm:flex-row sm:justify-end",
         className,
       )}
       data-slot="dialog-footer"
@@ -102,7 +102,7 @@ function DialogFooter({ className, ...props }: React.ComponentProps<"div">) {
 function DialogTitle({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Title>) {
   return (
     <DialogPrimitive.Title
-      className={cn("font-semibold leading-none tracking-normal", className)}
+      className={cn("text-lg font-semibold leading-tight tracking-tight", className)}
       data-slot="dialog-title"
       {...props}
     />

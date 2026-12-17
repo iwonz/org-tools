@@ -768,6 +768,9 @@
     "Own profile only": "Solo el perfil propio",
     "Directly managed Units": "Equipos gestionados directamente",
     "Managed Units and descendants": "Equipos gestionados y sus descendientes",
-    "Entire organization": "Toda la organización"
+    "Entire organization": "Toda la organización",
+    "Workspace": "Espacio de trabajo",
+    "Search workspace": "Buscar secciones",
+    "No matching sections.": "No se encontraron secciones."
   }
 }

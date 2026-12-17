@@ -88,6 +88,10 @@ test("@core @regression @localization switches the authenticated interface in pl
   await expect(
     page.getByRole("tab", { name: ruMessages.Ui.Administration, exact: true }),
   ).toHaveCount(0);
+  await page.getByRole("button", { name: ruMessages.Ui["Search workspace"] }).click();
+  await page.getByRole("combobox").fill(ruMessages.Ui.Units);
+  await expect(page.getByRole("option")).toHaveText([ruMessages.Ui.Units]);
+  await page.keyboard.press("Escape");
   await page.locator('[data-demo-id="account-menu"]').click();
   await expect(page.locator('[data-demo-id="account-administration"]')).toHaveText(
     ruMessages.Ui.Administration,
@@ -159,7 +163,7 @@ for (const [locale, messages] of [
     await expect(tabsList).toHaveCSS("justify-content", "flex-start");
     const [administrationBox, tabsBox] = await Promise.all([
       administration.boundingBox(),
-      tabsList.boundingBox(),
+      tabsList.getByRole("tab").first().boundingBox(),
     ]);
     expect(administrationBox).not.toBeNull();
     expect(tabsBox).not.toBeNull();

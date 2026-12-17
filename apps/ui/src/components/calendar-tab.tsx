@@ -133,7 +133,8 @@ function CalendarDayCell({
         <span
           className={cn(
             "text-sm font-medium",
-            isToday && "rounded-md bg-signal px-1.5 py-0.5 text-signal-foreground",
+            isToday &&
+              "inline-grid size-7 place-items-center rounded-full bg-signal text-signal-foreground",
           )}
         >
           {calendarDay.day}
@@ -156,12 +157,12 @@ function CalendarDayCell({
     </>
   );
   const cellClassName = cn(
-    "flex min-h-0 flex-col items-stretch overflow-hidden rounded-lg bg-muted/30 p-2.5 text-start",
+    "flex min-h-0 flex-col items-stretch overflow-hidden rounded-xl border border-border/70 bg-muted/15 p-2.5 text-start",
     hasContent &&
       "cursor-pointer outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1",
     isWeekend && "bg-calendar-weekend",
     hasContent && isWeekend && "hover:bg-calendar-weekend-hover",
-    isToday && !isWeekend && "bg-signal/15",
+    isToday && !isWeekend && "border-signal/50 bg-accent",
     hasContent && isToday && !isWeekend && "hover:bg-signal/20",
   );
   if (!hasContent) {
@@ -391,7 +392,7 @@ export const CalendarTab = observer(() => {
         data-demo-id="calendar-tab"
       >
         <div
-          className="flex shrink-0 flex-col gap-3 bg-muted/25 p-4 md:flex-row md:items-center md:justify-between"
+          className="flex shrink-0 flex-col gap-3 border-b bg-muted/20 p-4 md:flex-row md:items-center md:justify-between"
           data-demo-id="calendar-header"
         >
           <div
@@ -432,7 +433,7 @@ export const CalendarTab = observer(() => {
             data-demo-id="calendar-header-navigation"
           >
             <div
-              className="me-1 text-base font-semibold capitalize"
+              className="me-2 text-lg font-semibold capitalize"
               data-demo-id="calendar-month-title"
             >
               {title}
@@ -480,7 +481,7 @@ export const CalendarTab = observer(() => {
                 return (
                   <div
                     className={cn(
-                      "rounded-md px-2 py-1 text-center text-xs font-medium capitalize text-muted-foreground",
+                      "rounded-lg px-2 py-1 text-center text-xs font-semibold capitalize text-muted-foreground",
                       isWeekend && "bg-calendar-weekend",
                     )}
                     key={label}

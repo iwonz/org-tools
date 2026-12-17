@@ -29,7 +29,7 @@ format tokens remain English.
 - **THEN** provider initialization and runtime lookup succeed in every locale without a console error
 
 ### Requirement: Users can switch locale without routing
-The application SHALL provide a language sidebar action immediately before theme that opens a
+The application SHALL provide a language sidebar action immediately after theme that opens a
 compact modal with all six choices. Each row SHALL show a localized language name and its autonym
 with native-radio semantics and a selected indicator. Selection SHALL immediately update metadata
 and direction, persist in the authenticated account UI state, notify the account's other open
@@ -167,7 +167,6 @@ of meaning and SHALL mirror correctly in Arabic RTL without network access.
 #### Scenario: Render Arabic direction
 - **WHEN** the modal renders in Arabic RTL
 - **THEN** each flag occupies the mirrored logical start while the radio label remains correctly announced
-
 
 ### Requirement: View management is localized in every supported language
 The interface SHALL provide complete catalog entries for system View naming, View selection,

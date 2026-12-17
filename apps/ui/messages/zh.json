@@ -768,6 +768,9 @@
     "Own profile only": "仅限本人资料",
     "Directly managed Units": "直接管理的团队",
     "Managed Units and descendants": "管理的团队及其下级",
-    "Entire organization": "整个组织"
+    "Entire organization": "整个组织",
+    "Workspace": "工作区",
+    "Search workspace": "搜索工作区",
+    "No matching sections.": "未找到匹配的分区。"
   }
 }
