@@ -221,6 +221,8 @@ Changes apply immediately and each format has an independent Reset.
 The Units section edits the canonical system hierarchy. Custom Editor Views contain isolated Unit
 documents and geometry while Employees, fields, and Tags stay global. Manager access to Employee cards follows
 the system View. Unit and slot access follows the team in the selected View.
+Creating a View selects it immediately. Once the save completes, other idle tabs of the same
+account follow that selection and reopening the Editor restores it.
 
 The Editor supports Units, Employees, staffing slots, arrows, text, stickers, layout, selection,
 clipboard, distribution mode, and PNG export. Staffing slots belong to one View-local Unit and do

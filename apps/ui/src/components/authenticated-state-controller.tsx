@@ -231,6 +231,62 @@ export const AuthenticatedStateController = observer(function AuthenticatedState
     }
   }, [applyRefreshedBootstrap, isActiveController, store]);
 
+  const writeUi = useCallback(async () => {
+    if (!isActiveController()) return;
+    uiWriteQueuedRef.current = true;
+    // A UI projection cannot retain references to Views that have not committed yet.
+    if (organizationWriteActiveRef.current || uiWriteActiveRef.current) return;
+    uiWriteActiveRef.current = true;
+    setPending(true);
+    try {
+      while (uiWriteQueuedRef.current && !organizationWriteActiveRef.current) {
+        if (!isActiveController()) return;
+        uiWriteQueuedRef.current = false;
+        const bootstrap = latestBootstrapRef.current;
+        if (!bootstrap) return;
+        const ui = store.createDurableUiState();
+        const response = await fetch("/api/ui", {
+          body: JSON.stringify(ui),
+          headers: commandHeaders(bootstrap.csrfToken),
+          method: "PUT",
+        });
+        if (!response.ok) {
+          uiWriteQueuedRef.current = false;
+          throw new Error("write_failed");
+        }
+        const result = (await response.json()) as {
+          eventId: string;
+          ui: SessionBootstrap["ui"];
+        };
+        ownUiEventIdsRef.current.add(result.eventId);
+        while (ownUiEventIdsRef.current.size > 100) {
+          const oldest = ownUiEventIdsRef.current.values().next().value;
+          if (typeof oldest !== "string") break;
+          ownUiEventIdsRef.current.delete(oldest);
+        }
+        if (deferredUiEventIdsRef.current.delete(result.eventId)) {
+          ownUiEventIdsRef.current.delete(result.eventId);
+        }
+        if (deferredUiEventIdsRef.current.size > 0) {
+          deferredUiEventIdsRef.current.clear();
+          deferredUiSyncRef.current = true;
+        }
+        // An organization command may have committed a newer projection during the PUT.
+        const current = latestBootstrapRef.current;
+        if (current) latestBootstrapRef.current = { ...current, ui: result.ui };
+      }
+    } catch {
+      setError("database_unavailable");
+    } finally {
+      uiWriteActiveRef.current = false;
+      setPending(organizationWriteActiveRef.current);
+      if (deferredUiSyncRef.current) {
+        deferredUiSyncRef.current = false;
+        void synchronizeUi();
+      }
+    }
+  }, [isActiveController, store, synchronizeUi]);
+
   const writeOrganization = useCallback(async () => {
     if (!isActiveController()) return;
     if (organizationWriteActiveRef.current) {
@@ -314,9 +370,13 @@ export const AuthenticatedStateController = observer(function AuthenticatedState
         updateAuthBootstrap(nextBootstrap);
       }
     } catch {
+      uiWriteQueuedRef.current = false;
+      if (uiTimerRef.current !== null) window.clearTimeout(uiTimerRef.current);
+      uiTimerRef.current = null;
       setError("database_unavailable");
     } finally {
       organizationWriteActiveRef.current = false;
+      if (uiWriteQueuedRef.current) void writeUi();
       setPending(uiWriteActiveRef.current);
       if (deferredUiSyncRef.current) {
         deferredUiSyncRef.current = false;
@@ -331,65 +391,7 @@ export const AuthenticatedStateController = observer(function AuthenticatedState
         void refreshOrganization();
       }
     }
-  }, [isActiveController, refreshOrganization, store, synchronizeUi, updateAuthBootstrap]);
-
-  const writeUi = useCallback(async () => {
-    if (!isActiveController()) return;
-    if (uiWriteActiveRef.current) {
-      uiWriteQueuedRef.current = true;
-      return;
-    }
-    uiWriteActiveRef.current = true;
-    uiWriteQueuedRef.current = true;
-    setPending(true);
-    try {
-      while (uiWriteQueuedRef.current) {
-        if (!isActiveController()) return;
-        uiWriteQueuedRef.current = false;
-        const bootstrap = latestBootstrapRef.current;
-        if (!bootstrap) return;
-        const ui = store.createDurableUiState();
-        const response = await fetch("/api/ui", {
-          body: JSON.stringify(ui),
-          headers: commandHeaders(bootstrap.csrfToken),
-          method: "PUT",
-        });
-        if (!response.ok) {
-          uiWriteQueuedRef.current = false;
-          throw new Error("write_failed");
-        }
-        const result = (await response.json()) as {
-          eventId: string;
-          ui: SessionBootstrap["ui"];
-        };
-        ownUiEventIdsRef.current.add(result.eventId);
-        while (ownUiEventIdsRef.current.size > 100) {
-          const oldest = ownUiEventIdsRef.current.values().next().value;
-          if (typeof oldest !== "string") break;
-          ownUiEventIdsRef.current.delete(oldest);
-        }
-        if (deferredUiEventIdsRef.current.delete(result.eventId)) {
-          ownUiEventIdsRef.current.delete(result.eventId);
-        }
-        if (deferredUiEventIdsRef.current.size > 0) {
-          deferredUiEventIdsRef.current.clear();
-          deferredUiSyncRef.current = true;
-        }
-        // An organization command may have committed a newer projection during the PUT.
-        const current = latestBootstrapRef.current;
-        if (current) latestBootstrapRef.current = { ...current, ui: result.ui };
-      }
-    } catch {
-      setError("database_unavailable");
-    } finally {
-      uiWriteActiveRef.current = false;
-      setPending(organizationWriteActiveRef.current);
-      if (deferredUiSyncRef.current) {
-        deferredUiSyncRef.current = false;
-        void synchronizeUi();
-      }
-    }
-  }, [isActiveController, store, synchronizeUi]);
+  }, [isActiveController, refreshOrganization, store, synchronizeUi, updateAuthBootstrap, writeUi]);
 
   useLayoutEffect(() => {
     const disposeOrganization = reaction(
@@ -405,6 +407,7 @@ export const AuthenticatedStateController = observer(function AuthenticatedState
       (sequence) => {
         if (applyingRef.current || sequence === uiSequenceRef.current) return;
         uiSequenceRef.current = sequence;
+        if (organizationWriteActiveRef.current && uiWriteQueuedRef.current) return;
         if (uiTimerRef.current !== null) window.clearTimeout(uiTimerRef.current);
         uiTimerRef.current = window.setTimeout(() => {
           uiTimerRef.current = null;
@@ -421,6 +424,7 @@ export const AuthenticatedStateController = observer(function AuthenticatedState
 
   useEffect(() => {
     const events = new EventSource("/api/events");
+    let documentRefresh: Promise<void> | undefined;
     const handle = (event: MessageEvent<string>) => {
       if (!isActiveController()) return;
       try {
@@ -440,7 +444,7 @@ export const AuthenticatedStateController = observer(function AuthenticatedState
           value.organizationRevision > revisionRef.current ||
           value.securityRevision > securityRevisionRef.current
         ) {
-          void refreshOrganization();
+          documentRefresh = refreshOrganization();
         }
       } catch {
         // A malformed event is ignored; the next valid revision or reload repairs the client.
@@ -451,7 +455,7 @@ export const AuthenticatedStateController = observer(function AuthenticatedState
     events.addEventListener("restore", () => {
       if (isActiveController()) void refresh();
     });
-    events.addEventListener("ui", (event) => {
+    events.addEventListener("ui", async (event) => {
       if (!isActiveController()) return;
       const eventId = (event as MessageEvent<string>).lastEventId;
       if (ownUiEventIdsRef.current.delete(eventId)) return;
@@ -459,7 +463,9 @@ export const AuthenticatedStateController = observer(function AuthenticatedState
         deferredUiEventIdsRef.current.add(eventId);
         return;
       }
-      void synchronizeUi();
+      // The preceding document refresh would otherwise supersede this selection read.
+      await documentRefresh;
+      if (isActiveController()) void synchronizeUi();
     });
     events.addEventListener("session", () => {
       if (isActiveController()) void auth.refresh().catch(() => undefined);

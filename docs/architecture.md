@@ -159,7 +159,11 @@ revision transaction.
 `GET /api/session` returns account, effective grants, authorized projection, per-account UI, CSRF,
 and revisions. `/api/commands` handles typed document commands, `/api/ui` handles UI state, and
 `/api/events` sends revision-only SSE notifications. The browser refetches the authorized
-projection after organization or security events. For an account UI event it checks for concurrent
+projection after organization or security events. If the UI debounce expires during a local
+organization save, the controller queues one write of the latest preferences until the commands
+commit. This allows the server to project a new View selection against the saved document.
+A failed command cancels the dependent write. On other tabs, a subsequent UI notification waits
+for the document refresh before reading the account settings. The controller checks for concurrent
 writes again after the session read. A pending write defers synchronization until it settles.
 A superseded read cannot reinstall a previous document. At equal revisions the controller applies
 only the authorized UI settings to the existing stores, preserving Editor history. UI write

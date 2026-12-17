@@ -107,6 +107,80 @@ test("@regression @state synchronizes organization and UI between authenticated 
   );
 });
 
+test("@regression @state @editor saves a new View before its account selection", async ({
+  page,
+  context,
+}) => {
+  await page.clock.install();
+  await openBlankState(page);
+  const peer = await context.newPage();
+  const events = peer.waitForResponse("**/api/events");
+  await peer.goto("/", { waitUntil: "domcontentloaded" });
+  await events;
+  const view = '[data-demo-id="org-editor-view-select"]';
+  await expect(peer.locator(view)).toHaveText("Units");
+
+  const order: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() !== "PUT" || new URL(request.url()).pathname !== "/api/ui") return;
+    const ui = request.postDataJSON() as OrgToolsState["ui"];
+    if (ui.editor.views.length === 2) order.push("selection");
+  });
+  page.on("response", (response) => {
+    if (new URL(response.url()).pathname === "/api/commands" && response.ok())
+      order.push("document");
+  });
+  await page.route(
+    "**/api/commands",
+    async (route) => {
+      // Let the UI debounce expire before the server can see the new View.
+      await page.clock.fastForward(500);
+      await route.continue();
+    },
+    { times: 1 },
+  );
+
+  const name = "Planning";
+  await page.getByRole("button", { name: "Create View", exact: true }).click();
+  await page.getByRole("textbox", { name: "View name" }).fill(name);
+  await page.getByRole("button", { name: "Create", exact: true }).click();
+  await expect.poll(() => order.length).toBe(2);
+  expect(order).toEqual(["document", "selection"]);
+  await expect(peer.locator(view)).toHaveText(name);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(page.locator(view)).toHaveText(name);
+  await peer.close();
+});
+
+test("@regression @state @editor cancels a pending selection when View creation fails", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await openBlankState(page);
+  const writes: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "PUT" && new URL(request.url()).pathname === "/api/ui")
+      writes.push(request.url());
+  });
+  await page.evaluate(() => {
+    const send = window.fetch.bind(window);
+    window.fetch = (input, init) => {
+      if (input !== "/api/commands") return send(input, init);
+      return Promise.resolve(new Response(null, { status: 503 }));
+    };
+  });
+
+  await page.getByRole("button", { name: "Create View", exact: true }).click();
+  await page.getByRole("textbox", { name: "View name" }).fill("Unsaved");
+  await page.getByRole("button", { name: "Create", exact: true }).click();
+  await expect(page.locator('[data-demo-id="state-write-error"]')).toBeVisible();
+  await page.clock.fastForward(500);
+  await waitForAccountUi(page);
+  expect(writes).toEqual([]);
+  await page.getByRole("button", { name: "Retry", exact: true }).click();
+  await expect(page.locator('[data-demo-id="org-editor-view-select"]')).toHaveText("Units");
+});
+
 test("@regression @state @editor preserves an arrow across a delayed account UI refresh", async ({
   page,
 }) => {
