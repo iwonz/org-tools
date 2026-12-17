@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.0](https://github.com/iwonz/org-tools/compare/v1.3.0...v1.4.0) (2026-12-17)
+
+
+### Features
+
+* **ui:** redesign workspace navigation, workflows and editor controls ([2db8e04](https://github.com/iwonz/org-tools/commit/2db8e042d48cc60e603b75e533df990164cf3644))
+
 ## [1.3.0](https://github.com/iwonz/org-tools/compare/v1.2.0...v1.3.0) (2026-12-17)
 
 
