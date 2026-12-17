@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.2.0](https://github.com/iwonz/org-tools/compare/v1.1.2...v1.2.0) (2026-12-17)
+
+
+### Features
+
+* **tooling:** automate agent delivery through verified GitHub and GHCR releases ([ceb06af](https://github.com/iwonz/org-tools/commit/ceb06afe7afeb0c79428eb9bf0951efc11ca5517))
+
+
+### Bug Fixes
+
+* **ci:** fetch pinned runtime images sequentially with a public mirror fallback ([79befbc](https://github.com/iwonz/org-tools/commit/79befbc570efb4eaad05bc1f83ef5b664e8d7e6f))
+* preserve editor arrows during UI sync and remove direct Docker Hub pulls ([0426596](https://github.com/iwonz/org-tools/commit/0426596c6d6558f6b988562f2f6b7fe8317380d9))
+
 ## [1.1.2](https://github.com/iwonz/org-tools/compare/v1.1.1...v1.1.2) (2026-12-16)
 
 
