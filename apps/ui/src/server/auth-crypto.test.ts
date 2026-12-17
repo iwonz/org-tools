@@ -16,9 +16,12 @@ describe("authentication crypto", () => {
   });
 
   it("counts Unicode code points for password bounds", () => {
-    expect(() => assertPasswordPolicy("🙂".repeat(15))).not.toThrow();
-    expect(() => assertPasswordPolicy("🙂".repeat(14))).toThrow();
-    expect(() => assertPasswordPolicy("x".repeat(129))).toThrow();
+    for (const character of ["x", "🙂"]) {
+      expect(() => assertPasswordPolicy(character.repeat(7))).toThrow();
+      expect(() => assertPasswordPolicy(character.repeat(8))).not.toThrow();
+      expect(() => assertPasswordPolicy(character.repeat(128))).not.toThrow();
+      expect(() => assertPasswordPolicy(character.repeat(129))).toThrow();
+    }
   });
 
   it("hashes and verifies Argon2id credentials", async () => {

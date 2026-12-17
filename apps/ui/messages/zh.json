@@ -60,7 +60,7 @@
     "Check the settings and linked accounts, then try again.": "请检查设置和已关联的账号，然后重试。",
     "Register": "注册",
     "Back to sign in": "返回登录",
-    "Choose a password of 15 to 128 characters.": "请设置 15 至 128 个字符的密码。",
+    "Choose a password of 8 to 128 characters.": "请设置 8 至 128 个字符的密码。",
     "Continue with {provider}": "使用 {provider} 登录",
     "Registration awaits approval. Sign in again after approval.": "注册正在等待审批。批准后请重新登录。",
     "Try signing in. Contact your administrator if you need access.": "请尝试登录。如需访问权限，请联系管理员。",

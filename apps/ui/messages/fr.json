@@ -60,7 +60,7 @@
     "Check the settings and linked accounts, then try again.": "Vérifiez les paramètres et les comptes liés, puis réessayez.",
     "Register": "S’inscrire",
     "Back to sign in": "Retour à la connexion",
-    "Choose a password of 15 to 128 characters.": "Choisissez un mot de passe de 15 à 128 caractères.",
+    "Choose a password of 8 to 128 characters.": "Choisissez un mot de passe de 8 à 128 caractères.",
     "Continue with {provider}": "Continuer avec {provider}",
     "Registration awaits approval. Sign in again after approval.": "Inscription en attente de validation. Reconnectez-vous après validation.",
     "Try signing in. Contact your administrator if you need access.": "Essayez de vous connecter. Contactez votre administrateur si nécessaire.",

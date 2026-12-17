@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { WorkspaceMark } from "@/components/workspace-mark";
 import { type UiTextKey, useUiText } from "@/i18n/use-ui-text";
+import { passwordInputConstraints } from "@/lib/password-policy";
 
 export function AuthGate({ children }: { children: React.ReactNode }) {
   const auth = useAuth();
@@ -111,7 +112,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
               <Input
                 autoComplete="current-password"
                 id="temporary-password"
-                minLength={15}
+                {...passwordInputConstraints}
                 onChange={(event) => setPassword(event.target.value)}
                 required
                 type="password"
@@ -123,7 +124,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
               <Input
                 autoComplete="new-password"
                 id="new-password"
-                minLength={15}
+                {...passwordInputConstraints}
                 onChange={(event) => setNextPassword(event.target.value)}
                 required
                 type="password"
@@ -199,7 +200,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
               auth.mode === "setup"
                 ? "Create the first Super Administrator account."
                 : registering
-                  ? "Choose a password of 15 to 128 characters."
+                  ? "Choose a password of 8 to 128 characters."
                   : "Use your organization account to continue.",
             )}
           </p>
@@ -260,7 +261,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
                 auth.mode === "setup" || registering ? "new-password" : "current-password"
               }
               id="account-password"
-              minLength={15}
+              {...passwordInputConstraints}
               onChange={(event) => setPassword(event.target.value)}
               required
               type="password"

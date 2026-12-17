@@ -4,8 +4,9 @@
 
 Create `.env` and external storage with `./bin/org-tools env init`, then run
 `./bin/org-tools up`. Open the exact `ORG_TOOLS_PUBLIC_ORIGIN`. On an empty installation, enter the
-setup token from `.env`, an email, and a password of 15–128 Unicode code points. This one-time form
-creates the first Super Administrator. Later visits show email/password sign in.
+setup token from `.env`, an email, and a password of 8–128 Unicode code points. This one-time form
+creates the first Super Administrator. Later visits show email/password sign in. The same bounds
+apply to registration, setting a password after OIDC sign-in, password changes and local recovery.
 
 On Linux, the PostgreSQL 18 image changes user before opening its nested cluster. The generated
 `~/.org-tools` parent is private (`0700`). Only the mount root `~/.org-tools/postgres` grants

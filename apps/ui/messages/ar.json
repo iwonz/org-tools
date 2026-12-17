@@ -60,7 +60,7 @@
     "Check the settings and linked accounts, then try again.": "تحقق من الإعدادات والحسابات المرتبطة وأعد المحاولة.",
     "Register": "إنشاء حساب",
     "Back to sign in": "العودة إلى تسجيل الدخول",
-    "Choose a password of 15 to 128 characters.": "اختر كلمة مرور من 15 إلى 128 حرفًا.",
+    "Choose a password of 8 to 128 characters.": "اختر كلمة مرور من 8 إلى 128 حرفًا.",
     "Continue with {provider}": "المتابعة عبر {provider}",
     "Registration awaits approval. Sign in again after approval.": "طلب التسجيل قيد المراجعة. سجّل الدخول مجددًا بعد الموافقة.",
     "Try signing in. Contact your administrator if you need access.": "حاول تسجيل الدخول. تواصل مع المسؤول إن احتجت إلى صلاحية الوصول.",

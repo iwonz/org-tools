@@ -1,5 +1,6 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { argon2id, hash, needsRehash, verify } from "argon2";
+import { hasValidPasswordLength, PASSWORD_LENGTH_ERROR } from "@/lib/password-policy";
 
 export const ARGON2_OPTIONS = {
   hashLength: 32,
@@ -11,7 +12,7 @@ export const ARGON2_OPTIONS = {
 
 export class PasswordPolicyError extends Error {
   constructor() {
-    super("Password must contain between 15 and 128 Unicode code points.");
+    super(PASSWORD_LENGTH_ERROR);
     this.name = "PasswordPolicyError";
   }
 }
@@ -27,8 +28,7 @@ export const isPlausibleAccountEmail = (input: string): boolean => {
 };
 
 export const assertPasswordPolicy = (password: string): void => {
-  const length = [...password].length;
-  if (length < 15 || length > 128) throw new PasswordPolicyError();
+  if (!hasValidPasswordLength(password)) throw new PasswordPolicyError();
 };
 
 export const hashPassword = async (password: string): Promise<string> => {

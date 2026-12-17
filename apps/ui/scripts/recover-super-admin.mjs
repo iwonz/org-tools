@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import process from "node:process";
 import readline from "node:readline";
 import argon2 from "argon2";
+import { hasValidPasswordLength, PASSWORD_LENGTH_ERROR } from "../src/lib/password-policy.ts";
 
 const pg = createRequire(import.meta.url)("pg");
 
@@ -56,8 +57,7 @@ const main = async () => {
     .normalize("NFKC")
     .toLocaleLowerCase("en-US");
   const password = String(await ask("New password: ", true));
-  if ([...password].length < 15 || [...password].length > 128)
-    throw new Error("Password must contain between 15 and 128 Unicode code points.");
+  if (!hasValidPasswordLength(password)) throw new Error(PASSWORD_LENGTH_ERROR);
   const sslMode = required("ORG_TOOLS_DB_SSLMODE");
   if (!["disable", "require", "verify-ca", "verify-full"].includes(sslMode)) {
     throw new Error("ORG_TOOLS_DB_SSLMODE is invalid.");

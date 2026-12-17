@@ -18,6 +18,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { type UiTextKey, useUiText } from "@/i18n/use-ui-text";
+import { passwordInputConstraints } from "@/lib/password-policy";
 
 export function SignInMethods({ close, result }: { close: () => void; result: string }) {
   const auth = useAuth();
@@ -91,7 +92,7 @@ export function SignInMethods({ close, result }: { close: () => void; result: st
       setPassword("");
       setError(
         problem instanceof Error && problem.message === "invalid_password"
-          ? "Choose a password of 15 to 128 characters."
+          ? "Choose a password of 8 to 128 characters."
           : problem instanceof Error && problem.message === "rate_limited"
             ? "Too many attempts. Try again later."
             : settingPassword
@@ -202,7 +203,7 @@ export function SignInMethods({ close, result }: { close: () => void; result: st
                     {t(
                       "Set a password within five minutes of signing in to connect more providers.",
                     )}{" "}
-                    {t("Choose a password of 15 to 128 characters.")}
+                    {t("Choose a password of 8 to 128 characters.")}
                   </p>
                 )}
                 <Label htmlFor={id}>
@@ -211,7 +212,7 @@ export function SignInMethods({ close, result }: { close: () => void; result: st
                 <Input
                   type="password"
                   id={id}
-                  minLength={15}
+                  {...passwordInputConstraints}
                   required
                   autoComplete={settingPassword ? "new-password" : "current-password"}
                   value={password}

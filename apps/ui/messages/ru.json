@@ -60,7 +60,7 @@
     "Check the settings and linked accounts, then try again.": "Проверьте настройки и привязанные аккаунты, затем повторите попытку.",
     "Register": "Зарегистрироваться",
     "Back to sign in": "Вернуться ко входу",
-    "Choose a password of 15 to 128 characters.": "Придумайте пароль длиной от 15 до 128 символов.",
+    "Choose a password of 8 to 128 characters.": "Придумайте пароль длиной от 8 до 128 символов.",
     "Continue with {provider}": "Войти через {provider}",
     "Registration awaits approval. Sign in again after approval.": "Заявка ожидает одобрения. После одобрения войдите ещё раз.",
     "Try signing in. Contact your administrator if you need access.": "Попробуйте войти. Если доступ закрыт, обратитесь к администратору.",

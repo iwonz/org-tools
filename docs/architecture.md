@@ -53,7 +53,8 @@ refetch. Per-account UI writes never serialize organization data.
 
 ## Authentication
 
-The first account is created once using `ORG_TOOLS_SETUP_TOKEN`. Passwords use Argon2id with an
+The first account is created once using `ORG_TOOLS_SETUP_TOKEN`. The UI, server and local recovery
+command share the account password bounds of 8–128 Unicode code points. Passwords use Argon2id with an
 individual salt (`64 MiB`, `t=3`, `p=1`). Sessions use random 256-bit opaque tokens; PostgreSQL
 stores only SHA-256 digests. A session and its cookie expire 31 days after issuance regardless of
 activity. Successful authenticated responses reissue an existing cookie only for the session's

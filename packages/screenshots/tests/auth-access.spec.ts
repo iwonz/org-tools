@@ -145,11 +145,11 @@ test("@regression @authentication reviews password signup and manages OIDC witho
   const context = await browser.newContext({ baseURL: configuredOrigin(), locale: "en-US" });
   const applicant = await context.newPage();
   const email = "taylor.signup@example.test";
-  const password = "Example registration password 2026";
-  const register = (address: string) =>
+  const password = crypto.randomUUID().slice(0, 8);
+  const register = (address: string, candidate = password) =>
     applicant.request.post("/api/auth/register", {
       headers: mutationHeaders(),
-      data: { email: address, firstName: "Taylor", lastName: "Lake", password },
+      data: { email: address, firstName: "Taylor", lastName: "Lake", password: candidate },
     });
   const login = (address: string) =>
     applicant.request.post("/api/auth/login", {
@@ -162,6 +162,13 @@ test("@regression @authentication reviews password signup and manages OIDC witho
       enrollment: { manual: false, approval: true, providers: [], requests: [] },
     });
     await openAdministration(page);
+    await page.getByRole("tab", { name: "Backup and Restore" }).click();
+    const createBackup = page.getByRole("button", { name: "Create Backup" });
+    await page.getByLabel("Current password").fill(password);
+    await page.getByLabel("Backup passphrase").fill("x".repeat(14));
+    await expect(createBackup).toBeDisabled();
+    await page.getByLabel("Backup passphrase").fill("x".repeat(15));
+    await expect(createBackup).toBeEnabled();
     const tab = page.getByRole("tab", { name: "Registration" });
     await tab.click();
     const panel = page.getByRole("tabpanel", { name: "Registration" });
@@ -228,7 +235,16 @@ test("@regression @authentication reviews password signup and manages OIDC witho
     await applicant.getByLabel("First name").fill("Taylor");
     await applicant.getByLabel("Last name").fill("Lake");
     await applicant.getByLabel("Email", { exact: true }).fill(email);
-    await applicant.getByLabel("Password", { exact: true }).fill(password);
+    await expect(applicant.getByText("Choose a password of 8 to 128 characters.")).toBeVisible();
+    const passwordField = applicant.getByLabel("Password", { exact: true });
+    await passwordField.fill("🙂".repeat(7));
+    expect(await passwordField.evaluate((field: HTMLInputElement) => field.checkValidity())).toBe(
+      false,
+    );
+    const shortSignup = await register(email, password.slice(1));
+    expect(shortSignup.status()).toBe(400);
+    expect(await shortSignup.json()).toMatchObject({ error: { code: "invalid_password" } });
+    await passwordField.fill(password);
     await applicant.getByRole("button", { name: "Register", exact: true }).click();
     await expect(applicant.getByText(/Registration awaits approval/)).toBeVisible();
     expect((await login(email)).ok()).toBe(false);
@@ -281,6 +297,19 @@ test("@regression @authentication reviews password signup and manages OIDC witho
     await methodsDialog.getByRole("button", { name: "Continue" }).click();
     await expect(methodsDialog.getByRole("alert")).toHaveText("Check your password and try again.");
     await applicant.keyboard.press("Escape");
+    const shortChange = await applicant.request.post("/api/auth/password", {
+      headers: mutationHeaders(bootstrap.csrfToken),
+      data: { currentPassword: password, password: password.slice(1) },
+    });
+    expect(shortChange.status()).toBe(400);
+    expect(await shortChange.json()).toMatchObject({ error: { code: "invalid_password" } });
+    await applicant.locator('[data-demo-id="account-menu"]').click();
+    await applicant.getByRole("button", { name: "Change password", exact: true }).click();
+    const change = applicant.getByRole("dialog", { name: "Change password" });
+    await change.getByLabel("Current password").fill(password);
+    await change.getByLabel("New password").fill("🙂".repeat(8));
+    await change.getByRole("button", { name: "Change password" }).click();
+    await expect(change).toBeHidden();
     const rejected = "rejected.signup@example.test";
     await register(rejected);
     const next = await settings();

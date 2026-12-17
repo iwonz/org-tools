@@ -25,6 +25,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useUiText } from "@/i18n/use-ui-text";
+import { passwordInputConstraints } from "@/lib/password-policy";
 import { cn } from "@/lib/utils";
 
 export function AccountMenu({
@@ -175,7 +176,7 @@ export function AccountMenu({
                 <Label htmlFor="current-password">{t("Current password")}</Label>
                 <Input
                   id="current-password"
-                  minLength={15}
+                  {...passwordInputConstraints}
                   onChange={(event) => setCurrentPassword(event.target.value)}
                   required
                   type="password"
@@ -186,7 +187,7 @@ export function AccountMenu({
                 <Label htmlFor="account-new-password">{t("New password")}</Label>
                 <Input
                   id="account-new-password"
-                  minLength={15}
+                  {...passwordInputConstraints}
                   onChange={(event) => setPassword(event.target.value)}
                   required
                   type="password"

@@ -60,7 +60,7 @@
     "Check the settings and linked accounts, then try again.": "Revisa la configuración y las cuentas vinculadas e inténtalo de nuevo.",
     "Register": "Registrarse",
     "Back to sign in": "Volver al inicio de sesión",
-    "Choose a password of 15 to 128 characters.": "Elige una contraseña de 15 a 128 caracteres.",
+    "Choose a password of 8 to 128 characters.": "Elige una contraseña de 8 a 128 caracteres.",
     "Continue with {provider}": "Continuar con {provider}",
     "Registration awaits approval. Sign in again after approval.": "Tu solicitud está pendiente. Vuelve a iniciar sesión cuando se apruebe.",
     "Try signing in. Contact your administrator if you need access.": "Intenta iniciar sesión. Si necesitas acceso, contacta con el administrador.",

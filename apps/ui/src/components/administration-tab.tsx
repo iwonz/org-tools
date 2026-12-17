@@ -35,6 +35,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PERMISSION_LABEL_KEYS, PERMISSION_SCOPE_LABEL_KEYS } from "@/i18n/security-labels";
 import { useUiText } from "@/i18n/use-ui-text";
+import { hasValidPasswordLength } from "@/lib/password-policy";
 
 function GrantEditor({
   grants,
@@ -239,7 +240,7 @@ function UserEditor({
                 />
               </div>
               <Button
-                disabled={currentPassword.length < 15}
+                disabled={!hasValidPasswordLength(currentPassword)}
                 onClick={() =>
                   void command({
                     accountId: account.id,

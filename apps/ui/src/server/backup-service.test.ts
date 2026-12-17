@@ -96,6 +96,11 @@ describe("encrypted Backup", () => {
     await expect(decryptBackup(encrypted, "correct horse battery staple")).resolves.toEqual(source);
   });
 
+  it("keeps the backup passphrase minimum independent of the account password", async () => {
+    await expect(encryptBackup(payload(), "🙂".repeat(14))).rejects.toThrow("invalid_passphrase");
+    await expect(encryptBackup(payload(), "🙂".repeat(15))).resolves.toBeInstanceOf(Buffer);
+  });
+
   it("rejects a wrong passphrase and authenticated tampering", async () => {
     const encrypted = await encryptBackup(payload(), "correct horse battery staple");
     await expect(decryptBackup(encrypted, "different secure passphrase")).rejects.toThrow();

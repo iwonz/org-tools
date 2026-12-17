@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useUiText } from "@/i18n/use-ui-text";
+import { hasValidPasswordLength } from "@/lib/password-policy";
 
 const base64 = (bytes: Uint8Array): string => {
   let binary = "";
@@ -24,6 +25,8 @@ export function BackupRestorePanel() {
   const [file, setFile] = useState<File | null>(null);
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+
+  const credentialsReady = hasValidPasswordLength(currentPassword) && [...passphrase].length >= 15;
 
   const create = async () => {
     if (!auth.csrfToken) return;
@@ -106,7 +109,7 @@ export function BackupRestorePanel() {
         </div>
         <Button
           className="w-fit"
-          disabled={pending || currentPassword.length < 15 || passphrase.length < 15}
+          disabled={pending || !credentialsReady}
           onClick={() => void create()}
         >
           <HiOutlineArrowDownTray />
@@ -129,7 +132,7 @@ export function BackupRestorePanel() {
         />
         <Button
           className="w-fit"
-          disabled={pending || !file || currentPassword.length < 15 || passphrase.length < 15}
+          disabled={pending || !file || !credentialsReady}
           onClick={() => void restore()}
           variant="destructive"
         >
