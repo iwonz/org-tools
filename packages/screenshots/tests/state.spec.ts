@@ -1,3 +1,4 @@
+import type { OrgToolsState } from "@org-tools/types";
 import { expect, test } from "./browser-test.js";
 import {
   authenticateSuperAdministrator,
@@ -129,7 +130,21 @@ test("@regression @state @editor preserves an arrow across a delayed account UI 
   // Return the previous session only after the browser has submitted the new arrow.
   const command = page.waitForRequest("**/api/commands");
   const saved = page.waitForResponse("**/api/commands");
-  const uiSaved = page.waitForResponse("**/api/ui");
+  // Selecting the tool can save UI before drawing finishes. Only the selection write
+  // makes it safe to submit a newer preference from the other client.
+  const uiSaved = page.waitForResponse(async (response) => {
+    const request = response.request();
+    if (request.method() !== "PUT" || new URL(response.url()).pathname !== "/api/ui") {
+      return false;
+    }
+    const ui = request.postDataJSON() as OrgToolsState["ui"];
+    const selected = ui.editor.views
+      .flatMap((view) => view.selectedItems)
+      .find((item) => item.type === "element");
+    return (
+      !!selected && selected.elementId === (await arrows.getAttribute("data-canvas-element-id"))
+    );
+  });
   const delivered = page.waitForResponse("**/api/session");
   let onSnapshot = () => {};
   const snapshot = new Promise<void>((resolve) => {
@@ -156,9 +171,9 @@ test("@regression @state @editor preserves an arrow across a delayed account UI 
   await page.mouse.up();
   expect((await delivered).ok()).toBe(true);
   expect((await saved).ok()).toBe(true);
+  expect((await uiSaved).ok()).toBe(true);
   await waitForAccountUi(page);
   await expect(arrows).toHaveCount(1);
-  expect((await uiSaved).ok()).toBe(true);
 
   // A subsequent, current peer preference must apply without clearing undo history.
   await expect(page.locator('[data-demo-id="app-sidebar"]')).toHaveAttribute(

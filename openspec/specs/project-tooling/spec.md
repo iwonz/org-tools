@@ -53,42 +53,50 @@ validation, and archived capability specifications.
 - **THEN** the repository wrapper applies the CLI's documented telemetry opt-out variables
 
 ### Requirement: Repository changes complete one closed delivery lifecycle
-Every repository change MUST begin from a clean current default branch, proceed through one isolated
-OpenSpec change, and finish integrated, published when allowed, archived, locally validated, and free
-of dangling work. Ordinary delivery SHALL confirm that expected remote workflows started without
-waiting for their completion. Release-specific work, explicit publication work, or a user request
-MUST still wait for the relevant remote result.
+Agents MUST carry each authorized repository change from a clean default branch through validation,
+integration, SemVer release and verified publication. The repository SHALL provide executable
+delivery automation. Explicit user limits and external blockers MUST be honored and reported.
 
 #### Scenario: Clean current start
-- **WHEN** a contributor begins a repository change
-- **THEN** they fetch the configured origin, update `main` without rewriting history, verify that the
-  worktree is clean and `main` matches `origin/main`, and resolve any active OpenSpec change before
-  creating new work
+- **WHEN** an agent starts work
+- **THEN** it fetches origin, fast-forwards clean main, checks equality with origin/main and resolves
+  any active change before creating an isolated `change/<name>` branch
 
 #### Scenario: Isolated OpenSpec implementation
-- **WHEN** the clean baseline is ready
-- **THEN** the contributor creates a short-lived `change/<openspec-change-name>` branch, creates or
-  continues exactly one OpenSpec change, reads its artifacts and relevant documentation, and keeps
-  implementation, tests, documentation, and task status together
+- **WHEN** architecture, specifications, business logic or any other behavior may change
+- **THEN** the agent creates or continues one matching OpenSpec change, reads proposal, design,
+  delta specifications, tasks and relevant documentation before implementation and updates code,
+  tests, documentation, locales, screenshots and task status together as applicable
+
+#### Scenario: Editorial exception
+- **WHEN** only editorial Markdown in the documented allowlist changes without altering a contract
+- **THEN** the agent MAY omit OpenSpec and MUST still perform all other delivery steps
+- **AND** ambiguous or expanded scope requires the full OpenSpec cycle
 
 #### Scenario: Validated and archived change
-- **WHEN** implementation tasks are complete
-- **THEN** Fast validation and affected build, runtime, browser, screenshot, migration, audit,
-  publication, and image checks pass before delta specs are synchronized and the completed change is archived
+- **WHEN** implementation is complete
+- **THEN** the agent tests the implementation, synchronizes and archives applicable deltas, strictly
+  validates the specifications and verifies there is no active change before integration
+- **AND** Changed on the reviewed tree and any required local Full validation pass before publication
 
-#### Scenario: Integrated ordinary delivery
-- **WHEN** the archived change is ready for delivery and publication is allowed
-- **THEN** the contributor creates meaningful commits, updates and merges into `main`, pushes `main`,
-  confirms the expected remote workflows started, records their URLs, removes the merged change
-  branch, and verifies clean matching local and remote refs without waiting for workflow completion
+#### Scenario: Verify delayed UI synchronization
+- **WHEN** release validation draws an arrow while a session refresh is pending
+- **THEN** it waits for the successful save of that arrow's selection before sending a later peer
+  preference and still verifies undo, redo and reload
 
-#### Scenario: Deliver a release-specific change
-- **WHEN** the requested work creates or verifies a release or explicitly requires publication evidence
-- **THEN** delivery waits for the relevant Release Please, GitHub Release, and GHCR results before completion
+#### Scenario: Integrated delivery
+- **WHEN** the reviewed change is ready and publication is authorized
+- **THEN** the agent integrates the validated revision into fresh main without rewriting history,
+  pushes, verifies CI, Release and Container and waits for the generated SemVer release PR
+- **AND** only the expected same-repository bot PR with verified version and changelog changes
+  and passing CI and Full Regression on the current head may be merged with a head precondition
+- **AND** the agent verifies the merge workflows, GitHub Release, tagged sources and public GHCR
+  package, removes its merged branch and confirms clean matching refs
 
-#### Scenario: Explicit publication exception
-- **WHEN** the user explicitly forbids publication or an external service blocks the final merge or push
-- **THEN** the contributor preserves the safest clean local state and reports the exact incomplete integration instead of claiming completion
+#### Scenario: Interrupted or blocked delivery
+- **WHEN** the user limits publication, checks fail, evidence is stale or a service blocks delivery
+- **THEN** the agent preserves unknown and unmerged work, identifies the exact incomplete step,
+  resumes only with verified evidence and never reports partial publication as complete
 
 ### Requirement: Browser validation fails on unexpected runtime diagnostics
 Development and production browser validation SHALL monitor every owned page for console errors and

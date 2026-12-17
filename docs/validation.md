@@ -95,8 +95,9 @@ once over four isolated PostgreSQL/runtime/browser shards, with one worker per s
 no automatic retry, so a flake remains visible.
 
 The anchored arrow test checks that the server accepted both endpoints before undo and redo.
-A separate state scenario holds a real session response across an arrow write, then checks
-a later preference update, undo, redo and persistence after reload.
+A separate state scenario holds a real session response across an arrow write. It waits for
+the saved selection matching the new arrow ID before sending the peer preference, then checks
+that update, undo, redo and persistence after reload.
 
 The 20,000-Employee / 4,000-Unit case always blocks excess scans, renders, writes, layout work,
 spatial candidates, or serialization. Ordinary runs do not fail on shared-runner timing. Full warms
@@ -143,10 +144,11 @@ build/runtime, affected Core browser domains, affected screenshots, and producti
 when delivery inputs changed. The stable `validate` job requires every selected job and accepts an
 unselected job only as skipped.
 
-After a normal push, confirm that CI, Container, and Release workflows were created and record their
-links. Do not wait for completion unless the task publishes a version, the user requests it, or a
-known failure needs repair. A later failed workflow is a new blocking defect and is never reported as
-successful validation.
+Agent delivery waits for successful CI, Container and Release runs on both the integration and
+release merge commits. The same-repository Release Please PR additionally needs successful CI and
+Full Regression for its exact head. A tag dispatch has its own Container run even when main and
+the tag point to the same SHA. Missing, stale, cancelled and failed runs cannot satisfy these
+checks. See [publication and recovery](../CONTRIBUTING.md#publish).
 
 ## Timing comparison
 

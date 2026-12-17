@@ -181,6 +181,14 @@ release explicitly dispatches the Container workflow at the returned SemVer tag.
 passes `GITHUB_REPOSITORY` to the GitHub CLI so dispatch works without a checkout. The job uses
 workflow-scoped `actions: write`. Repository default token permissions remain read-only.
 
+The host-side agent delivery CLI uses the maintainer's GitHub CLI session for integration and
+the release merge. It checks the bot identity, signed head and parent, SemVer increment,
+changelog and version-only edits without executing release branch code. Only the matching
+release PR can receive workflow approval. The merge includes a head SHA precondition.
+The CLI verifies the release tag, merge tree, published source archive links, successful
+anonymous pull workflow, shared stable tag digest and revision labels for both Linux platforms.
+Failure leaves published refs intact for investigation and recovery.
+
 The authenticated Next.js server image is the only production runtime. The repository has no
 static-export application or hosted-site deployment; browser validation always exercises the
 PostgreSQL-backed server through its same-origin interface.

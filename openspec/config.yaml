@@ -20,7 +20,9 @@ context: |
     through bundled message catalogs. Source comments, tests, fixtures, specifications, and
     documentation are English; localized product copy belongs only in its matching catalog.
   Workflow: OpenSpec is the sole change registry. Commands run through the repository telemetry
-    opt-out wrapper. Documentation and capability specs change with the behavior they describe.
+    opt-out wrapper. Architecture, specification and behavior changes require the full cycle.
+    The editorial exception in AGENTS.md skips only OpenSpec artifacts. Agent delivery ends after
+    verified publication of the GitHub source release and public GHCR package.
 
 rules:
   proposal:

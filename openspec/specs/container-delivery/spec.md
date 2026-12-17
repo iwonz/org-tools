@@ -282,3 +282,18 @@ credentials or direct Docker Hub pulls and MUST retain native platform and relea
 - **WHEN** a hosted runner cannot pull a storage helper or database image from one source
 - **THEN** it tries another public source with the same pinned multi-platform digest
 - **AND** it prepares the images sequentially and fails before starting services if neither source works
+
+### Requirement: Source releases and image packages identify the same revision
+Stable delivery SHALL verify the GitHub Release and source tag against the release merge commit,
+the root SemVer metadata and the published GHCR package. It MUST wait for successful tag publication
+including the anonymous pull and verify both Linux platforms and their revision labels.
+
+#### Scenario: Consistent publication
+- **WHEN** a stable release is delivered
+- **THEN** a published non-prerelease GitHub Release exposes source archives for the merge commit
+- **AND** the full version, minor, major and latest image tags resolve to the same multi-platform index
+  with matching amd64 and arm64 revision labels
+
+#### Scenario: Incomplete publication
+- **WHEN** a tag is stale, a platform is missing or a publisher fails
+- **THEN** delivery fails with the affected step and leaves existing releases and tags intact

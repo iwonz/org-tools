@@ -1,6 +1,6 @@
 ## Outcome
 
-Describe the user-visible result and link the OpenSpec change.
+Describe the result and link the OpenSpec change or explain why the editorial exception applies.
 
 ## Security, privacy, and performance
 
