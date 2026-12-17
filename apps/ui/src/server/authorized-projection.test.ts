@@ -184,6 +184,9 @@ describe("authorized organization projection", () => {
     await service.build({ ...input, securityRevision: 2 });
     await service.build({ ...input, organizationRevision: 2, securityRevision: 1 });
     expect(queryCount).toBe(6);
+    const restricted = await service.build({ ...input, role: role([]) });
+    expect(queryCount).toBe(8);
+    expect(restricted.projection.employees.map((person) => person.id)).toEqual([employeeId]);
 
     for (let revision = 3; revision <= 70; revision += 1) {
       await service.build({ ...input, organizationRevision: revision });
@@ -297,6 +300,60 @@ describe("authorized organization projection", () => {
     expect(mergedEmployee?.customFieldValues[fieldId]).toBe("Alex secret");
   });
 
+  it("checks computed and stored values per Employee and preserves other cards during patch", async () => {
+    const organization = document();
+    organization.employeeFieldDefinitions.push({
+      hash: "none",
+      id: templateFieldId,
+      key: "summary",
+      kind: "template",
+      name: "Summary",
+      template: "{privateCode}",
+    });
+    const policies = [fieldId, templateFieldId].map((id) => {
+      const rule = policy("employeeField", id, false);
+      rule.read.relations = ["self"];
+      return rule;
+    });
+    const { projection } = await new AuthorizedProjectionService(fakePool(policies)).build({
+      account: account(),
+      organization,
+      role: role([
+        { permission: "employee.read", scope: "all" },
+        { permission: "unit.read", scope: "all" },
+      ]),
+    });
+    expect(projection.employees).toHaveLength(2);
+    expect(projection.employees[0]?.resolvedTemplateValues).toEqual({
+      [templateFieldId]: "Alex secret",
+    });
+    expect(JSON.stringify(projection)).not.toContain("Blair secret");
+    const candidate = structuredClone(organization);
+    const other = candidate.employees[1];
+    if (!other) throw new Error("Missing Employee");
+    other.customFieldValues = {};
+    const merged = mergeAuthorizedProjection({
+      baseline: projection,
+      candidate,
+      current: organization,
+    });
+    expect(merged.employees[1]?.customFieldValues).toEqual({ [fieldId]: "Blair secret" });
+  });
+
+  it("omits identifiers of concealed managed Units from the returned access data", async () => {
+    const { access, projection } = await new AuthorizedProjectionService(
+      fakePool([policy("unit", unitId, false)]),
+    ).build({
+      account: account(),
+      organization: document(),
+      role: role([
+        { permission: "unit.read", scope: "all" },
+        { permission: "editor.system.read", scope: "all" },
+      ]),
+    });
+    expect(JSON.stringify({ access, projection })).not.toContain(unitId);
+  });
+
   it("resolves visible Template fields on the server without exposing their hidden sources", async () => {
     const organization = document();
     organization.employeeFieldDefinitions.push({
@@ -374,6 +431,133 @@ describe("authorized organization projection", () => {
 });
 
 describe("write ACL enforcement", () => {
+  it("applies the Tags field policy in addition to individual Tag permissions", () => {
+    const current = document();
+    const candidate = structuredClone(current);
+    const target = candidate.employees[0];
+    if (!target) throw new Error("Missing employee");
+    target.tags = [];
+    const editor = role([{ permission: "tag.assign", scope: "all" }]);
+    const input = {
+      current,
+      candidate,
+      role: editor,
+      account: account(),
+      access: buildEffectiveAccess({
+        organization: current,
+        directGrants: [],
+        employeeId,
+        role: editor,
+      }),
+    };
+    expect(() => authorizeOrganizationReplacement({ ...input, policies: new Map() })).not.toThrow();
+    expect(() =>
+      authorizeOrganizationReplacement({
+        ...input,
+        policies: new Map([
+          ["employeeField\0builtin:tags", policy("employeeField", "builtin:tags", true, false)],
+        ]),
+      }),
+    ).toThrow(AuthorizationDeniedError);
+  });
+
+  it("protects Staffing Slot Tag assignments and preserves omitted Tags on edits", async () => {
+    const current = document();
+    const unit = current.views[0]?.structure.units[0];
+    if (!unit) throw new Error("Missing Unit");
+    unit.staffingSlots = [{ id: uuid(51), name: "Opening", tags: [{ date: null, tagId }] }];
+    const editor = role([
+      { permission: "editor.system.read", scope: "all" },
+      { permission: "unit.read", scope: "all" },
+      { permission: "staffingSlot.update", scope: "all" },
+    ]);
+    const input = {
+      current,
+      role: editor,
+      account: account(),
+      access: buildEffectiveAccess({
+        organization: current,
+        directGrants: [],
+        employeeId,
+        role: editor,
+      }),
+    };
+    const candidate = structuredClone(current);
+    const slot = candidate.views[0]?.structure.units[0]?.staffingSlots[0];
+    if (!slot) throw new Error("Missing Slot");
+    slot.tags = [];
+    slot.name = "Revised";
+    expect(() =>
+      authorizeOrganizationReplacement({ ...input, candidate, policies: new Map() }),
+    ).toThrow(AuthorizationDeniedError);
+    const withAssignment = {
+      ...input,
+      access: buildEffectiveAccess({
+        organization: current,
+        directGrants: [{ permission: "tag.assign", scope: "all" }],
+        employeeId,
+        role: editor,
+      }),
+    };
+    expect(() =>
+      authorizeOrganizationReplacement({ ...withAssignment, candidate, policies: new Map() }),
+    ).not.toThrow();
+    expect(() =>
+      authorizeOrganizationReplacement({
+        ...withAssignment,
+        candidate,
+        policies: new Map([[`tag\0${tagId}`, policy("tag", tagId, true, false)]]),
+      }),
+    ).toThrow(AuthorizationDeniedError);
+    const { projection } = await new AuthorizedProjectionService(
+      fakePool([policy("tag", tagId, false)]),
+    ).build({ account: account(), organization: current, role: editor });
+    const merged = mergeAuthorizedProjection({ baseline: projection, candidate, current });
+    expect(merged.views[0]?.structure.units[0]?.staffingSlots[0]).toMatchObject({
+      name: "Revised",
+      tags: [{ date: null, tagId }],
+    });
+  });
+
+  it("does not extend View creation rights to embedded Units or assignments", () => {
+    const current = document();
+    const source = current.views[0];
+    if (!source) throw new Error("Missing view");
+    const candidate = structuredClone(current);
+    const view = {
+      ...structuredClone(source),
+      kind: "custom" as const,
+      name: "Roster",
+      id: uuid(80),
+    };
+    candidate.views.push(view);
+    const unit = view.structure.units[0];
+    if (!unit) throw new Error("Missing unit");
+    unit.id = uuid(81);
+    const check = (grants: PermissionGrant[]) => {
+      const creator = role([{ permission: "view.create", scope: "all" }, ...grants]);
+      authorizeOrganizationReplacement({
+        account: account(),
+        role: creator,
+        access: buildEffectiveAccess({
+          directGrants: [],
+          employeeId,
+          organization: current,
+          role: creator,
+        }),
+        current,
+        candidate,
+        policies: new Map(),
+      });
+    };
+    expect(() => check([])).toThrow(AuthorizationDeniedError);
+    expect(() => check([{ permission: "unit.create", scope: "all" }])).toThrow(
+      AuthorizationDeniedError,
+    );
+    view.structure.units = [];
+    expect(() => check([])).not.toThrow();
+  });
+
   it("requires Tag assignment permission when creating an Employee with Tags", () => {
     const current = document();
     const candidate = structuredClone(current);

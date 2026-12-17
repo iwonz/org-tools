@@ -2628,6 +2628,7 @@ function StaffingSlotDialog({
 }) {
   const t = useUiText();
   const store = useOrgStore();
+  const { can } = useAccess();
   const [name, setName] = useState(staffingSlot?.name ?? "");
   const [tags, setTags] = useState<EmployeeTag[]>(() => {
     const definitionById = new Map(store.tagDefinitions.map((tag) => [tag.id, tag] as const));
@@ -2686,20 +2687,22 @@ function StaffingSlotDialog({
               value={name}
             />
           </label>
-          <EmployeeTagPickerPanel
-            autoFocus={false}
-            className="w-full p-0"
-            dataDemoId="org-editor-staffing-slot-tags"
-            employees={[
-              {
-                id: staffingSlot?.id ?? "00000000-0000-4000-8000-000000000000",
-                tags,
-              },
-            ]}
-            footer={false}
-            onApply={(updates) => setTags(updates[0]?.tags ?? tags)}
-            tagOptions={store.editorUnits?.indexes.tagOptions ?? []}
-          />
+          {can("tag.assign", { unitId }) && (
+            <EmployeeTagPickerPanel
+              autoFocus={false}
+              className="w-full p-0"
+              dataDemoId="org-editor-staffing-slot-tags"
+              employees={[
+                {
+                  id: staffingSlot?.id ?? "00000000-0000-4000-8000-000000000000",
+                  tags,
+                },
+              ]}
+              footer={false}
+              onApply={(updates) => setTags(updates[0]?.tags ?? tags)}
+              tagOptions={store.editorUnits?.indexes.tagOptions ?? []}
+            />
+          )}
         </DialogBody>
         <DialogFooter>
           <Button onClick={() => onOpenChange(false)} type="button" variant="outline">

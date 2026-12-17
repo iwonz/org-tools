@@ -88,10 +88,10 @@ test("@core @regression @localization switches the authenticated interface in pl
   await expect(
     page.getByRole("tab", { name: ruMessages.Ui.Administration, exact: true }),
   ).toHaveCount(0);
-  await page.getByRole("button", { name: ruMessages.Ui["Search workspace"] }).click();
-  await page.getByRole("combobox").fill(ruMessages.Ui.Units);
-  await expect(page.getByRole("option")).toHaveText([ruMessages.Ui.Units]);
-  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: ruMessages.Ui["Expand sidebar"], exact: true }).click();
+  await expect(page.locator('[data-demo-id="sidebar-toggle"]')).toHaveAccessibleName(
+    ruMessages.Ui.Collapse,
+  );
   await page.locator('[data-demo-id="account-menu"]').click();
   await expect(page.locator('[data-demo-id="account-administration"]')).toHaveText(
     ruMessages.Ui.Administration,
@@ -196,6 +196,17 @@ for (const [locale, messages] of [
     await expect(administration).toContainText(messages.Ui["Own profile only"]);
     await expect(administration).not.toContainText("employee.read");
     await expect(administration).not.toContainText("managedSubtree");
+
+    await administration.getByRole("tab", { name: messages.Ui.Access, exact: true }).click();
+    await expect(
+      administration.getByRole("button", { name: messages.Ui["Employee fields"], exact: true }),
+    ).toBeVisible();
+    await expect(
+      administration.getByRole("columnheader", { name: messages.Ui.Write }),
+    ).toBeVisible();
+    await administration.getByRole("tab", { name: messages.Ui.Audit, exact: true }).click();
+    await expect(administration.getByRole("combobox", { name: messages.Ui.Actor })).toBeVisible();
+    await expect(administration.locator("summary").first()).toBeVisible();
 
     await page.getByRole("tab", { name: messages.Ui.Editor, exact: true }).click();
     await expect(page.locator('[data-demo-id="org-editor-canvas"]')).toBeVisible();

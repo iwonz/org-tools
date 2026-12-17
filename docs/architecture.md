@@ -11,8 +11,7 @@ Org Tools is one Next.js standalone application backed by PostgreSQL.
 - The UI uses one MobX runtime with matching React bindings. Stores track replacement of viewport
   and settings objects by reference. Shallow collections track membership without recursively
   converting employee and canvas records.
-- Workspace search reads the same permission-filtered navigation entries as the sidebar. It keeps
-  its query in the open dialog and never searches records or requests an additional projection.
+- The sidebar lists authorized destinations directly. Search belongs to individual workflows.
   The editor uses its container width to arrange controls, with a viewport-only dot grid aligned
   to the adaptive document grid. These layers are separate from the exported node layout.
 - `packages/types` owns exact organization, UI, account, role, permission, ACL, projection, and
@@ -116,10 +115,18 @@ removed. Custom fields and custom Views are closed by default; existing built-in
 View, Units, and staffing slots start authenticated unless narrowed.
 
 The projection engine filters the organization before serialization and uses a bounded cache keyed
-by organization revision, security revision, and account. IDs and values that are unavailable are
+by organization revision, security revision, account, Employee link, role and grants. IDs and values that are unavailable are
 absent from objects, arrays, search inputs, counts, Calendar, Data Download, and PNG sources.
-Template fields are resolved on the server from the complete document; hidden inputs and template
-source are not exposed unless the account may edit the model.
+Template fields are resolved on the server from the complete document. Each output is authorized
+per Employee. Editing a template requires model permission and a writable field policy. Management
+IDs in the response are limited to visible system Units. The projection merge preserves unread
+field values and Tag assignments. Changing Employee Tags requires access to both the Tags field and
+the individual Tags. Assigning Tags to slots requires the assignment grant and Tag policies.
+
+Only Super Administrators can load the administration directory and the separate
+`GET /api/admin/audit` history. The client resolves stable actor and target IDs against that
+directory. The access matrix and server share the audience containment rules. The server also
+checks policy references, ancestors and descendants before committing changes.
 
 Editor image export has a separate Super-Administrator-only access-subject boundary. Its subject
 list exposes only active account identity summaries, and its CSRF-protected projection endpoint

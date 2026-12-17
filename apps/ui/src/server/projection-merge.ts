@@ -28,6 +28,19 @@ const mergeVisibleCatalog = <T>(input: {
   ];
 };
 
+const mergeTags = (
+  current: OrganizationEmployee["tags"],
+  baseline: OrganizationEmployee["tags"],
+  candidate: OrganizationEmployee["tags"],
+  catalog: Set<string>,
+) =>
+  mergeVisibleCatalog({
+    current,
+    candidate: candidate.filter((tag) => catalog.has(tag.tagId)),
+    visibleKeys: new Set(baseline.map((tag) => tag.tagId)),
+    key: (tag) => tag.tagId,
+  });
+
 const mergeEmployee = (
   current: OrganizationEmployee,
   baseline: AuthorizedOrganizationProjection["employees"][number],
@@ -49,6 +62,7 @@ const mergeEmployee = (
   ] as const) {
     if (own(baseline, key)) next[key] = candidate[key] as never;
   }
+  // Catalog visibility can differ from visibility on this particular Employee.
   next.customFieldValues = Object.fromEntries(
     mergeVisibleCatalog({
       candidate: Object.entries(candidate.customFieldValues).filter(([id]) =>
@@ -56,16 +70,11 @@ const mergeEmployee = (
       ),
       current: Object.entries(current.customFieldValues),
       key: ([id]) => id,
-      visibleKeys: visibleCustomFieldIds,
+      visibleKeys: new Set(Object.keys(baseline.customFieldValues ?? {})),
     }),
   );
-  next.tags = mergeVisibleCatalog({
-    candidate: candidate.tags.filter((tag) => visibleTagIds.has(tag.tagId)),
-    current: current.tags,
-    key: (tag) => tag.tagId,
-    visibleKeys: visibleTagIds,
-  });
-  next.updatedAt = candidate.updatedAt;
+  next.tags = mergeTags(current.tags, baseline.tags ?? [], candidate.tags, visibleTagIds);
+  if (JSON.stringify(next) !== JSON.stringify(current)) next.updatedAt = candidate.updatedAt;
   return next;
 };
 
@@ -116,6 +125,14 @@ const mergeView = (
   const baselineUnits = new Map(baseline.structure.units.map((unit) => [unit.id, unit]));
   const currentUnits = new Map(current.structure.units.map((unit) => [unit.id, unit]));
   const candidateUnits = new Map(candidate.structure.units.map((unit) => [unit.id, unit]));
+  const slots = (view: OrgToolsViewDocument) =>
+    new Map(
+      view.structure.units.flatMap((unit) =>
+        unit.staffingSlots.map((slot) => [slot.id, slot] as const),
+      ),
+    );
+  const currentSlots = slots(current);
+  const baselineSlots = slots(baseline);
   const units: OrgEditorUnit[] = [];
   for (const currentUnit of current.structure.units) {
     const baselineUnit = baselineUnits.get(currentUnit.id);
@@ -129,6 +146,14 @@ const mergeView = (
   }
   for (const candidateUnit of candidate.structure.units) {
     if (!currentUnits.has(candidateUnit.id)) units.push(structuredClone(candidateUnit));
+  }
+  for (const unit of units) {
+    for (const slot of unit.staffingSlots) {
+      const stored = currentSlots.get(slot.id);
+      const projected = baselineSlots.get(slot.id);
+      if (!stored || !projected) continue;
+      slot.tags = mergeTags(stored.tags, projected.tags, slot.tags, visibleTagIds);
+    }
   }
   const baselineElementIds = new Set(
     baseline.structure.canvasElements.map((element) => element.id),

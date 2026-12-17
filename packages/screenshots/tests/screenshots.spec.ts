@@ -253,30 +253,72 @@ test("captures sign-in and Administration", async ({ page }) => {
   await openSyntheticState(page);
   const adminResponse = await page.request.get("/api/admin");
   expect(adminResponse.ok()).toBe(true);
-  const deterministicAdminData = (await adminResponse.json()) as {
-    audit: Array<Record<string, unknown>>;
-    [key: string]: unknown;
+  const adminData = (await adminResponse.json()) as {
+    accounts: Array<{
+      id: string;
+      employee_id: string | null;
+      email: string;
+      role_id: string;
+      status: string;
+      direct_grants: unknown[];
+      hasPassword: boolean;
+      must_change_password: boolean;
+    }>;
+    roles: Array<{ id: string; system_key: string }>;
+    resources: Array<{ id: string; kind: string; label: string }>;
+    policies: unknown[];
   };
-  deterministicAdminData.audit = [
-    {
-      action: "organization.replace",
-      actor_account_id: null,
-      correlation_id: "00000000-0000-4000-8000-000000000001",
-      created_at: "2026-07-31T12:00:00.000Z",
-      id: "00000000-0000-4000-8000-000000000002",
-      result: "success",
-    },
-  ];
-  await page.route("**/api/admin", async (route) => {
-    if (route.request().method() !== "GET") {
-      await route.continue();
-      return;
-    }
-    await route.fulfill({
-      body: JSON.stringify(deterministicAdminData),
-      contentType: "application/json",
-    });
+  const actorAccountId = adminData.accounts[0]?.id;
+  const manager = adminData.roles.find((r) => r.system_key === "manager");
+  const product = adminData.resources.find((r) => r.kind === "unit" && r.label === "Product");
+  if (!manager) throw new Error("Missing Manager role");
+  const managerId = "00000000-0000-4000-8000-000000000099";
+  adminData.accounts.push({
+    id: managerId,
+    employee_id: "10000000-0000-4000-8000-000000000001",
+    email: "avery.stone@example.test",
+    role_id: manager.id,
+    status: "active",
+    direct_grants: [],
+    hasPassword: true,
+    must_change_password: false,
   });
+  const read = { allAuthenticated: true, userIds: [], roleIds: [], relations: [] };
+  adminData.policies.push({
+    resource_kind: "employeeField",
+    resource_id: "builtin:phone",
+    read_audience: read,
+    write_audience: {
+      ...read,
+      allAuthenticated: false,
+      roleIds: [manager?.id],
+      relations: ["self"],
+    },
+    hide_employees_when_unread: false,
+  });
+  await page.route("**/api/admin", (route) => route.fulfill({ json: adminData }));
+  const events = [
+    ["policy.update", "succeeded", actorAccountId, product?.id],
+    ["role.update", "succeeded", actorAccountId, manager?.id],
+    ["auth.login", "denied", null],
+    ["auth.login", "succeeded", managerId],
+    ["backup.create", "succeeded", actorAccountId],
+    ["organization.replace", "succeeded", managerId],
+    ["auth.login", "failed", managerId],
+  ].map(([action, result, actor, target], i) => ({
+    action,
+    actorAccountId: actor,
+    correlationId: "00000000-0000-4000-8000-00000000001" + i,
+    createdAt: new Date(
+      Date.UTC(2026, 6, i < 4 ? 31 : 30, 17 - i, 43 - i * 5, 10 + i),
+    ).toISOString(),
+    id: "00000000-0000-4000-8000-00000000002" + i,
+    result,
+    targetIds: target ? [target] : [],
+  }));
+  await page.route("**/api/admin/audit", (route) =>
+    route.fulfill({ json: { events, next: null } }),
+  );
   await page.locator('[data-demo-id="sidebar-toggle"]').click();
   await openAdministration(page);
   const administration = page.locator('[data-demo-id="administration-tab"]');
@@ -286,8 +328,11 @@ test("captures sign-in and Administration", async ({ page }) => {
   await administration.getByRole("tab", { name: "Roles", exact: true }).click();
   await capture(page, "administration-roles");
   await administration.getByRole("tab", { name: "Access", exact: true }).click();
+  await administration.getByRole("button", { name: /^Phone/ }).click();
+  await expect(administration.getByRole("heading", { name: "Phone" })).toBeVisible();
   await capture(page, "administration-access");
   await administration.getByRole("tab", { name: "Audit", exact: true }).click();
+  await expect(administration.locator("summary")).toHaveCount(events.length);
   await capture(page, "administration-audit");
   await administration.getByRole("tab", { name: "Backup and Restore", exact: true }).click();
   await capture(page, "administration-backup");

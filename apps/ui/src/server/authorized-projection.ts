@@ -460,7 +460,14 @@ export class AuthorizedProjectionService {
     const cacheKey =
       input.organizationRevision === undefined || input.securityRevision === undefined
         ? null
-        : `${input.account.id}\0${input.organizationRevision}\0${input.securityRevision}`;
+        : JSON.stringify([
+            input.account.id,
+            input.account.employeeId,
+            input.account.directGrants,
+            input.role,
+            input.organizationRevision,
+            input.securityRevision,
+          ]);
     const cached = cacheKey ? cacheGet(cacheKey) : null;
     if (cached) return cached;
     const linkedAccounts = await this.pool.query<{ employee_id: string }>(
@@ -572,6 +579,18 @@ export class AuthorizedProjectionService {
       );
       return Object.fromEntries(
         [...templateFieldIds].flatMap((fieldId) => {
+          if (
+            !policyAllowsForEmployee(
+              policies,
+              "employeeField",
+              fieldId,
+              context,
+              employee.id,
+              visibleMemberships(employee.id),
+              false,
+            )
+          )
+            return [];
           const value = values.get(fieldId);
           return typeof value === "string" ? [[fieldId, value]] : [];
         }),
@@ -589,8 +608,15 @@ export class AuthorizedProjectionService {
         ),
       )
       .filter((view): view is OrgToolsViewDocument => view !== null);
+    const readableUnitIds = new Set(
+      views.find((view) => view.kind === "system")?.structure.units.map((unit) => unit.id),
+    );
     const result: ProjectionResult = {
-      access,
+      access: {
+        ...access,
+        managedDirectUnitIds: access.managedDirectUnitIds.filter((id) => readableUnitIds.has(id)),
+        managedSubtreeUnitIds: access.managedSubtreeUnitIds.filter((id) => readableUnitIds.has(id)),
+      },
       projection: {
         employeeDisplayFormats: input.organization.employeeDisplayFormats,
         employeeDisplayLineGaps: input.organization.employeeDisplayLineGaps,
@@ -622,7 +648,8 @@ export class AuthorizedProjectionService {
           if (!access.isSuperAdmin && linkedEmployeeIds.has(employee.id)) delete projected.email;
           if (!access.isSuperAdmin) {
             const templateValues = resolvedTemplates(employee);
-            if (templateValues) projected.resolvedTemplateValues = templateValues;
+            if (templateValues && Object.keys(templateValues).length)
+              projected.resolvedTemplateValues = templateValues;
           }
           return projected;
         }),

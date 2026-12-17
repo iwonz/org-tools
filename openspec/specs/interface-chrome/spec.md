@@ -252,6 +252,11 @@ together in the footer.
 - **WHEN** an account without Super Administrator access restores `administration` as its active UI tab
 - **THEN** the shell selects the first readable product destination and does not request Administration data
 
+#### Scenario: Choose a workflow directly
+- **WHEN** the user opens the sidebar or switches workflows
+- **THEN** no destination picker, global search shortcut or repeated workspace heading is present
+- **AND** a short localized collapse action and each workflow's own record search remain available
+
 ### Requirement: Administration and authentication surfaces use consistent alignment
 Administration SHALL align its icon-bearing tab list to logical start while preserving horizontal
 overflow. The account password dialog SHALL use standard horizontal body padding. Login and Setup
@@ -323,19 +328,3 @@ remain local at startup. Deferred editor fonts MUST remain available to both dis
 #### Scenario: An inaccessible tab was saved
 - **WHEN** permissions exclude the saved tab
 - **THEN** navigation selects an available tab without displaying the excluded feature
-
-### Requirement: Search readable destinations
-The sidebar SHALL expose a localized destination search over permitted product tabs only. Search SHALL
-work locally in either sidebar width and support keyboard selection, dismissal and an empty result.
-
-#### Scenario: Switch workflows
-- **WHEN** a user opens destination search via the sidebar or Control/Command+K and filters by a localized name
-- **THEN** only matching readable workflows are offered and Enter opens the highlighted workflow
-
-#### Scenario: Leave search
-- **WHEN** a user dismisses search with Escape and reopens it
-- **THEN** the complete authorized list is restored without navigating or issuing a directory request
-
-#### Scenario: Preserve input ownership
-- **WHEN** a text field or another dialog owns input
-- **THEN** the keyboard shortcut does not open destination search

@@ -346,6 +346,12 @@ const assertViewChanges = (
     const previous = oldViews.get(id);
     if (!previous) {
       assert(view.kind === "custom" && hasPermission(access, "view.create"));
+      assertUnitChanges(
+        { ...view, structure: { ...view.structure, units: [], canvasElements: [] } },
+        view,
+        access,
+        deletedTagIds,
+      );
       continue;
     }
     assert(previous.kind === view.kind);
@@ -453,6 +459,22 @@ const assertResourcePolicyChanges = (input: {
     const unitIds = previous
       ? (currentMemberships.get(employee.id) ?? [])
       : (candidateMemberships.get(employee.id) ?? []);
+    const beforeTags = new Map(previous?.tags.map((tag) => [tag.tagId, tag]));
+    const afterTags = new Map(employee.tags.map((tag) => [tag.tagId, tag]));
+    const changedTags = [...new Set([...beforeTags.keys(), ...afterTags.keys()])].filter((id) =>
+      changed(beforeTags.get(id), afterTags.get(id)),
+    );
+    if (changedTags.length) {
+      assertPolicyWriteForEmployee(
+        input.policies,
+        context,
+        "employeeField",
+        "builtin:tags",
+        employee.id,
+        unitIds,
+        true,
+      );
+    }
     if (!previous) {
       const builtInValues = employeeScalar(employee) as Record<string, unknown>;
       for (const field of BUILT_IN_EMPLOYEE_FIELDS) {
@@ -517,10 +539,7 @@ const assertResourcePolicyChanges = (input: {
         false,
       );
     }
-    const previousTags = new Map(previous.tags.map((tag) => [tag.tagId, tag]));
-    const nextTags = new Map(employee.tags.map((tag) => [tag.tagId, tag]));
-    for (const tagId of new Set([...previousTags.keys(), ...nextTags.keys()])) {
-      if (!changed(previousTags.get(tagId), nextTags.get(tagId))) continue;
+    for (const tagId of changedTags) {
       assertPolicyWriteForEmployee(
         input.policies,
         context,
@@ -575,17 +594,24 @@ const assertResourcePolicyChanges = (input: {
 
   const currentViews = new Map(input.current.views.map((view) => [view.id, view]));
   for (const view of input.candidate.views) {
-    const previousView = currentViews.get(view.id);
-    if (!previousView || !changed(previousView, view)) continue;
-    assert(
-      resourcePolicyAllowsWrite(
-        input.policies,
-        "view",
-        view.id,
-        context,
-        undefined,
-        view.kind === "system",
+    const storedView = currentViews.get(view.id);
+    if (!changed(storedView, view)) continue;
+    const previousView = storedView ?? { ...view, structure: { ...view.structure, units: [] } };
+    const existingSlots = new Map(
+      previousView.structure.units.flatMap((unit) =>
+        unit.staffingSlots.map((slot) => [slot.id, slot] as const),
       ),
+    );
+    assert(
+      !storedView ||
+        resourcePolicyAllowsWrite(
+          input.policies,
+          "view",
+          view.id,
+          context,
+          undefined,
+          view.kind === "system",
+        ),
     );
     const previousUnits = new Map(previousView.structure.units.map((unit) => [unit.id, unit]));
     const candidateUnits = new Map(view.structure.units.map((unit) => [unit.id, unit]));
@@ -603,6 +629,17 @@ const assertResourcePolicyChanges = (input: {
       const newSlots = new Map(unit.staffingSlots.map((slot) => [slot.id, slot]));
       for (const slot of unit.staffingSlots) {
         if (!changed(oldSlots.get(slot.id), slot)) continue;
+        const before = new Map(existingSlots.get(slot.id)?.tags.map((tag) => [tag.tagId, tag]));
+        const after = new Map(slot.tags.map((tag) => [tag.tagId, tag]));
+        const unitId = previousUnit ? unit.id : (unit.parentId ?? unit.id);
+        for (const tagId of new Set([...before.keys(), ...after.keys()])) {
+          if (!changed(before.get(tagId), after.get(tagId))) continue;
+          if (!after.has(tagId) && !input.candidate.tags.some((tag) => tag.id === tagId)) continue;
+          assert(hasPermission(input.access, "tag.assign", { unitId }));
+          assert(
+            resourcePolicyAllowsWrite(input.policies, "tag", tagId, context, { unitId }, true),
+          );
+        }
         assert(
           resourcePolicyAllowsWrite(
             input.policies,
@@ -677,6 +714,18 @@ const assertResourcePolicyChanges = (input: {
     );
     for (const unit of view.structure.units) {
       assertUnitPolicyChain(input.policies, context, view, unit.id);
+      for (const slot of unit.staffingSlots) {
+        assert(
+          resourcePolicyAllowsWrite(
+            input.policies,
+            "staffingSlot",
+            slot.id,
+            context,
+            { unitId: unit.id },
+            true,
+          ),
+        );
+      }
     }
   }
 };

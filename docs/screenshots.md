@@ -66,9 +66,9 @@ Capabilities: Role editor, Permission registry, Valid scopes, Effective access.
 
 [![Security audit](screenshots/feature-administration-audit.png)](screenshots/feature-administration-audit.png)
 
-Review bounded events with action, result, time, actor, targets, and correlation identifier.
+Review events by UTC day, account, action and outcome. Expand a row for targets and correlation ID.
 
-Capabilities: Audit log, Search, Pagination, Correlation IDs.
+Capabilities: Actor identity, Day groups, Filters, Pagination, Correlation IDs.
 
 ## Theme
 
@@ -77,7 +77,7 @@ Capabilities: Audit log, Search, Pagination, Correlation IDs.
 [![Dark theme dialog](screenshots/demo-theme.png)](screenshots/demo-theme.png)
 
 Choose Light, Dark, or System appearance from Theme in the sidebar footer. The account menu
-and destination search sit above navigation. Both themes use graphite neutrals and teal for active
+sits above navigation. Both themes use graphite neutrals and teal for active
 controls, selection and focus. The editor uses the light theme’s teal for manager badges and links
 in PNG exports. Tag and drawing colors follow the document.
 
@@ -87,8 +87,7 @@ Capabilities: Dark theme, Light option, System option, Expanded sidebar.
 
 [![Light shell and expanded navigation](screenshots/feature-theme-light-shell.png)](screenshots/feature-theme-light-shell.png)
 
-Inspect the account and role, workspace search, expanded section labels and floating canvas tools.
-Use Control+K or Command+K to open the destination picker.
+Inspect the account and role, direct section labels, Collapse action and floating canvas tools.
 
 Capabilities: Light theme, Expanded sidebar, Module labels, Local actions.
 
@@ -287,7 +286,8 @@ Capabilities: Local file, Clipboard image, Crop and zoom, WebP with PNG fallback
 
 [![Resource access policies](screenshots/feature-access-policies.png)](screenshots/feature-access-policies.png)
 
-Restrict fields, Tags, Units, Staffing Slots, and Views by role, account, or managed relationship.
+Choose a category and search its resources. Compare read and write access by role, relationship
+and account, then save or cancel the selected policy.
 
 Capabilities: Read ACL, Write ACL, Inherited boundaries, Restrictive Tags.
 

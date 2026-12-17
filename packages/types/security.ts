@@ -125,6 +125,20 @@ export type AccessAudience = {
   userIds: AccountId[];
 };
 
+export const audienceIsWithin = (child: AccessAudience, parent: AccessAudience): boolean => {
+  if (parent.allAuthenticated) return true;
+  if (child.allAuthenticated) return false;
+  return (
+    child.relations.every(
+      (relation) =>
+        parent.relations.includes(relation) ||
+        (relation === "managedDirect" && parent.relations.includes("managedSubtree")),
+    ) &&
+    child.roleIds.every((roleId) => parent.roleIds.includes(roleId)) &&
+    child.userIds.every((userId) => parent.userIds.includes(userId))
+  );
+};
+
 export type ResourceAccessPolicy = {
   read: AccessAudience;
   write: AccessAudience;
@@ -234,6 +248,8 @@ export type AuditEvent = {
   result: "allowed" | "denied" | "failed" | "succeeded";
   targetIds: string[];
 };
+
+export type AuditPage = { events: AuditEvent[]; next: AuditEventId | null };
 
 export type AuthorizedEmployee = Pick<OrganizationEmployee, "createdAt" | "id" | "updatedAt"> &
   Partial<Omit<OrganizationEmployee, "createdAt" | "id" | "updatedAt">> & {

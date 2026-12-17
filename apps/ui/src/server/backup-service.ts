@@ -10,6 +10,7 @@ import type {
   PermissionGrant,
   ResourcePolicyKind,
 } from "@org-tools/types";
+import { audienceIsWithin } from "@org-tools/types/security";
 import { argon2id, hash } from "argon2";
 import type { Pool, PoolClient } from "pg";
 import { parseOrgToolsUiState } from "@/lib/org-file";
@@ -316,23 +317,6 @@ const asUuid = (value: unknown): string => {
 
 const assertUnique = (values: readonly string[]): void => {
   if (new Set(values).size !== values.length) throw new Error("invalid_backup");
-};
-
-const audienceIsWithin = (
-  child: ReturnType<typeof parseAccessAudience>,
-  parent: ReturnType<typeof parseAccessAudience>,
-): boolean => {
-  if (parent.allAuthenticated) return true;
-  if (child.allAuthenticated) return false;
-  return (
-    child.relations.every(
-      (relation) =>
-        parent.relations.includes(relation) ||
-        (relation === "managedDirect" && parent.relations.includes("managedSubtree")),
-    ) &&
-    child.roleIds.every((roleId) => parent.roleIds.includes(roleId)) &&
-    child.userIds.every((accountId) => parent.userIds.includes(accountId))
-  );
 };
 
 const validRevision = (value: unknown): boolean => {
@@ -794,7 +778,7 @@ export class BackupService {
   ): Promise<Buffer> {
     if (
       !session.accountSummary.effectiveGrants.some(
-        (grant) => grant.permission === "backup.create",
+        (grant) => isValidPermissionGrant(grant) && grant.permission === "backup.create",
       ) &&
       session.role.systemKey !== "superAdmin"
     )
@@ -831,7 +815,7 @@ export class BackupService {
   ): Promise<void> {
     if (
       !session.accountSummary.effectiveGrants.some(
-        (grant) => grant.permission === "backup.restore",
+        (grant) => isValidPermissionGrant(grant) && grant.permission === "backup.restore",
       ) &&
       session.role.systemKey !== "superAdmin"
     )

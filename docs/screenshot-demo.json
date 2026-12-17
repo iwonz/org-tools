@@ -32,8 +32,8 @@
     "featured": false,
     "title": "Security audit",
     "file": "feature-administration-audit.png",
-    "description": "Review bounded audit events with action, result, timestamp, and correlation identifier.",
-    "capabilities": ["Audit log", "Search", "Pagination", "Correlation IDs"]
+    "description": "Review account activity by UTC day and filter by actor, action, date and result.",
+    "capabilities": ["Actor identity", "Day groups", "Filters", "Pagination", "Correlation IDs"]
   },
   {
     "id": "administration-access",
@@ -41,7 +41,7 @@
     "featured": false,
     "title": "Resource access policies",
     "file": "feature-access-policies.png",
-    "description": "Restrict fields, Tags, Units, Staffing Slots, and Views by role, account, or managed relationship.",
+    "description": "Search within a resource category and compare read and write access by role, scope and account.",
     "capabilities": ["Read ACL", "Write ACL", "Inherited boundaries", "Restrictive Tags"]
   },
   {
@@ -50,7 +50,7 @@
     "featured": true,
     "title": "Dark theme dialog",
     "file": "demo-theme.png",
-    "description": "Use the expanded sidebar footer, ordered as profile, theme, and language, to choose Light, Dark, or System appearance.",
+    "description": "Choose Light, Dark, or System appearance from the sidebar footer.",
     "capabilities": ["Dark theme", "Footer order", "System option", "Expanded sidebar"]
   },
   {

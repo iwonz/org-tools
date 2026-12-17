@@ -696,7 +696,7 @@ async function expectSidebarActions(page: Page) {
   const accountMenu = page.locator('[data-demo-id="account-menu"]');
   await expect(accountMenu).toHaveCSS("border-width", "0px");
   await expect(accountMenu).toHaveCSS("height", "64px");
-  await expect(page.locator('[data-demo-id="workspace-search"]')).toBeVisible();
+  await expect(page.locator('[data-demo-id="workspace-search"]')).toHaveCount(0);
   await accountMenu.hover();
   expect(
     await accountMenu.evaluate((element) => window.getComputedStyle(element).boxShadow),
@@ -927,38 +927,20 @@ test("@core @regression @employees @units @editor opens a blank state with all p
   await assertLocalRequests();
 });
 
-test("@regression @localization @access searches permitted workspace sections with the keyboard", async ({
+test("@regression @localization @access navigates directly and keeps record search", async ({
   page,
 }) => {
   await openBlankState(page);
-  const trigger = page.locator('[data-demo-id="workspace-search"]');
-  const dialog = page.getByRole("dialog", { name: "Search workspace" });
-  const field = dialog.getByRole("combobox");
-  await trigger.click();
-  await expect(field).toBeFocused();
-  await expect(dialog.getByRole("option")).toHaveText([...productTabs]);
-  await field.fill("Administration");
-  await expect(dialog.getByRole("status")).toHaveText("No matching sections.");
-  await field.press("Escape");
-  await expect(trigger).toBeFocused();
-  await page.keyboard.press("Control+k");
-  await expect(field).toHaveValue("");
-  await field.press("ArrowDown");
-  await expect(dialog.getByRole("option", { selected: true })).toHaveText("Units");
-  await field.press("Enter");
-  await expect(page.locator('[data-demo-id="app-title"]')).toHaveText("Units");
-  await page.keyboard.press("Meta+k");
-  await field.fill("cale");
-  await field.press("Enter");
-  await expect(page.locator('[data-demo-id="app-title"]')).toHaveText("Calendar");
-  await page.locator('[data-demo-id="theme-toggle"]').click();
-  await page.keyboard.press("Control+k");
-  await expect(dialog).toHaveCount(0);
-  await page.keyboard.press("Escape");
+  for (const shortcut of ["Control+k", "Meta+k"]) {
+    await page.keyboard.press(shortcut);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  }
   await replaceWithSyntheticState(page);
   await page.locator('[data-demo-id="tab-employees"]').click();
-  await page.locator('[data-demo-id="employees-search"]').getByRole("searchbox").press("Control+k");
-  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText("Workspace", { exact: true })).toHaveCount(0);
+  await expect(
+    page.locator('[data-demo-id="employees-search"]').getByRole("searchbox"),
+  ).toBeVisible();
 });
 
 test("@regression @localization keeps interaction cues accessible with reduced motion", async ({
@@ -1145,7 +1127,7 @@ test("@regression @localization contains the collapsible sidebar at narrow and d
     expect(expandedToggleBox).not.toBeNull();
     expect(expandedToggleGeometry).toEqual(await getSidebarControlGeometry(compactNavigationItem));
     await expect(sidebar.getByText("Org Tools", { exact: true })).toBeVisible();
-    await expect(sidebarToggle).toHaveText("Collapse sidebar");
+    await expect(sidebarToggle).toHaveText("Collapse");
     expect(expandedToggleBox?.x ?? 0).toBeCloseTo((expandedHeaderBox?.x ?? 0) + 8, 1);
     const [expandedToggleIconBox, expandedNavigationIconBox] = await Promise.all([
       sidebarToggle.locator("svg").boundingBox(),

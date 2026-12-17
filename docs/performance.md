@@ -49,6 +49,11 @@ PostgreSQL indexes normalized account/Employee email, session digests and expiry
 action, and server-event order. Login rate buckets are updated atomically. Migrations use one
 advisory lock and never race application startup.
 
+Audit loads on demand. Each query returns at most 25 events and checks one additional row for
+pagination. The last event ID resolves to a timestamp and ID cursor in PostgreSQL. Date filters
+use a UTC interval. Free-text matching can scan history, so the client debounces typing, cancels
+superseded requests and supports narrowing searches by action, actor and date.
+
 ## Browser
 
 Employee and Unit catalogs retain derived maps, virtualized rows, bounded search values, and

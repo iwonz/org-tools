@@ -1,5 +1,6 @@
 import type {
   AccountUiState,
+  AuditPage,
   AuthorizedOrganizationProjection,
   OrganizationDocument,
 } from "@org-tools/types";
@@ -523,12 +524,9 @@ test("@core @regression @access enforces roles, scopes, ACL projections, and Adm
 
     for (const restrictedPage of [managerPage, employeePage, customPage]) {
       await expect(restrictedPage.getByRole("tab", { name: "Administration" })).toHaveCount(0);
-      const destinations = await restrictedPage
-        .locator('[data-demo-id="product-tabs-list"] [role="tab"]')
-        .evaluateAll((tabs) => tabs.map((tab) => tab.getAttribute("aria-label") ?? ""));
-      await restrictedPage.locator('[data-demo-id="workspace-search"]').click();
-      await expect(restrictedPage.getByRole("option")).toHaveText(destinations);
-      await restrictedPage.keyboard.press("Escape");
+      const history = await restrictedPage.request.get("/api/admin/audit");
+      expect(history.status()).toBe(404);
+      expect(await history.json()).toEqual({ error: { code: "resource_unavailable" } });
       await restrictedPage.locator('[data-demo-id="account-menu"]').click();
       await expect(restrictedPage.locator('[data-demo-id="account-administration"]')).toHaveCount(
         0,
@@ -540,6 +538,25 @@ test("@core @regression @access enforces roles, scopes, ACL projections, and Adm
       const bootstrapResponse = await restrictedPage.request.get("/api/session");
       expect(bootstrapResponse.ok()).toBe(true);
       const bootstrap = (await bootstrapResponse.json()) as Bootstrap;
+      const forbidden = await restrictedPage.request.post("/api/admin", {
+        headers: mutationHeaders(bootstrap.csrfToken),
+        data: { type: "role.create", name: "Unavailable", grants: [] },
+      });
+      for (const action of ["create", "restore"]) {
+        const response = await restrictedPage.request.post("/api/backup", {
+          headers: mutationHeaders(bootstrap.csrfToken),
+          data: {
+            action,
+            currentPassword: "",
+            passphrase: "",
+            ...(action === "restore" ? { fileBase64: "" } : {}),
+          },
+        });
+        expect(response.status()).toBe(404);
+        expect(await response.json()).toEqual({ error: { code: "resource_unavailable" } });
+      }
+      expect(forbidden.status()).toBe(404);
+      expect(await forbidden.json()).toEqual({ error: { code: "resource_unavailable" } });
       expect(bootstrap.projection.tags.some((tag) => tag.label === "Content")).toBe(false);
       expect(
         bootstrap.projection.employees.some((employee) => employee.firstName === "Riley"),
@@ -600,14 +617,16 @@ test("@core @regression @access enforces roles, scopes, ACL projections, and Adm
     ).toBe(false);
     expect(exportProjection).not.toHaveProperty("ui");
     expect(exportProjection).not.toHaveProperty("access");
-    const adminWithExportAudit = (await (await page.request.get("/api/admin")).json()) as {
-      audit: Array<{ action: string; actor_account_id: string; target_ids: string[] }>;
-    };
-    expect(adminWithExportAudit.audit).toContainEqual(
+    const historyResponse = await page.request.get(
+      "/api/admin/audit?action=editor.image_export.project_as",
+    );
+    expect(historyResponse.ok()).toBe(true);
+    const history = (await historyResponse.json()) as AuditPage;
+    expect(history.events).toContainEqual(
       expect.objectContaining({
         action: "editor.image_export.project_as",
-        actor_account_id: currentAdmin?.id,
-        target_ids: [employeeAccount?.id, "cccccccc-cccc-4ccc-8ccc-cccccccccccc"],
+        actorAccountId: currentAdmin?.id,
+        targetIds: [employeeAccount?.id, "cccccccc-cccc-4ccc-8ccc-cccccccccccc"],
       }),
     );
 
@@ -816,11 +835,88 @@ test("@core @regression @access enforces roles, scopes, ACL projections, and Adm
     expect(deniedMutation.status()).toBe(404);
     expect(await deniedMutation.json()).toEqual({ error: { code: "resource_unavailable" } });
 
+    await openAdministration(page);
+    const panel = page.locator('[data-demo-id="administration-tab"]');
+    await panel.getByRole("tab", { name: "Access", exact: true }).click();
+    const resourceSearch = panel.getByRole("searchbox", { name: "Search resources" });
+    await resourceSearch.fill("Phone");
+    await expect(panel.getByRole("heading", { name: "Phone", exact: true })).toBeVisible();
+    const write = panel.getByRole("checkbox", { name: "All authenticated users · Write" });
+    await write.uncheck();
+    await panel.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(write).toBeChecked();
+    await write.uncheck();
+    await panel.getByRole("checkbox", { name: "Own profile only · Write" }).check();
+    await panel.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(panel.getByText("Saved", { exact: true })).toBeVisible();
+    await panel.getByRole("button", { name: "Tags", exact: true }).click();
+    await resourceSearch.fill("Content");
+    await expect(
+      panel.getByRole("checkbox", { name: "Hide Employees with unreadable Tag" }),
+    ).toBeChecked();
+    await panel.getByRole("button", { name: "Employee fields", exact: true }).click();
+    await resourceSearch.fill("Phone");
+    await expect(panel.getByRole("checkbox", { name: "Own profile only · Write" })).toBeChecked();
+
+    await panel.getByRole("tab", { name: "Audit", exact: true }).click();
+    const auditSearch = panel.getByRole("searchbox", { name: "Search audit log" });
+    const rows = panel.locator("summary");
+    await expect(rows.first()).toBeVisible();
+    await panel.getByRole("combobox", { name: "Result", exact: true }).click();
+    await page.getByRole("option", { name: "Denied", exact: true }).click();
+    await expect(rows.first()).toContainText("Denied");
+    await auditSearch.fill("morgan.park@example.test");
+    await expect(rows.first()).toContainText("morgan.park@example.test");
+    await expect(rows.first()).toContainText("Denied");
+    await rows.first().click();
+    await expect(panel.getByText("Correlation ID", { exact: true }).first()).toBeVisible();
+    await auditSearch.fill("no-matching-event");
+    await expect(panel.getByText("No matching events")).toBeVisible();
+    await panel.getByRole("button", { name: "Reset", exact: true }).click();
+    await expect(auditSearch).toHaveValue("");
+    await expect(rows.first()).toBeVisible();
+    const filtered = await page.request.get("/api/admin/audit", {
+      params: {
+        actor: currentAdmin?.id ?? "",
+        result: "succeeded",
+        action: "policy.update",
+        q: "builtin:phone",
+      },
+    });
+    expect(filtered.ok()).toBe(true);
+    const { events } = (await filtered.json()) as AuditPage;
+    expect(events[0]).toMatchObject({
+      actorAccountId: currentAdmin?.id,
+      result: "succeeded",
+      targetIds: ["builtin:phone"],
+    });
+    expect((await page.request.get("/api/admin/audit?date=2026-02-31")).status()).toBe(400);
+    const first = (await (await page.request.get("/api/admin/audit")).json()) as AuditPage;
+    expect(first.events).toHaveLength(25);
+    expect(first.next).toBe(first.events.at(-1)?.id);
+    const second = (await (
+      await page.request.get("/api/admin/audit", { params: { before: first.next ?? "" } })
+    ).json()) as AuditPage;
+    expect(second.events.length).toBeGreaterThan(0);
+    const ids = new Set(first.events.map((e) => e.id));
+    expect(second.events.every((event) => !ids.has(event.id))).toBe(true);
+
     const accounts = await readAdmin(page);
     const customAccount = accounts.accounts.find(
       (account) => account.email === "morgan.park@example.test",
     );
     expect(customAccount).toBeTruthy();
+    await adminCommand(page, {
+      type: "role.update",
+      roleId: customRole?.id,
+      name: "Directory Reader",
+      grants: [],
+    });
+    const restricted = (await (await customPage.request.get("/api/session")).json()) as Bootstrap;
+    expect(restricted.projection.views).toEqual([]);
+    expect(restricted.projection.employees.map((employee) => employee.id)).toEqual([
+      "10000000-0000-4000-8000-000000000003",
+    ]);
     await adminCommand(page, {
       accountId: customAccount?.id ?? "",
       type: "user.sessions.revoke",

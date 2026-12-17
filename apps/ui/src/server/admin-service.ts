@@ -8,8 +8,9 @@ import type {
   RoleId,
   StoredResourcePolicy,
 } from "@org-tools/types";
-import { PERMISSIONS } from "@org-tools/types/security";
+import { audienceIsWithin, PERMISSIONS } from "@org-tools/types/security";
 import type { Pool, PoolClient } from "pg";
+import { readAuditPage } from "@/server/audit-query";
 import {
   createTemporaryPassword,
   hashPassword,
@@ -217,20 +218,6 @@ const validateGrants = (grants: readonly PermissionGrant[]): void => {
 const validateAudience = (audience: AccessAudience): AccessAudience =>
   parseAccessAudience(audience);
 
-const audienceIsWithin = (child: AccessAudience, parent: AccessAudience): boolean => {
-  if (parent.allAuthenticated) return true;
-  if (child.allAuthenticated) return false;
-  return (
-    child.relations.every(
-      (relation) =>
-        parent.relations.includes(relation) ||
-        (relation === "managedDirect" && parent.relations.includes("managedSubtree")),
-    ) &&
-    child.roleIds.every((roleId) => parent.roleIds.includes(roleId)) &&
-    child.userIds.every((userId) => parent.userIds.includes(userId))
-  );
-};
-
 const authenticatedAudience = (): AccessAudience => ({
   allAuthenticated: true,
   relations: [],
@@ -394,10 +381,15 @@ const assertLastSuperAdmin = async (
 export class AdminService {
   constructor(private readonly pool: Pool = getDatabasePool()) {}
 
+  async audit(session: AuthenticatedSession, params: URLSearchParams) {
+    assertSuperAdmin(session);
+    return readAuditPage(this.pool, params);
+  }
+
   async read(session: AuthenticatedSession) {
     assertSuperAdmin(session);
     const snapshot = await new OrganizationRepository(this.pool).read();
-    const [accounts, roles, policies, audit, employees] = await Promise.all([
+    const [accounts, roles, policies, employees] = await Promise.all([
       this.pool.query(
         `SELECT a.id::text, a.email, a.employee_id::text, a.role_id::text, a.must_change_password,
                 a.password_hash IS NOT NULL AS "hasPassword", a.status, a.created_at, a.updated_at,
@@ -420,18 +412,12 @@ export class AdminService {
          FROM resource_policies ORDER BY resource_kind, resource_id`,
       ),
       this.pool.query(
-        `SELECT id::text, actor_account_id::text, action, target_ids, result,
-                correlation_id::text, created_at
-         FROM audit_events ORDER BY created_at DESC, id DESC LIMIT 200`,
-      ),
-      this.pool.query(
         `SELECT employee_id::text AS id, normalized_email
          FROM employee_identities ORDER BY normalized_email NULLS LAST, employee_id`,
       ),
     ]);
     return {
       accounts: accounts.rows,
-      audit: audit.rows,
       enrollment: await readEnrollment(this.pool),
       employees: employees.rows.map((identity) => {
         const employee = snapshot.organization.employees.find(
@@ -488,12 +474,16 @@ export class AdminService {
               id: unit.id,
               kind: "unit",
               label: unit.name,
+              parentId: unit.parentId,
+              viewId: view.id,
             },
             ...unit.staffingSlots.map((slot) => ({
               defaultAudience: "authenticated",
               id: slot.id,
               kind: "staffingSlot",
-              label: slot.name ?? "Staffing slot",
+              label: slot.name ?? "",
+              parentId: unit.id,
+              viewId: view.id,
             })),
           ]),
         ]),
@@ -514,6 +504,7 @@ export class AdminService {
     return withDatabaseTransaction(async (client) => {
       await assertActiveSession(client, session.account.id, session.sessionId);
       let temporaryPassword: string | undefined;
+      let createdRoleId: string | undefined;
       if (
         command.type === "provider.save" ||
         command.type === "provider.delete" ||
@@ -691,6 +682,7 @@ export class AdminService {
         validateGrants(command.grants);
         if (!command.name.trim()) throw new SyntaxError();
         const roleId = randomUUID();
+        createdRoleId = roleId;
         await client.query("INSERT INTO roles (id, name, system_key) VALUES ($1, $2, NULL)", [
           roleId,
           command.name.trim(),
@@ -806,8 +798,8 @@ export class AdminService {
                 ? command.roleId
                 : "resourceId" in command
                   ? command.resourceId
-                  : "",
-          ].filter(Boolean),
+                  : createdRoleId,
+          ].filter((id): id is string => Boolean(id)),
         });
       }
       await touchSecurity(client);

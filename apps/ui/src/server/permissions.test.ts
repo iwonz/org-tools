@@ -1,4 +1,5 @@
 import type { OrganizationDocument, Role } from "@org-tools/types";
+import { PERMISSIONS } from "@org-tools/types/security";
 import { describe, expect, it } from "vitest";
 
 import { createBlankOrgToolsState } from "@/lib/org-file";
@@ -18,6 +19,55 @@ const managerRole: Role = {
 };
 
 describe("permission evaluation", () => {
+  it.each(PERMISSIONS)("isolates %s across role and account grants", (permission) => {
+    const organization = createBlankOrgToolsState().organization;
+    const grant = { permission, scope: "all" as const };
+    for (const direct of [true, false]) {
+      const access = buildEffectiveAccess({
+        organization,
+        employeeId: null,
+        role: { ...managerRole, systemKey: null, grants: direct ? [] : [grant] },
+        directGrants: direct ? [grant] : [],
+      });
+      expect(access.isSuperAdmin).toBe(false);
+      const permitted = PERMISSIONS.filter((key) => hasPermission(access, key));
+      expect(permitted).toEqual(permission === "editorImageExport.exportAs" ? [] : [permission]);
+    }
+  });
+
+  it("combines role and direct grants without promoting self access or invalid scopes", () => {
+    const organization = createBlankOrgToolsState().organization;
+    const employeeId = "20000000-0000-4000-8000-000000000001";
+    const access = buildEffectiveAccess({
+      organization,
+      employeeId,
+      role: {
+        ...managerRole,
+        systemKey: null,
+        grants: [{ permission: "employee.read", scope: "all" }],
+      },
+      directGrants: [
+        { permission: "employee.read", scope: "all" },
+        { permission: "employee.update", scope: "self" },
+        { permission: "backup.restore", scope: "self" },
+      ],
+    });
+    expect(access.grants).toHaveLength(2);
+    expect(hasPermission(access, "employee.read")).toBe(true);
+    expect(
+      hasPermission(access, "employee.update", { employeeId, selfEmployeeId: employeeId }),
+    ).toBe(true);
+    expect(
+      hasPermission(access, "employee.update", {
+        employeeId: "20000000-0000-4000-8000-000000000002",
+        selfEmployeeId: employeeId,
+      }),
+    ).toBe(false);
+    expect(
+      hasPermission(access, "backup.restore", { employeeId, selfEmployeeId: employeeId }),
+    ).toBe(false);
+  });
+
   it("restricts global permission scopes", () => {
     expect(allowedPermissionScopes("backup.restore")).toEqual(["all"]);
     expect(allowedPermissionScopes("calendar.read")).toEqual(["all"]);
@@ -95,7 +145,7 @@ describe("permission evaluation", () => {
       },
     ];
     const access = buildEffectiveAccess({
-      directGrants: [],
+      directGrants: [{ permission: "unit.update", scope: "managedDirect" }],
       employeeId,
       organization: state.organization as OrganizationDocument,
       role: managerRole,
@@ -103,6 +153,8 @@ describe("permission evaluation", () => {
     expect(access.managedDirectUnitIds).toEqual([rootId]);
     expect(access.managedSubtreeUnitIds).toEqual([rootId, childId]);
     expect(hasPermission(access, "employee.update", { unitId: childId })).toBe(true);
+    expect(hasPermission(access, "unit.update", { unitId: rootId })).toBe(true);
+    expect(hasPermission(access, "unit.update", { unitId: childId })).toBe(false);
   });
 
   it("does not elevate a Manager without a managed Unit", () => {

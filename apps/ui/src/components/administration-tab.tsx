@@ -1,22 +1,14 @@
 "use client";
 
-import type {
-  AccessAudience,
-  EnrollmentSettings,
-  Permission,
-  PermissionGrant,
-  PermissionScope,
-  ResourcePolicyKind,
-} from "@org-tools/types";
+import type { Permission, PermissionGrant, PermissionScope } from "@org-tools/types";
 import { ASSIGNABLE_PERMISSIONS, PERMISSION_SCOPES } from "@org-tools/types/security";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   HiOutlineArchiveBoxArrowDown,
   HiOutlineArrowPath,
   HiOutlineClipboardDocumentList,
   HiOutlineIdentification,
   HiOutlineKey,
-  HiOutlineMagnifyingGlass,
   HiOutlinePencilSquare,
   HiOutlinePlus,
   HiOutlineShieldCheck,
@@ -24,12 +16,14 @@ import {
   HiOutlineUsers,
   HiOutlineXMark,
 } from "react-icons/hi2";
+import { AccessEditor } from "@/components/access-editor";
+import type { AdminAccount, AdminData, AdminRole } from "@/components/admin-data";
+import { AuditLog } from "@/components/audit-log";
 import { useAuth } from "@/components/auth-context";
 import { BackupRestorePanel } from "@/components/backup-restore-panel";
 import { EnrollmentPanel } from "@/components/enrollment-panel";
 import { useAppLocale } from "@/components/locale-provider";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -41,70 +35,7 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PERMISSION_LABEL_KEYS, PERMISSION_SCOPE_LABEL_KEYS } from "@/i18n/security-labels";
-import { useAppFormatter, useUiText } from "@/i18n/use-ui-text";
-
-type AdminAccount = {
-  hasPassword: boolean;
-  direct_grants: PermissionGrant[];
-  email: string;
-  employee_id: string | null;
-  id: string;
-  must_change_password: boolean;
-  role_id: string;
-  status: "active" | "disabled";
-};
-
-type AdminRole = {
-  account_count: number;
-  grants: PermissionGrant[];
-  id: string;
-  name: string;
-  system_key: "employee" | "manager" | "superAdmin" | null;
-};
-
-type AdminPolicy = {
-  hide_employees_when_unread: boolean;
-  read_audience: AccessAudience;
-  resource_id: string;
-  resource_kind: ResourcePolicyKind;
-  write_audience: AccessAudience;
-};
-
-type AdminResource = {
-  defaultAudience: "authenticated" | "closed";
-  id: string;
-  kind: ResourcePolicyKind;
-  label: string;
-};
-
-type AdminData = {
-  enrollment: EnrollmentSettings;
-  accounts: AdminAccount[];
-  audit: Array<{
-    action: string;
-    actor_account_id: string | null;
-    correlation_id: string;
-    created_at: string;
-    id: string;
-    result: string;
-  }>;
-  employees: Array<{ id: string; label: string; normalized_email: string | null }>;
-  policies: AdminPolicy[];
-  resources: AdminResource[];
-  roles: AdminRole[];
-};
-
-const emptyAudience = (): AccessAudience => ({
-  allAuthenticated: false,
-  relations: [],
-  roleIds: [],
-  userIds: [],
-});
-
-const defaultAudience = (resource: AdminResource): AccessAudience =>
-  resource.defaultAudience === "authenticated"
-    ? { ...emptyAudience(), allAuthenticated: true }
-    : emptyAudience();
+import { useUiText } from "@/i18n/use-ui-text";
 
 function GrantEditor({
   disabled = false,
@@ -484,198 +415,10 @@ function RoleEditor({
   );
 }
 
-function AudienceEditor({
-  audience,
-  accounts,
-  label,
-  onChange,
-  roles,
-}: {
-  accounts: AdminAccount[];
-  audience: AccessAudience;
-  label: string;
-  onChange: (audience: AccessAudience) => void;
-  roles: AdminRole[];
-}) {
-  const t = useUiText();
-  const identifierPrefix = label.replaceAll(/[^A-Za-z0-9]/gu, "-").toLocaleLowerCase();
-  const toggle = <T extends string>(values: T[], value: T): T[] =>
-    values.includes(value) ? values.filter((item) => item !== value) : [...values, value];
-  return (
-    <fieldset className="grid gap-2 rounded-md border border-border p-3">
-      <legend className="px-1 text-sm font-medium">{label}</legend>
-      <label className="flex items-center gap-2 text-sm" htmlFor={`${identifierPrefix}-all`}>
-        <Checkbox
-          checked={audience.allAuthenticated}
-          id={`${identifierPrefix}-all`}
-          onCheckedChange={(checked) =>
-            onChange({ ...audience, allAuthenticated: checked === true })
-          }
-        />
-        {t("All authenticated users")}
-      </label>
-      <div className="grid gap-2 sm:grid-cols-2">
-        {(["self", "managedDirect", "managedSubtree"] as const).map((relation) => (
-          <label
-            className="flex items-center gap-2 text-sm"
-            htmlFor={`${identifierPrefix}-${relation}`}
-            key={relation}
-          >
-            <Checkbox
-              checked={audience.relations.includes(relation)}
-              id={`${identifierPrefix}-${relation}`}
-              onCheckedChange={() =>
-                onChange({ ...audience, relations: toggle(audience.relations, relation) })
-              }
-            />
-            {t(PERMISSION_SCOPE_LABEL_KEYS[relation])}
-          </label>
-        ))}
-        {roles
-          .filter((role) => role.system_key !== "superAdmin")
-          .map((role) => (
-            <label
-              className="flex items-center gap-2 text-sm"
-              htmlFor={`${identifierPrefix}-role-${role.id}`}
-              key={role.id}
-            >
-              <Checkbox
-                checked={audience.roleIds.includes(role.id)}
-                id={`${identifierPrefix}-role-${role.id}`}
-                onCheckedChange={() =>
-                  onChange({ ...audience, roleIds: toggle(audience.roleIds, role.id) })
-                }
-              />
-              {role.name}
-            </label>
-          ))}
-        {accounts.map((account) => (
-          <label
-            className="flex items-center gap-2 text-sm"
-            htmlFor={`${identifierPrefix}-account-${account.id}`}
-            key={account.id}
-          >
-            <Checkbox
-              checked={audience.userIds.includes(account.id)}
-              id={`${identifierPrefix}-account-${account.id}`}
-              onCheckedChange={() =>
-                onChange({ ...audience, userIds: toggle(audience.userIds, account.id) })
-              }
-            />
-            {account.email}
-          </label>
-        ))}
-      </div>
-    </fieldset>
-  );
-}
-
-function AccessEditor({
-  data,
-  command,
-}: {
-  command: (value: object) => Promise<{ temporaryPassword?: string } | null>;
-  data: AdminData;
-}) {
-  const t = useUiText();
-  const keyForResource = (candidate: AdminResource) => `${candidate.kind}:${candidate.id}`;
-  const [resourceKey, setResourceKey] = useState(
-    data.resources[0] ? keyForResource(data.resources[0]) : "",
-  );
-  const resource =
-    data.resources.find((candidate) => keyForResource(candidate) === resourceKey) ??
-    data.resources[0];
-  const stored = resource
-    ? data.policies.find(
-        (policy) => policy.resource_id === resource.id && policy.resource_kind === resource.kind,
-      )
-    : undefined;
-  const [read, setRead] = useState<AccessAudience>(
-    resource ? (stored?.read_audience ?? defaultAudience(resource)) : emptyAudience(),
-  );
-  const [write, setWrite] = useState<AccessAudience>(
-    resource ? (stored?.write_audience ?? defaultAudience(resource)) : emptyAudience(),
-  );
-  const [restrictive, setRestrictive] = useState(stored?.hide_employees_when_unread ?? false);
-  useEffect(() => {
-    if (!resource) return;
-    const policy = data.policies.find(
-      (candidate) =>
-        candidate.resource_id === resource.id && candidate.resource_kind === resource.kind,
-    );
-    setRead(policy?.read_audience ?? defaultAudience(resource));
-    setWrite(policy?.write_audience ?? defaultAudience(resource));
-    setRestrictive(policy?.hide_employees_when_unread ?? false);
-  }, [data.policies, resource]);
-  if (!resource) return <p className="text-sm text-muted-foreground">{t("No resources")}</p>;
-  return (
-    <div className="grid gap-4">
-      <div className="grid gap-1.5">
-        <Label>{t("Resource")}</Label>
-        <Select onValueChange={setResourceKey} value={keyForResource(resource)}>
-          <SelectTrigger>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {data.resources.map((candidate) => (
-              <SelectItem key={keyForResource(candidate)} value={keyForResource(candidate)}>
-                {candidate.kind} · {candidate.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-      <div className="grid gap-3 lg:grid-cols-2">
-        <AudienceEditor
-          accounts={data.accounts}
-          audience={read}
-          label={t("Read audience")}
-          onChange={setRead}
-          roles={data.roles}
-        />
-        <AudienceEditor
-          accounts={data.accounts}
-          audience={write}
-          label={t("Write audience")}
-          onChange={setWrite}
-          roles={data.roles}
-        />
-      </div>
-      {resource.kind === "tag" && (
-        <label className="flex items-center gap-2 text-sm" htmlFor="admin-restrictive-tag">
-          <Checkbox
-            checked={restrictive}
-            id="admin-restrictive-tag"
-            onCheckedChange={(checked) => setRestrictive(checked === true)}
-          />
-          {t("Hide Employees with unreadable Tag")}
-        </label>
-      )}
-      <Button
-        className="w-fit"
-        onClick={() =>
-          void command({
-            hideEmployeesWhenUnread: restrictive,
-            read,
-            resourceId: resource.id,
-            resourceKind: resource.kind,
-            type: "policy.update",
-            write,
-          })
-        }
-        type="button"
-      >
-        {t("Save")}
-      </Button>
-    </div>
-  );
-}
-
 export function AdministrationTab() {
   const { locale } = useAppLocale();
   const auth = useAuth();
   const t = useUiText();
-  const format = useAppFormatter();
   const [data, setData] = useState<AdminData | null>(null);
   const [error, setError] = useState(false);
   const [commandError, setCommandError] = useState(false);
@@ -684,8 +427,6 @@ export function AdministrationTab() {
   const [employeeId, setEmployeeId] = useState("none");
   const [roleId, setRoleId] = useState("");
   const [temporaryPassword, setTemporaryPassword] = useState<string | null>(null);
-  const [auditQuery, setAuditQuery] = useState("");
-  const [auditPage, setAuditPage] = useState(0);
 
   const load = useCallback(async () => {
     try {
@@ -736,19 +477,6 @@ export function AdministrationTab() {
     [auth.csrfToken, load],
   );
 
-  const filteredAudit = useMemo(() => {
-    if (!data) return [];
-    const query = auditQuery.trim().toLocaleLowerCase();
-    return query
-      ? data.audit.filter((event) =>
-          `${event.action} ${event.result} ${event.correlation_id}`
-            .toLocaleLowerCase()
-            .includes(query),
-        )
-      : data.audit;
-  }, [auditQuery, data]);
-  const pageSize = 50;
-  const auditEvents = filteredAudit.slice(auditPage * pageSize, (auditPage + 1) * pageSize);
   const selectedRole = data?.roles.find((role) => role.id === roleId);
   const linkedEmployeeIds = new Set(
     data?.accounts.flatMap((account) => (account.employee_id ? [account.employee_id] : [])) ?? [],
@@ -917,68 +645,11 @@ export function AdministrationTab() {
             <RoleEditor command={command} key={role.id} role={role} />
           ))}
         </TabsContent>
-        <TabsContent className="mt-5 rounded-xl border border-border bg-card p-4" value="access">
-          <AccessEditor command={command} data={data} />
+        <TabsContent className="mt-5" value="access">
+          <AccessEditor command={command} data={data} busy={busy} />
         </TabsContent>
-        <TabsContent className="mt-5 grid gap-3" value="audit">
-          <div className="relative max-w-md">
-            <HiOutlineMagnifyingGlass className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              aria-label={t("Search audit log")}
-              className="ps-9"
-              onChange={(event) => {
-                setAuditQuery(event.target.value);
-                setAuditPage(0);
-              }}
-              placeholder={t("Search audit log")}
-              value={auditQuery}
-            />
-          </div>
-          <div className="overflow-x-auto rounded-xl border border-border bg-card">
-            <table className="w-full text-sm">
-              <thead className="bg-muted/60 text-left">
-                <tr>
-                  <th className="p-3">{t("Time")}</th>
-                  <th className="p-3">{t("Action")}</th>
-                  <th className="p-3">{t("Result")}</th>
-                  <th className="p-3">{t("Correlation ID")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {auditEvents.map((event) => (
-                  <tr className="border-t border-border" key={event.id}>
-                    <td className="whitespace-nowrap p-3">
-                      {format.dateTime(new Date(event.created_at), {
-                        dateStyle: "medium",
-                        timeStyle: "medium",
-                      })}
-                    </td>
-                    <td className="p-3">{event.action}</td>
-                    <td className="p-3">{event.result}</td>
-                    <td className="p-3 font-mono text-xs">{event.correlation_id}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <div className="flex items-center justify-end gap-2">
-            <Button
-              disabled={auditPage === 0}
-              onClick={() => setAuditPage((value) => value - 1)}
-              size="sm"
-              variant="secondary"
-            >
-              {t("Previous")}
-            </Button>
-            <Button
-              disabled={(auditPage + 1) * pageSize >= filteredAudit.length}
-              onClick={() => setAuditPage((value) => value + 1)}
-              size="sm"
-              variant="secondary"
-            >
-              {t("Next")}
-            </Button>
-          </div>
+        <TabsContent className="mt-5" value="audit">
+          <AuditLog data={data} />
         </TabsContent>
         <TabsContent className="mt-5" value="backup">
           <BackupRestorePanel />

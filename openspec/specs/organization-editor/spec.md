@@ -1215,8 +1215,8 @@ empty query SHALL render no explanatory result surface.
 
 #### Scenario: Sidebar application shell
 - **WHEN** the product shell renders in light or dark theme
-- **THEN** the expanded 240 px sidebar shows the product name, account, search, authorized destinations and footer controls
-- **AND** outside Editor one 64 px header contains location, localized title and permitted contextual actions
+- **THEN** the expanded 240 px sidebar shows the product name, account, authorized destinations and footer controls
+- **AND** outside Editor one 64 px header contains a localized title and permitted contextual actions
 
 #### Scenario: Narrow application shell
 - **WHEN** the viewport is narrower than 1024 px

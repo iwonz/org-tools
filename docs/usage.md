@@ -47,10 +47,8 @@ methods or change your password. Super Administrators can also open Administrati
 footer to switch theme or language, or collapse the desktop sidebar. New accounts start with labels
 on desktop. A narrow window always uses the icon rail.
 
-Choose **Search** or press **Ctrl+K** (**⌘K** on Mac) to find an available section by its translated
-name. Use ↑ and ↓ to highlight a result, Enter to switch, or Escape to cancel. This local shortcut
-leaves text entry and dialogs alone. Results include only the Employees, Units, Editor, Calendar and
-Data Download destinations you can open. Use the search inside a section to find records.
+Choose an available workflow directly from the sidebar. **Collapse** switches to icons.
+Use the search inside a section to find records.
 The server also checks access on each request.
 
 Editor uses the full height of the workspace. The dotted background moves with the viewport.
@@ -148,6 +146,16 @@ are removed. The effective preview combines the selected role and direct grants.
 
 ### Access
 
+Choose **Employee fields**, **Tags**, **Units**, **Staffing slots** or **Views**. Search within
+the selected category. Unit and slot entries include their View and parent when present.
+A shield marks a saved policy. Selecting a resource shows its own rules or its inherited defaults.
+
+Use the **Read** and **Write** columns. Clear **All authenticated users** to choose individual
+roles, relationships or accounts. Removing read access also clears incompatible write choices.
+Muted checkmarks show access covered by a broader choice. The parent limits the available choices. Empty columns reserve access for Super Administrators.
+Choose **Save** or **Cancel** before switching resources. A rejected save leaves stored access
+unchanged. When tightening a parent, narrow any broader child policies first.
+
 Read and write audiences can include every authenticated account, explicit roles, explicit users,
 or self/managed relationships. Policies cover built-in and custom Employee fields, Tags, Units,
 staffing slots, and Views. Unit descendants inherit their parent boundary and may only narrow it.
@@ -160,11 +168,19 @@ Employee remains visible, with restricted values removed.
 
 ### Audit
 
-Audit shows authentication, denied requests, organization mutations, access changes, Backup, and
-Restore with time, result, actor, targets, and correlation ID. Search and bounded pages support
-investigation without exposing secrets or hidden field values.
+Events appear newest first in groups by UTC day. Combine the account, action, result and date
+filters. Search for an email address, action code, account ID, target ID or correlation ID.
+Open a row for its recorded identifiers. **Reset** returns to the newest events.
+
+An account shows its current name and email where available. For unsuccessful sign-ins the
+recorded account identifies the attempted login only. Events without a recorded account remain
+unattributed. Organization saves record the operation without a field-by-field history.
 
 ### Backup and Restore
+
+Treat Backup and Restore grants as privileged access to the whole installation. A Backup
+includes data outside an account's ordinary viewing policy. Grant these permissions only to
+trusted recovery operators.
 
 Enter the current administrator password and a passphrase of 15–128 Unicode code points to create
 an encrypted `.org-tools-backup`. It includes organization, account password hashes, roles, grants,

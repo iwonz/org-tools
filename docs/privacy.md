@@ -26,10 +26,14 @@ Authorization is enforced before serialization and again before mutation. UI vis
 convenience, not a security control. Unavailable fields and resources are omitted rather than
 replaced with `null`; guessed inaccessible IDs receive the same response as unknown IDs. Search,
 filters, counts, Calendar, labels, Download, and image export consume the same filtered projection.
-Server-side Template evaluation can use hidden inputs without returning them.
+A readable Template may intentionally render data derived from hidden inputs. Review its
+audience before granting access. Each result requires access to that Template for that Employee.
 
 Audit records actor, action, result, targets, time, and correlation ID. Passwords, setup/session/
 CSRF tokens, backup passphrases, and hidden values never enter audit or application logs.
+Only Super Administrators can query audit history. Actor labels use the current directory.
+Changing an account name or email changes that label. The event retains the original account ID.
+A failed login does not establish who attempted to use that account.
 
 Browser responses deny framing, suppress referrers and MIME sniffing, restrict browser capabilities,
 isolate opener/resource contexts, and allow scripts, styles, fonts, images, connections, and workers
