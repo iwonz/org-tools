@@ -62,8 +62,10 @@ describe("Compose application security", () => {
   it("keeps static CI independent of database and migration startup", async () => {
     const ci = await readFile(".github/workflows/ci.yml", "utf8");
     const job = serviceBlock(ci, "static");
-    expect(job).toContain("./bin/org-tools validate fast");
-    expect(job).toContain("./bin/org-tools run --no-deps pnpm security:audit");
+    expect(job).toContain("sh scripts/check-just.sh");
+    expect(job).toContain("run: just fast");
+    expect(job).toContain("run: just audit");
+    expect(job).not.toContain("just dev");
     expect(job).not.toContain("./bin/org-tools dev");
   });
 

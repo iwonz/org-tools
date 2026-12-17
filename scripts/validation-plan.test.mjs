@@ -114,7 +114,7 @@ describe("validation impact planner", () => {
     expect(plan).toMatchObject({ build: true, full: false, runtime: true });
   });
 
-  it.each([".github/workflows/ci.yml", "bin/org-tools"])(
+  it.each([".github/workflows/ci.yml", "bin/org-tools", "justfile", "scripts/check-just.sh"])(
     "selects Full Regression for %s",
     (path) => {
       const plan = createValidationPlan([path]);

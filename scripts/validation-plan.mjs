@@ -49,6 +49,8 @@ const isKnownDocumentation = (path) =>
   path.startsWith("openspec/");
 
 const isValidationInfrastructure = (path) =>
+  path === "justfile" ||
+  path === "scripts/check-just.sh" ||
   path === "bin/org-tools" ||
   path === ".github/workflows/ci.yml" ||
   path === ".github/workflows/full-regression.yml" ||

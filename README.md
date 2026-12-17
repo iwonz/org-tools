@@ -39,21 +39,25 @@ starts the same non-root application image with the same external bind paths.
 
 ## Development
 
+Install [just](https://github.com/casey/just#installation) alongside Docker and Git
+(`brew install just` on macOS). Run `just` for the full command list. Node.js and the
+package manager run inside Compose.
+
 ```sh
-./bin/org-tools env init
-./bin/org-tools dev -d
-./bin/org-tools run pnpm lint
-./bin/org-tools run pnpm typecheck
-./bin/org-tools run pnpm test:unit
-./bin/org-tools run pnpm architecture:check
-./bin/org-tools run pnpm hygiene:dead-code
-./bin/org-tools validate fast
-./bin/org-tools validate changed --base origin/main
+just init
+just dev -d
+just lint
+just typecheck
+just test
+just build
+just fast
+just changed
+just down
 ```
 
-Development uses Turbopack and reuses matching local images. Use `./bin/org-tools dev-build` to
-force an image build, `down` to stop or `dev-clean` to stop and remove disposable volumes.
-See [development and validation](docs/validation.md) for browser tools and the webpack fallback.
+Development uses Turbopack and reuses matching local images. Use `just dev-build` to force
+a rebuild or `just dev-clean` to stop and remove disposable volumes. See
+[development and validation](docs/validation.md) for isolated browser tests and webpack.
 
 `compose.dev.yaml` supplies hot reload and a toolbox container. Its application build cache and
 dependency tree use disposable project-scoped volumes, while toolbox production builds remain

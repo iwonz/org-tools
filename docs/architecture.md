@@ -156,6 +156,12 @@ limits. Restore leaves all providers disabled. JSON is validated, gzip compresse
 Restore validates a detached graph, takes an exclusive maintenance lock, writes an external
 encrypted recovery backup, replaces all data in one transaction, and revokes sessions.
 
+The root justfile exposes local development and validation commands. It passes arguments as
+quoted positional parameters to the launcher, which owns environment validation, credentials
+and cleanup. Static recipes use a toolbox without service dependencies. Browser tests and
+gallery capture use an isolated validation runtime. The delivery recipe runs the existing
+maintainer CLI on the host to keep GitHub credentials outside Compose.
+
 The launcher fingerprints the Docker recipe, Compose development settings, ignore rules, workspace
 manifests, lockfile and package manager configuration. App and migration share a development image.
 Migration reads only the current scripts and migrations from the checkout. The ordinary toolbox adds

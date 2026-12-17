@@ -5,7 +5,7 @@ The screenshot catalog is generated from the production application and declared
 current scenarios. Every scenario uses synthetic data, a fixed clock, local fonts, reduced motion,
 and no external requests.
 
-Generate reference files with `./bin/org-tools validate gallery` on ARM64. Both GitHub gallery
+Generate reference files with `just gallery` on ARM64. Both GitHub gallery
 jobs use the same Linux ARM64 rendering target. Chromium repaints entire tiles to keep rotated
 canvas edges consistent across captures. Keep the exact PNG comparison when investigating
 differences from another architecture.
@@ -14,8 +14,8 @@ The production server suite authenticates a synthetic Super Administrator and re
 through protected organization/UI endpoints before each workflow. Every page is monitored for
 unexpected console warnings and errors, uncaught page errors, failed application requests, and
 failing same-origin resources. Changed validation selects manifest modules and creates them once;
-the pass must leave committed PNGs unchanged. Exact IDs can be selected with
-`ORG_TOOLS_SCREENSHOT_IDS`. Run `./bin/org-tools validate gallery` for the Full two-pass check,
+the pass must leave committed PNGs unchanged. Select exact IDs with
+`just screenshots-ids editor-image-export`. Run `just gallery` for the Full two-pass check,
 inspect both themes and all six languages including Arabic RTL, and compare hashes. Before each
 capture, the harness waits for bundled fonts (including deferred editor fonts where used) and
 embedded images. It requires two consecutive pixel samples to match. An unstable frame fails with diagnostic samples instead of relying on a fixed

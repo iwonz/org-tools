@@ -5,7 +5,12 @@ commands and wall times without organization values or credentials.
 
 ## Development
 
-Run `./bin/org-tools env init` once, then `./bin/org-tools dev -d`. The launcher builds missing
+Install [just](https://github.com/casey/just#installation) alongside Docker and Git. CI tests
+the recipes with just 1.59.0. Run `just` or `just --list` to discover commands before setup.
+The underlying `./bin/org-tools` launcher remains available without just. No development
+recipe requires a host JavaScript package manager.
+
+Run `just init` once, then `just dev -d`. The launcher builds missing
 images from a content key and reuses them on subsequent launches. Application source is mounted
 for hot reload. A change to a dependency input triggers an image build on the next launch.
 CI restores the Next compiler cache before Compose mounts development output. This lets the runner
@@ -19,22 +24,30 @@ digest per image. A missing image on both sources fails the job before service s
 Update the multi-platform digest alongside each new Alpine or PostgreSQL tag in Compose and
 the launcher scripts. Buildx uses `mirror.gcr.io` for BuildKit and the release SBOM scanner.
 These public pulls require no Docker Hub credentials. The publisher authenticates separately to GHCR.
-Run `./bin/org-tools-dev-check` to wait for the initial compilation and verify the UI in Chromium.
+Run `just dev-check` to wait for initial compilation and verify the UI in Chromium.
 
-| Docker and Git entry point | Optional pnpm shortcut | Effect |
-| --- | --- | --- |
-| `./bin/org-tools dev` | `pnpm dev` | Start development with Turbopack |
-| `ORG_TOOLS_COMPILER=webpack ./bin/org-tools dev` | `pnpm dev:webpack` | Start with webpack for diagnostics |
-| `./bin/org-tools dev-build` | `pnpm dev:build` | Run the image builds even if the tags exist |
-| `./bin/org-tools down` | `pnpm dev:stop` | Stop the stack and keep disposable volumes |
-| `./bin/org-tools dev-clean` | `pnpm dev:clean` | Stop and discard this project's dependency and Next volumes |
+| Command | Effect |
+| --- | --- |
+| `just dev` or `just dev -d` | Start Turbopack in the foreground or detached |
+| `just dev-webpack` | Start the webpack fallback |
+| `just dev-build` | Rebuild the development images |
+| `just logs` | Follow service logs |
+| `just down` | Stop the stack and keep disposable volumes |
+| `just dev-clean` | Stop and discard this project's dependency and Next volumes |
+| `just format` | Write formatting changes |
+| `just lint` and `just typecheck` | Check source style and types |
+| `just test` | Run unit tests, optionally with a file filter |
+| `just architecture` and `just dead-code` | Check imports and unused dependencies |
+| `just audit` | Check locked dependencies for advisories |
+| `just build` or `just build-webpack` | Build the application with Turbopack or webpack |
+| `just public-check` | Build and scan production output |
+| `just spec list` and `just spec-validate` | Inspect active changes and validate OpenSpec |
+| `just plan` | Explain affected checks without running them |
 
 External database and Backup bind paths survive both stop commands. Host build output and shared
 Docker build caches are left intact. The normal toolbox includes Git. Browser checks and screenshot
-commands select the browser image on demand. Use `./bin/org-tools run --browser <command>` for
-a custom browser command or `./bin/org-tools run --no-deps <command>` for a static command. Build
-production with `./bin/org-tools run pnpm build`. The diagnostic fallback is
-`./bin/org-tools run pnpm --filter @org-tools/ui build:webpack`.
+commands select the browser image on demand. Static checks and builds use the toolbox without
+starting PostgreSQL. Recipe arguments are positional. Pass filters as a single quoted argument.
 
 ## Profiles
 
@@ -43,18 +56,18 @@ import graph, Knip, strict OpenSpec validation, `git diff --check`, and source p
 parallel:
 
 ```sh
-./bin/org-tools validate fast
+just fast
 ```
 
-Fast makes no registry request and starts no browser or database. The static CI job runs Fast and
-the separate dependency audit with Compose service dependencies disabled. Fast targets 15 seconds
+Fast makes no registry request and starts no browser or database. Static CI checks the justfile with
+`sh scripts/check-just.sh`, then runs `just fast` and `just audit` without service dependencies. Fast targets 15 seconds
 in a warm toolbox. Changed includes the audit when a package manifest or lockfile changes.
 
 **Changed** combines the merge-base diff with staged, unstaged, and untracked paths. It always runs
 Fast, explains every selected and skipped gate, then adds only owned evidence:
 
 ```sh
-./bin/org-tools validate changed --base origin/main
+just changed --base origin/main
 ```
 
 Maintainers can reproduce one planner class with `--path <repository-path>`; normal delivery omits
@@ -79,7 +92,7 @@ goal rather than a test timeout.
 **Full Regression** is the exhaustive profile:
 
 ```sh
-./bin/org-tools validate full
+just full
 ```
 
 It adds the complete browser catalog, the large Editor timing run, migration/restart,
@@ -88,6 +101,12 @@ Use it manually for validation-infrastructure work and releases. GitHub runs the
 night, on manual dispatch, and for `release-please--*` pull requests.
 
 ## Browser and performance evidence
+
+```sh
+just test-browser
+just test-browser-core
+just test-browser --grep 'preserves an arrow across'
+```
 
 Browser titles carry `@core`, `@regression`, optional `@performance`, and product-domain tags.
 Ordinary CI and Changed run selected Core domains. Full splits every Regression scenario exactly
@@ -110,18 +129,18 @@ JSON as a data-free artifact.
 Affected capture is one pass selected by manifest module or scenario ID:
 
 ```sh
-./bin/org-tools validate exec env ORG_TOOLS_SCREENSHOT_MODULES=editor pnpm screenshots:verify:affected
-./bin/org-tools validate exec env ORG_TOOLS_SCREENSHOT_IDS=editor-image-export pnpm screenshots:verify:affected
+just screenshots-modules editor
+just screenshots-ids editor-image-export
 ```
 
 Full gallery verification remains available independently:
 
 ```sh
-./bin/org-tools validate gallery
+just gallery
 ```
 
-The `validate exec` profile runs the supplied command in a toolbox against a fresh production
-stack and removes the temporary storage on exit. Use it for individual browser scenarios too.
+Use `just screenshots` to regenerate the gallery. Browser and screenshot recipes use the
+launcher's isolated validation stack and remove temporary storage on exit.
 Both CI gallery jobs use native Linux ARM64 Chromium for the reference PNGs. Bitmap rasterization
 can differ across CPU architectures even with the same browser version and bundled fonts.
 
@@ -131,7 +150,7 @@ changed frames; Full Regression reviews the complete gallery.
 
 ## Architecture gate
 
-`pnpm architecture:check` parses the production TypeScript graph with the installed compiler. It
+`just architecture` parses the production TypeScript graph with the installed compiler. It
 rejects cycles and reverse dependencies across shared types, `i18n`/`lib`, server, stores,
 components, and app/routes. API routes may use server, foundational logic, localization, and shared
 types; shared contracts cannot depend on application code. Knip separately owns dead files and

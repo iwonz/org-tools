@@ -10,7 +10,8 @@ logic, UI behavior, security, configuration, dependencies, tests, tooling or age
 exactly one matching change. If uncertain, use OpenSpec. Only editorial corrections in README.md,
 CONTRIBUTING.md or top-level docs Markdown that leave all contracts unchanged may use
 `--editorial`. This skips only the OpenSpec artifacts. If scope expands, create the matching
-change before continuing. Run OpenSpec as `pnpm spec -- <command>` to disable telemetry.
+change before continuing. Use `just spec <command>` to run the telemetry-free
+`pnpm spec -- <command>` wrapper inside Compose.
 
 ## Independent open source project
 
@@ -63,30 +64,24 @@ Read and update the relevant file: `docs/architecture.md`, `docs/privacy.md`,
 
 ## Commands
 
-Local development and validation run through Docker Compose; Docker and Git are the only host
-requirements.
+Prefer the root justfile for development and validation. Run `just` to list recipes.
+The underlying Docker Compose launcher remains available with only Docker and Git.
+Keep JavaScript dependencies and package manager commands inside the toolbox.
 
-- `./bin/org-tools env init` creates a protected `.env` and external storage directories.
-- `./bin/org-tools dev -d` starts PostgreSQL, migrations, app, and toolbox with hot reload.
-- `./bin/org-tools run <command>` runs a repository command in the toolbox.
-- `./bin/org-tools down` stops the stack without deleting external database data.
-- `./bin/org-tools reset-super-admin-password` runs the local interactive recovery command.
-- `./bin/org-tools docker-run` runs the supported raw Docker flow.
-- Validation commands are `pnpm format`, `pnpm lint`, `pnpm typecheck`, `pnpm test:unit`,
-  `pnpm architecture:check`, `pnpm hygiene:dead-code`, `pnpm security:audit`,
-  `./bin/org-tools-dev-check`, `pnpm build`, `pnpm test:browser`, `pnpm screenshots:generate`,
-  `pnpm public:check`, `pnpm spec:validate`, and `git diff --check` through the toolbox.
-- `pnpm validation:plan --base origin/main` explains affected validation without running it.
-- `./bin/org-tools validate fast` runs all inexpensive checks concurrently;
-  `./bin/org-tools validate changed --base origin/main` adds conservative affected runtime, browser,
-  build, screenshot, migration, audit, image, and publication feedback in an isolated temporary
-  PostgreSQL runtime. Fast is non-networked. `./bin/org-tools validate full` runs exhaustive browser,
-  performance, migration/restart, gallery, and image evidence for validation infrastructure and
-  releases.
-- `./bin/org-tools validate gallery` performs both complete 56-PNG passes and exact SHA-256
-  comparison against an isolated temporary PostgreSQL database.
+- Use `just init` once, then `just dev -d`, `just dev-check`, `just logs` and `just down`.
+- Use `just up`, `just migrate`, `just reset-super-admin-password` and `just docker-run`
+  only for the corresponding deployment tasks.
+- Static checks include `just format`, `just lint`, `just typecheck`, `just test`,
+  `just architecture`, `just dead-code`, `just audit` and `just spec-validate`.
+- `just build` builds production. `just public-check` builds and scans it.
+- `just plan` explains affected validation. `just fast` runs offline checks.
+  `just changed --base origin/main` adds affected evidence. `just full` includes exhaustive
+  browser, performance, migration, restart, gallery and image checks.
+- `just test-browser`, `just screenshots` and `just gallery` use temporary validation storage.
+  Never run fixture-resetting browser tests against a working development database.
+- When changing the justfile, run `sh scripts/check-just.sh` and test affected recipes.
 
-Build before `public:check`. Never commit `.env`, `apps/ui/next-env.d.ts`, `.next`, browser
+Never commit `.env`, `apps/ui/next-env.d.ts`, `.next`, browser
 reports, generated performance fixtures, database material, or backup material.
 
 ## Mandatory agent delivery
@@ -96,7 +91,7 @@ for prerequisites and recovery. Perform every step yourself within the user's au
 
 1. Fetch origin and inspect local status, branches and active changes. Resume matching work.
    Preserve other work and use an isolated checkout if needed. On clean main, run
-   `node scripts/agent-delivery.mjs start <name>` before editing. This fast-forwards main,
+   `just delivery start <name>` before editing. This fast-forwards main,
    verifies equality with origin/main, creates `change/<name>` and starts OpenSpec.
 2. Explore the affected code, current capability specs and project docs. Complete and read
    proposal, design, delta specs and tasks before implementation. Keep code, regression tests,
@@ -104,11 +99,11 @@ for prerequisites and recovery. Perform every step yourself within the user's au
 3. Run focused tests before archive. Ship runs Changed on the complete staged diff.
    Run local Full for validation infrastructure, release engineering or when the plan or user
    requires it. Review deltas and completed tasks.
-   Run `node scripts/agent-delivery.mjs archive` to sync, archive and strictly validate.
+   Run `just delivery archive` to sync, archive and strictly validate.
    Confirm no active changes. For editorial work pass `--editorial` to start and ship, skip archive.
 4. Stage only reviewed paths. Inspect the entire staged diff, assets, metadata and Git identities.
    Leave the branch at the synchronized base with the final changes staged. Run
-   `node scripts/agent-delivery.mjs ship "feat(scope): describe the change"` with an accurate
+   `just delivery ship "feat(scope): describe the change"` with an accurate
    Conventional Commit subject. Use fix for corrections and maintenance, fix(docs) for editorial
    patches and ! for breaking changes. Release Please owns SemVer, changelog and tags.
 5. The command validates the final tree, commits, integrates and pushes without force, removes

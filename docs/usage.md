@@ -226,6 +226,9 @@ supported transfer formats.
 
 ## Operations
 
+With [just](validation.md#development) installed, `just init`, `just up`, `just logs` and `just down`
+run the same launcher commands used here.
+
 `./bin/org-tools logs` follows service logs and `./bin/org-tools down` stops containers without
 deleting external data. Update `ORG_TOOLS_IMAGE` or pull the current tag, then run
 `./bin/org-tools up`; migrations complete before the app starts. If migration readiness fails, the

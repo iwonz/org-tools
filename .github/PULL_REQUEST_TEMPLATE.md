@@ -11,10 +11,10 @@ Describe the result and link the OpenSpec change or explain why the editorial ex
 
 ## Validation
 
-- [ ] `pnpm format && pnpm lint`
-- [ ] `pnpm typecheck && pnpm test:unit`
-- [ ] `pnpm dev:check && pnpm build && pnpm test:browser`
+- [ ] `just format && just lint`
+- [ ] `just typecheck && just test`
+- [ ] `just dev-check && just build && just test-browser`
 - [ ] PostgreSQL migration/restart and Backup/Restore checks
-- [ ] production image, bind storage, and `pnpm public:check`
-- [ ] `pnpm spec:validate && git diff --check`
+- [ ] production image, bind storage, and `just public-check`
+- [ ] `just spec-validate && git diff --check`
 - [ ] 56 PNGs generated twice, hashes compared, every frame inspected
