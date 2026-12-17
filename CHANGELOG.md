@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.3](https://github.com/iwonz/org-tools/compare/v2.0.2...v2.0.3) (2026-12-17)
+
+
+### Bug Fixes
+
+* **editor:** save new views before syncing their selection across tabs ([9df08a2](https://github.com/iwonz/org-tools/commit/9df08a2c24705d2a3c70de0081868804effd8dd4))
+
 ## [2.0.2](https://github.com/iwonz/org-tools/compare/v2.0.1...v2.0.2) (2026-12-17)
 
 
