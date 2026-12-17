@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.0](https://github.com/iwonz/org-tools/compare/v1.4.1...v1.5.0) (2026-12-17)
+
+
+### Features
+
+* **admin:** clarify resource access, enforce scoped policies and show audit actors ([7fd82a9](https://github.com/iwonz/org-tools/commit/7fd82a9fd2206654e46c1abc394e4f4da8134563))
+
 ## [1.4.1](https://github.com/iwonz/org-tools/compare/v1.4.0...v1.4.1) (2026-12-17)
 
 
