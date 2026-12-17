@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.1](https://github.com/iwonz/org-tools/compare/v1.4.0...v1.4.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **ui:** unify workspace colors across light and dark themes ([ed35122](https://github.com/iwonz/org-tools/commit/ed35122a64e59f1c539d9a856da3376e6fa9c353))
+
 ## [1.4.0](https://github.com/iwonz/org-tools/compare/v1.3.0...v1.4.0) (2026-12-17)
 
 
