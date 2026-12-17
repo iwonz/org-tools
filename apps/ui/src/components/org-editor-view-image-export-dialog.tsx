@@ -5,7 +5,6 @@ import { observer } from "mobx-react-lite";
 import { useLocale } from "next-intl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { HiOutlineArrowDownTray, HiOutlineClipboardDocument } from "react-icons/hi2";
-
 import { createEmployeeDisplayFormatTokens } from "@/components/employee-display-format-tokens";
 import { OrgEditorImageExportContentControls } from "@/components/org-editor-image-export-content-controls";
 import {
@@ -26,6 +25,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useExportAuthorization } from "@/components/use-export-authorization";
 import type { UiTextKey } from "@/i18n/messages";
 import { useCountText, useUiText } from "@/i18n/use-ui-text";
 import { formatOrgEditorUnitSummary, type OrgEditorUnitSummary } from "@/lib/org-editor";
@@ -62,6 +62,7 @@ export const OrgEditorViewImageExportDialog = observer(function OrgEditorViewIma
 }) {
   const t = useUiText();
   const store = useOrgStore();
+  const authorizeExport = useExportAuthorization();
   const locale = useLocale();
   const countText = useCountText();
   const positionNotSpecifiedLabel = t("Position not specified");
@@ -200,6 +201,7 @@ export const OrgEditorViewImageExportDialog = observer(function OrgEditorViewIma
   };
   const save = async () => {
     try {
+      await authorizeExport("image.request");
       const { blob } = await render();
       downloadBlob(blob, `${sanitizeViewImageName(viewName)}.png`);
       setStatus("saved");
@@ -211,7 +213,11 @@ export const OrgEditorViewImageExportDialog = observer(function OrgEditorViewIma
     try {
       if (!navigator.clipboard?.write || typeof ClipboardItem === "undefined") throw new Error();
       await navigator.clipboard.write([
-        new ClipboardItem({ "image/png": render().then((result) => result.blob) }),
+        new ClipboardItem({
+          "image/png": authorizeExport("image.request")
+            .then(() => render())
+            .then((result) => result.blob),
+        }),
       ]);
       setStatus("copied");
     } catch {

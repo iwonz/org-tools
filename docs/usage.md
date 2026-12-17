@@ -55,18 +55,11 @@ Editor uses the full height of the workspace. The dotted background moves with t
 View controls and search float above the canvas, with history, zoom and drawing tools along the
 bottom. Neither the grid nor the controls appear in exported images.
 
-The system roles are:
+Every account has one of two fixed roles.
 
-- **Super Administrator**: complete server-side bypass and Administration. The last active Super
-  Administrator cannot be disabled or demoted.
-- **Employee**: read access to permitted Employees, Units, Calendar, system Editor, and permitted
-  custom Views.
-- **Manager**: Employee access plus default write grants scoped to branches managed through boss
-  assignments in the system View.
-
-Being a Unit boss does not change an Employee account into Manager. A Manager with no managed Unit
-has no scoped write target. Custom roles choose explicit permission/scope pairs. A Super
-Administrator may add direct grants to one account; they extend the role and never deny it.
+- **Super Administrator** has full access. The last active administrator cannot be demoted or disabled.
+- **Employee** can read permitted cards, Units, Calendar, the system Editor and permitted custom Views.
+  Set resource rules in Access and individual operations in Users.
 
 ## Administration
 
@@ -97,9 +90,11 @@ merged automatically. Both registration methods grant the Employee role. Select 
 change the role after activation. Set a local password before promoting an account to Super
 Administrator to keep local recovery available.
 
-The upgrade preserves existing account roles, links, passwords and grants. It removes group
-mapping settings and drops proposed roles from pending requests. Review existing provider scopes
-and remove any previously configured group or role scopes that you no longer need.
+The role migration preserves credentials, identity links and individual grants. Existing Manager
+and custom accounts become Employees. Old role-specific operations disappear. Existing sessions
+end. Role-based readers become named readers. Subtree audiences narrow to direct managers.
+All resource edits start restricted to administrators. Review these rules after upgrading.
+Restore older Backups on the corresponding release before migrating that database.
 
 **Turning off approval while password registration is open lets anyone who can reach the site
 read Employee-visible data.** An unverified signup cannot claim an existing card in this mode.
@@ -139,10 +134,10 @@ a replacement. Re-enter it after changing the application database password or r
 
 ### Roles
 
-Roles group permissions and valid scopes. Administration presents localized task names for every
-permission and scope while the server retains stable identifiers. System Super Administrator is
-immutable. A custom role can be deleted only after accounts, direct references, and ACL references
-are removed. The effective preview combines the selected role and direct grants.
+Review both system roles and their account counts here. Change assignments under **Users**.
+Additional operations include creation, deletion, team restructuring, outputs and backups.
+New operations apply across the installation subject to resource boundaries. Existing individual
+limits remain in effect until removed. Review the displayed limits before revoking a grant.
 
 ### Access
 
@@ -150,16 +145,20 @@ Choose **Employee fields**, **Tags**, **Units**, **Staffing slots** or **Views**
 the selected category. Unit and slot entries include their View and parent when present.
 A shield marks a saved policy. Selecting a resource shows its own rules or its inherited defaults.
 
-Use the **Read** and **Write** columns. Clear **All authenticated users** to choose individual
-roles, relationships or accounts. Removing read access also clears incompatible write choices.
-Muted checkmarks show access covered by a broader choice. The parent limits the available choices. Empty columns reserve access for Super Administrators.
-Choose **Save** or **Cancel** before switching resources. A rejected save leaves stored access
-unchanged. When tightening a parent, narrow any broader child policies first.
+Select **Write** to enable editing and reading. Clearing **Read** clears the matching edit.
+Each resource uses one relationship row per account and any additional named users.
 
-Read and write audiences can include every authenticated account, explicit roles, explicit users,
-or self/managed relationships. Policies cover built-in and custom Employee fields, Tags, Units,
-staffing slots, and Views. Unit descendants inherit their parent boundary and may only narrow it.
-Staffing slots inherit their Unit and may narrow further.
+| Resource | Relationship rows in order of precedence |
+| --- | --- |
+| Employee field or Tag | Employee on their own card, direct manager in any system Unit, other colleagues |
+| Unit or staffing slot | Unit leader, Unit members, remaining colleagues |
+| View | All Employees |
+
+A manager can edit a direct report's phone as soon as **Direct manager → Write** is saved
+on Phone. The manager's own card follows the Employee row. Administrators always have full
+access. Named permissions add to the applicable row. Use **Save** or **Cancel** before switching
+resources. Child Units and slots inherit access and may narrow their parent's boundary.
+Narrow children before restricting a parent. A rejected save leaves stored access unchanged.
 
 Custom fields and migrated custom Views are closed to ordinary roles until configured. Existing
 built-in fields, Tags, Units, slots, and the system View begin visible to authenticated users. A Tag
@@ -174,7 +173,9 @@ Open a row for its recorded identifiers. **Reset** returns to the newest events.
 
 An account shows its current name and email where available. For unsuccessful sign-ins the
 recorded account identifies the attempted login only. Events without a recorded account remain
-unattributed. Organization saves record the operation without a field-by-field history.
+unattributed. Organization saves identify affected resource types and operations. Follow the correlation
+ID to related actions. Exports record permission to copy or save. Local file creation and clipboard
+completion are outside the server's visibility. Use **Retry** if the history request fails.
 
 ### Backup and Restore
 
@@ -194,8 +195,9 @@ encrypted timestamped recovery Backup, applies one transaction, and signs out ev
 
 ## Employees and model
 
-Employees keep stable UUIDs. Create, edit, delete, assignments, model changes, Tag assignment, and
-Tag catalog operations each require their own permission and applicable scope/ACL. A linked
+Employees keep stable UUIDs. Access rules control edits to fields and Tag assignments on existing
+cards. Creation, deletion, Unit assignments, model changes and Tag catalog operations require
+separate permissions. A linked
 Employee cannot be deleted. The linked account email is Administration-only. An Employee may
 remain in the global catalog without a Unit assignment. Clearing every assignment in an Employee
 form removes membership only from that form's system or custom View and leaves other Views intact.
@@ -216,8 +218,8 @@ Changes apply immediately and each format has an independent Reset.
 ## Units and Editor
 
 The Units section edits the canonical system hierarchy. Custom Editor Views contain isolated Unit
-documents and geometry while Employees, fields, and Tags stay global. Manager scope is always based
-on boss relationships in the system View, even while viewing a custom View.
+documents and geometry while Employees, fields, and Tags stay global. Manager access to Employee cards follows
+the system View. Unit and slot access follows the team in the selected View.
 
 The Editor supports Units, Employees, staffing slots, arrows, text, stickers, layout, selection,
 clipboard, distribution mode, and PNG export. Staffing slots belong to one View-local Unit and do

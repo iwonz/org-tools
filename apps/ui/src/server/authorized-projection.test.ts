@@ -6,16 +6,22 @@ import type {
   Role,
   StoredResourcePolicy,
 } from "@org-tools/types";
+import { defaultAudience } from "@org-tools/types/security";
 import type { Pool } from "pg";
 import { describe, expect, it } from "vitest";
 
 import { createBlankOrgToolsState } from "@/lib/org-file";
 import {
   AuthorizedProjectionService,
+  audienceAllows,
   authorizedProjectionCacheSizeForTests,
   clearAuthorizedProjectionCacheForTests,
+  parseAccessAudience,
+  projectionContext,
   type ResourcePolicyMap,
+  unitAllowsEdit,
 } from "@/server/authorized-projection";
+import { organizationEvents } from "@/server/organization-audit";
 import {
   AuthorizationDeniedError,
   authorizeOrganizationReplacement,
@@ -114,13 +120,6 @@ const account = (): Account => ({
   updatedAt: timestamp,
 });
 
-const audience = (allAuthenticated: boolean) => ({
-  allAuthenticated,
-  relations: [],
-  roleIds: [],
-  userIds: [],
-});
-
 const policy = (
   kind: StoredResourcePolicy["resourceKind"],
   id: string,
@@ -129,10 +128,10 @@ const policy = (
   hideEmployeesWhenUnread = false,
 ): StoredResourcePolicy => ({
   hideEmployeesWhenUnread,
-  read: audience(read),
+  read: defaultAudience(kind, read),
   resourceId: id,
   resourceKind: kind,
-  write: audience(write),
+  write: defaultAudience(kind, write),
 });
 
 const fakePool = (policies: StoredResourcePolicy[], linkedEmployeeIds: string[] = []): Pool =>
@@ -200,7 +199,7 @@ describe("authorized organization projection", () => {
     const service = new AuthorizedProjectionService(
       fakePool([policy("tag", tagId, false, false, true)], [employeeId]),
     );
-    expect((await service.readPolicies()).get(`tag\0${tagId}`)?.read.allAuthenticated).toBe(false);
+    expect((await service.readPolicies()).get(`tag\0${tagId}`)?.read.subjects).toEqual([]);
     const result = await service.build({
       account: account(),
       organization,
@@ -312,7 +311,7 @@ describe("authorized organization projection", () => {
     });
     const policies = [fieldId, templateFieldId].map((id) => {
       const rule = policy("employeeField", id, false);
-      rule.read.relations = ["self"];
+      rule.read.subjects = ["self"];
       return rule;
     });
     const { projection } = await new AuthorizedProjectionService(fakePool(policies)).build({
@@ -450,7 +449,13 @@ describe("write ACL enforcement", () => {
         role: editor,
       }),
     };
-    expect(() => authorizeOrganizationReplacement({ ...input, policies: new Map() })).not.toThrow();
+    expect(() => authorizeOrganizationReplacement({ ...input, policies: new Map() })).toThrow(
+      AuthorizationDeniedError,
+    );
+    const grant = policy("tag", tagId, true);
+    expect(() =>
+      authorizeOrganizationReplacement({ ...input, policies: new Map([["tag\0" + tagId, grant]]) }),
+    ).not.toThrow();
     expect(() =>
       authorizeOrganizationReplacement({
         ...input,
@@ -500,7 +505,11 @@ describe("write ACL enforcement", () => {
       }),
     };
     expect(() =>
-      authorizeOrganizationReplacement({ ...withAssignment, candidate, policies: new Map() }),
+      authorizeOrganizationReplacement({
+        ...withAssignment,
+        candidate,
+        policies: new Map([["staffingSlot\0" + slot.id, policy("staffingSlot", slot.id, true)]]),
+      }),
     ).not.toThrow();
     expect(() =>
       authorizeOrganizationReplacement({
@@ -835,19 +844,22 @@ describe("write ACL enforcement", () => {
         account: currentAccount,
         candidate: merged,
         current,
-        policies: new Map([[`tag\0${tagId}`, restrictiveTag]]) as ResourcePolicyMap,
+        policies: new Map([
+          ["tag\0" + tagId, restrictiveTag],
+          ["unit\0" + target.id, policy("unit", target.id, true)],
+        ]) as ResourcePolicyMap,
         role: currentRole,
       }),
     ).not.toThrow();
   });
 
-  it("requires both a scoped permission and a writable field policy", () => {
+  it("allows field editing only with its write audience, without a second permission", () => {
     const current = document();
     const candidate = structuredClone(current);
     const target = candidate.employees.find((item) => item.id === employeeId);
     if (!target) throw new Error("employee missing");
     target.firstName = "Changed";
-    const currentRole = role([{ permission: "employee.update", scope: "managedSubtree" }]);
+    const currentRole = role([]);
     const currentAccount = account();
     const access = buildEffectiveAccess({
       directGrants: [],
@@ -888,5 +900,83 @@ describe("write ACL enforcement", () => {
         role: currentRole,
       }),
     ).not.toThrow();
+  });
+});
+
+describe("relationship decisions", () => {
+  const organization = document();
+  const actor = account();
+  const employeeRole = role([]);
+  const context = projectionContext(
+    organization,
+    actor,
+    buildEffectiveAccess({ organization, role: employeeRole, employeeId, directGrants: [] }),
+    employeeRole,
+  );
+  it("uses one relationship per card even with several memberships", () => {
+    const multiple = document();
+    const units = multiple.views[0]?.structure.units;
+    if (!units?.[0]) throw new Error("Missing unit");
+    units.push({ ...units[0], id: uuid(62), bossEmployeeId: null });
+    const ctx = projectionContext(multiple, actor, context.access, employeeRole);
+    for (const [id, subject] of [
+      [employeeId, "self"],
+      [hiddenEmployeeId, "manager"],
+      [uuid(60), "colleague"],
+    ] as const) {
+      for (const row of ["self", "manager", "colleague"] as const)
+        expect(audienceAllows({ subjects: [row], userIds: [] }, ctx, { employeeId: id })).toBe(
+          row === subject,
+        );
+      expect(audienceAllows({ subjects: [], userIds: [actor.id] }, ctx, { employeeId: id })).toBe(
+        true,
+      );
+    }
+    expect(audienceAllows({ subjects: ["colleague"], userIds: [] }, ctx)).toBe(false);
+  });
+  it("applies team relationships, slot inheritance and checks every ancestor", () => {
+    const units = new Map([
+      [unitId, { id: unitId, parentId: null }],
+      [uuid(74), { id: uuid(74), parentId: unitId }],
+    ]);
+    const member = projectionContext(
+      organization,
+      { ...actor, employeeId: hiddenEmployeeId },
+      context.access,
+      employeeRole,
+    );
+    const permissions: ResourcePolicyMap = new Map();
+    expect(unitAllowsEdit(permissions, context, units, unitId)).toBe(false);
+    const parent = policy("unit", unitId, true, false);
+    parent.write.subjects = ["member"];
+    permissions.set("unit\0" + unitId, parent);
+    expect(unitAllowsEdit(permissions, context, units, unitId)).toBe(false);
+    expect(unitAllowsEdit(permissions, member, units, unitId, uuid(71))).toBe(true);
+    permissions.set("staffingSlot\0" + uuid(71), policy("staffingSlot", uuid(71), true, false));
+    expect(unitAllowsEdit(permissions, member, units, unitId, uuid(71))).toBe(false);
+    expect(unitAllowsEdit(permissions, context, units, uuid(74))).toBe(false);
+  });
+  it("rejects obsolete or inapplicable subjects", () => {
+    for (const subject of ["managedSubtree", "self", "member", "manager", "colleague"])
+      expect(() => parseAccessAudience({ subjects: [subject], userIds: [] }, "view")).toThrow();
+    expect(() => parseAccessAudience({ subjects: ["self", "self"], userIds: [] }, "tag")).toThrow();
+  });
+  it("records scoped changes without their values", () => {
+    const next = structuredClone(organization);
+    const unit = next.views[0]?.structure.units[0];
+    if (!unit || !next.employees[0]) throw new Error("Missing data");
+    next.employees[0].phone = "+1-202-555-0114";
+    unit.employeeIds = [];
+    unit.staffingSlots = [{ id: uuid(72), name: "Opening", tags: [] }];
+    next.tags = [];
+    next.employeeFieldDefinitions = [];
+    expect(organizationEvents(organization, next)).toEqual([
+      { action: "employee.update", targetIds: [employeeId] },
+      { action: "field.delete", targetIds: [fieldId] },
+      { action: "tag.delete", targetIds: [tagId] },
+      { action: "unit.update", targetIds: [unit.id] },
+      { action: "slot.create", targetIds: [uuid(72)] },
+      { action: "assignments.update", targetIds: [unit.id] },
+    ]);
   });
 });

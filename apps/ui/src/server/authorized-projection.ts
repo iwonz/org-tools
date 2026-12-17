@@ -13,6 +13,11 @@ import type {
   StoredResourcePolicy,
   UnitId,
 } from "@org-tools/types";
+import {
+  type AccessSubject,
+  RESOURCE_SUBJECTS,
+  type WritableResources,
+} from "@org-tools/types/security";
 import type { Pool, PoolClient } from "pg";
 
 import { evaluateCustomEmployeeFields } from "@/lib/custom-employee-fields";
@@ -40,6 +45,8 @@ type PolicyRow = {
 };
 
 export type ProjectionContext = {
+  directReports: Set<string>;
+  unitRoles: Map<string, AccessSubject>;
   access: EffectiveAccess;
   account: Account;
   role: Role;
@@ -72,7 +79,7 @@ const cacheSet = (key: string, value: ProjectionResult): void => {
   }
 };
 
-export class InvalidPolicyError extends Error {
+export class InvalidPolicyError extends SyntaxError {
   constructor() {
     super("Stored access policy is invalid.");
     this.name = "InvalidPolicyError";
@@ -82,7 +89,6 @@ export class InvalidPolicyError extends Error {
 const strings = (value: unknown): string[] => {
   if (
     !Array.isArray(value) ||
-    value.length > 256 ||
     value.some((entry) => typeof entry !== "string") ||
     new Set(value).size !== value.length
   ) {
@@ -91,36 +97,23 @@ const strings = (value: unknown): string[] => {
   return value;
 };
 
-export const parseAccessAudience = (value: unknown): AccessAudience => {
+export const parseAccessAudience = (value: unknown, kind: ResourcePolicyKind): AccessAudience => {
   if (
+    !value ||
     typeof value !== "object" ||
-    value === null ||
-    Array.isArray(value) ||
-    Object.keys(value).sort().join("\0") !==
-      ["allAuthenticated", "relations", "roleIds", "userIds"].sort().join("\0")
-  ) {
+    Object.keys(value).sort().join(",") !== "subjects,userIds"
+  )
     throw new InvalidPolicyError();
-  }
   const input = value as Record<string, unknown>;
-  if (typeof input.allAuthenticated !== "boolean") throw new InvalidPolicyError();
-  const relations = strings(input.relations);
-  if (
-    relations.some((relation) => !["self", "managedDirect", "managedSubtree"].includes(relation))
-  ) {
-    throw new InvalidPolicyError();
-  }
-  const roleIds = strings(input.roleIds);
+  const subjects = strings(input.subjects) as AccessSubject[];
   const userIds = strings(input.userIds);
   const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
-  if (roleIds.some((id) => !uuidPattern.test(id)) || userIds.some((id) => !uuidPattern.test(id))) {
+  if (
+    subjects.some((id) => !RESOURCE_SUBJECTS[kind]?.includes(id)) ||
+    userIds.some((id) => !uuidPattern.test(id))
+  )
     throw new InvalidPolicyError();
-  }
-  return {
-    allAuthenticated: input.allAuthenticated,
-    relations: relations as AccessAudience["relations"],
-    roleIds,
-    userIds,
-  };
+  return { subjects, userIds };
 };
 
 const policyKey = (kind: ResourcePolicyKind, id: string): string => `${kind}\0${id}`;
@@ -130,10 +123,10 @@ const parsePolicies = (rows: readonly PolicyRow[]): ResourcePolicyMap =>
     rows.map((row) => {
       const policy: StoredResourcePolicy = {
         hideEmployeesWhenUnread: row.hide_employees_when_unread,
-        read: parseAccessAudience(row.read_audience),
+        read: parseAccessAudience(row.read_audience, row.resource_kind),
         resourceId: row.resource_id,
         resourceKind: row.resource_kind,
-        write: parseAccessAudience(row.write_audience),
+        write: parseAccessAudience(row.write_audience, row.resource_kind),
       };
       return [policyKey(row.resource_kind, row.resource_id), policy];
     }),
@@ -157,29 +150,57 @@ const membershipIndex = (organization: OrganizationDocument): Map<string, UnitId
   return result;
 };
 
+export function projectionContext(
+  organization: OrganizationDocument,
+  account: Account,
+  access: EffectiveAccess,
+  role: Role,
+): ProjectionContext {
+  const unitRoles = new Map<string, AccessSubject>();
+  const directReports = new Set<string>();
+  const id = account.employeeId;
+  if (id)
+    for (const view of organization.views)
+      for (const unit of view.structure.units) {
+        const leader = unit.bossEmployeeId === id;
+        if (leader && view.kind === "system") {
+          for (const employee of unit.employeeIds) directReports.add(employee);
+          for (const position of unit.employeePositions) directReports.add(position.employeeId);
+        }
+        if (leader) unitRoles.set(unit.id, "manager");
+        else if (
+          unit.employeeIds.includes(id) ||
+          unit.employeePositions.some((p) => p.employeeId === id)
+        )
+          unitRoles.set(unit.id, "member");
+      }
+  return { account, access, role, unitRoles, directReports };
+}
+
 export const audienceAllows = (
   audience: AccessAudience,
   context: ProjectionContext,
   resource?: { employeeId?: string; unitId?: UnitId },
 ): boolean => {
-  if (context.access.isSuperAdmin || audience.allAuthenticated) return true;
-  if (audience.userIds.includes(context.account.id) || audience.roleIds.includes(context.role.id)) {
-    return true;
-  }
-  if (resource?.employeeId === context.account.employeeId && audience.relations.includes("self")) {
-    return true;
-  }
   if (
-    resource?.unitId &&
-    audience.relations.includes("managedDirect") &&
-    context.access.managedDirectUnitIds.includes(resource.unitId)
-  ) {
+    context.access.isSuperAdmin ||
+    audience.userIds.includes(context.account.id) ||
+    audience.subjects.includes("everyone") ||
+    audience.subjects.length === 3
+  )
     return true;
+  if (resource?.employeeId) {
+    const subject =
+      resource.employeeId === context.account.employeeId
+        ? "self"
+        : context.directReports.has(resource.employeeId)
+          ? "manager"
+          : "colleague";
+    return audience.subjects.includes(subject);
   }
-  return Boolean(
-    resource?.unitId &&
-      audience.relations.includes("managedSubtree") &&
-      context.access.managedSubtreeUnitIds.includes(resource.unitId),
+  return (
+    !!resource?.unitId &&
+    audience.subjects.includes(context.unitRoles.get(resource.unitId) ?? "colleague")
   );
 };
 
@@ -203,13 +224,8 @@ const policyAllowsForEmployee = (
   id: string,
   context: ProjectionContext,
   employeeId: string,
-  unitIds: readonly UnitId[],
   fallback: boolean,
-): boolean =>
-  policyAllows(policies, kind, id, context, { employeeId }, fallback) ||
-  unitIds.some((unitId) =>
-    policyAllows(policies, kind, id, context, { employeeId, unitId }, fallback),
-  );
+): boolean => policyAllows(policies, kind, id, context, { employeeId }, fallback);
 
 export const resourcePolicyAllowsWrite = (
   policies: ResourcePolicyMap,
@@ -278,43 +294,23 @@ const filterEmployee = (
   visibleCustomFieldIds: Set<string>,
   policies: Map<string, StoredResourcePolicy>,
   context: ProjectionContext,
-  unitIds: readonly UnitId[],
 ): AuthorizedEmployee => {
-  const builtInVisible = (field: string): boolean =>
-    unitIds.some((unitId) =>
-      policyAllows(
-        policies,
-        "employeeField",
-        `builtin:${field}`,
-        context,
-        { employeeId: employee.id, unitId },
-        true,
-      ),
-    ) ||
-    (unitIds.length === 0 &&
-      policyAllows(
-        policies,
-        "employeeField",
-        `builtin:${field}`,
-        context,
-        { employeeId: employee.id },
-        true,
-      ));
+  const builtInVisible = (field: string) =>
+    policyAllowsForEmployee(
+      policies,
+      "employeeField",
+      `builtin:${field}`,
+      context,
+      employee.id,
+      true,
+    );
   const value: Record<string, unknown> = {
     createdAt: employee.createdAt,
     customFieldValues: Object.fromEntries(
       Object.entries(employee.customFieldValues).filter(
         ([fieldId]) =>
           visibleCustomFieldIds.has(fieldId) &&
-          policyAllowsForEmployee(
-            policies,
-            "employeeField",
-            fieldId,
-            context,
-            employee.id,
-            unitIds,
-            false,
-          ),
+          policyAllowsForEmployee(policies, "employeeField", fieldId, context, employee.id, false),
       ),
     ),
     id: employee.id,
@@ -324,7 +320,7 @@ const filterEmployee = (
     const visibleTags = employee.tags.filter(
       (tag) =>
         visibleTagIds.has(tag.tagId) &&
-        policyAllowsForEmployee(policies, "tag", tag.tagId, context, employee.id, unitIds, true),
+        policyAllowsForEmployee(policies, "tag", tag.tagId, context, employee.id, true),
     );
     if (employee.tags.length === 0 || visibleTags.length > 0) value.tags = visibleTags;
   }
@@ -439,6 +435,97 @@ const filterView = (
   return copy;
 };
 
+export function unitAllowsEdit(
+  policies: ResourcePolicyMap,
+  context: ProjectionContext,
+  units: ReadonlyMap<string, { id: string; parentId: string | null }>,
+  unitId: string,
+  slotId?: string,
+) {
+  const slot = slotId ? policies.get(policyKey("staffingSlot", slotId)) : undefined;
+  if (slot && !audienceAllows(slot.write, context, { unitId })) return false;
+  let configured = !!slot;
+  const visited = new Set<string>();
+  let unit = units.get(unitId);
+  while (unit) {
+    if (visited.has(unit.id)) return false;
+    visited.add(unit.id);
+    const policy = policies.get(policyKey("unit", unit.id));
+    if (policy) {
+      if (!audienceAllows(policy.write, context, { unitId: unit.id })) return false;
+      configured = true;
+    }
+    if (!unit.parentId) return configured;
+    unit = units.get(unit.parentId);
+  }
+  return false;
+}
+
+export function tagAllowsEdit(
+  policies: ResourcePolicyMap,
+  context: ProjectionContext,
+  employeeId: string,
+  tagId: string,
+) {
+  const field = policies.get(policyKey("employeeField", "builtin:tags"));
+  const tag = policies.get(policyKey("tag", tagId));
+  return (
+    (!field || audienceAllows(field.read, context, { employeeId })) &&
+    (tag
+      ? audienceAllows(tag.write, context, { employeeId })
+      : !!field && audienceAllows(field.write, context, { employeeId }))
+  );
+}
+
+function writableResources(
+  context: ProjectionContext,
+  policies: ResourcePolicyMap,
+  projection: AuthorizedOrganizationProjection,
+): WritableResources {
+  const writable: WritableResources = { fields: {}, tags: {}, units: [], slots: [], views: [] };
+  const editableFields = projection.employeeFieldDefinitions.filter(
+    (field) => field.kind !== "template",
+  );
+  const fieldRules = [...policies.values()].filter(
+    (p) =>
+      p.resourceKind === "employeeField" &&
+      (p.write.subjects.length || p.write.userIds.includes(context.account.id)) &&
+      (p.resourceId.startsWith("builtin:") || editableFields.some((f) => f.id === p.resourceId)),
+  );
+  const tagRules = projection.tags.filter(
+    (t) =>
+      policies.has(policyKey("tag", t.id)) ||
+      policies.has(policyKey("employeeField", "builtin:tags")),
+  );
+  for (const employee of projection.employees) {
+    const employeeId = employee.id;
+    const fields = fieldRules
+      .filter(
+        (p) =>
+          audienceAllows(p.write, context, { employeeId }) &&
+          (!p.resourceId.startsWith("builtin:") || Object.hasOwn(employee, p.resourceId.slice(8))),
+      )
+      .map((p) => p.resourceId);
+    if (fields.length) writable.fields[employeeId] = fields;
+    const tags = tagRules
+      .filter((t) => tagAllowsEdit(policies, context, employeeId, t.id))
+      .map((t) => t.id);
+    if (tags.length) writable.tags[employeeId] = tags;
+  }
+  for (const view of projection.views) {
+    if (resourcePolicyAllowsWrite(policies, "view", view.id, context, undefined, false))
+      writable.views.push(view.id);
+    const units = new Map(view.structure.units.map((u) => [u.id, u]));
+    for (const unit of units.values()) {
+      if (unitAllowsEdit(policies, context, units, unit.id)) writable.units.push(unit.id);
+      for (const slot of unit.staffingSlots)
+        if (unitAllowsEdit(policies, context, units, unit.id, slot.id))
+          writable.slots.push(slot.id);
+    }
+  }
+  return writable;
+}
+
 export class AuthorizedProjectionService {
   constructor(private readonly pool: Pool | PoolClient = getDatabasePool()) {}
 
@@ -481,7 +568,7 @@ export class AuthorizedProjectionService {
       organization: input.organization,
       role: input.role,
     });
-    const context: ProjectionContext = { access, account: input.account, role: input.role };
+    const context = projectionContext(input.organization, input.account, access, input.role);
     const memberships = membershipIndex(input.organization);
     const systemView = input.organization.views.find((view) => view.kind === "system");
     const visibleSystemUnitIds = systemView
@@ -496,43 +583,27 @@ export class AuthorizedProjectionService {
       if (allMemberships.length > 0 && readableMemberships.length === 0) return false;
       return employeePermissionAllows(context, employee.id, readableMemberships);
     });
-    const visibleTagIds = new Set(
-      input.organization.tags
-        .filter(
-          (tag) =>
-            policyAllows(policies, "tag", tag.id, context, undefined, true) ||
-            preliminaryEmployees.some((employee) =>
-              policyAllowsForEmployee(
-                policies,
-                "tag",
-                tag.id,
-                context,
-                employee.id,
-                visibleMemberships(employee.id),
-                true,
-              ),
-            ),
-        )
-        .map((tag) => tag.id),
-    );
     const visibleEmployees = preliminaryEmployees.filter((employee) => {
       if (employee.id === input.account.employeeId) return true;
       return !employee.tags.some((tag) => {
         const policy = policies.get(policyKey("tag", tag.tagId));
         return (
           policy?.hideEmployeesWhenUnread === true &&
-          !policyAllowsForEmployee(
-            policies,
-            "tag",
-            tag.tagId,
-            context,
-            employee.id,
-            visibleMemberships(employee.id),
-            true,
-          )
+          !policyAllowsForEmployee(policies, "tag", tag.tagId, context, employee.id, true)
         );
       });
     });
+    const visibleTagIds = new Set(
+      input.organization.tags
+        .filter(
+          (tag) =>
+            policyAllows(policies, "tag", tag.id, context, undefined, true) ||
+            visibleEmployees.some((employee) =>
+              policyAllowsForEmployee(policies, "tag", tag.id, context, employee.id, true),
+            ),
+        )
+        .map((tag) => tag.id),
+    );
     const visibleCustomFieldIds = new Set(
       input.organization.employeeFieldDefinitions
         .filter(
@@ -545,7 +616,6 @@ export class AuthorizedProjectionService {
                 field.id,
                 context,
                 employee.id,
-                visibleMemberships(employee.id),
                 false,
               ),
             ),
@@ -586,7 +656,6 @@ export class AuthorizedProjectionService {
               fieldId,
               context,
               employee.id,
-              visibleMemberships(employee.id),
               false,
             )
           )
@@ -643,7 +712,6 @@ export class AuthorizedProjectionService {
             visibleCustomFieldIds,
             policies,
             context,
-            visibleMemberships(employee.id),
           );
           if (!access.isSuperAdmin && linkedEmployeeIds.has(employee.id)) delete projected.email;
           if (!access.isSuperAdmin) {
@@ -657,6 +725,8 @@ export class AuthorizedProjectionService {
         views,
       },
     };
+    if (!access.isSuperAdmin)
+      result.access.writable = writableResources(context, policies, result.projection);
     if (cacheKey) cacheSet(cacheKey, result);
     return result;
   }

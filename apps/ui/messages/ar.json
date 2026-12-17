@@ -814,6 +814,16 @@
     "Own profile only": "الملف الشخصي فقط",
     "Directly managed Units": "الفرق المُدارة مباشرةً",
     "Managed Units and descendants": "الفرق المُدارة وتفرعاتها",
-    "Entire organization": "المؤسسة بالكامل"
+    "Entire organization": "المؤسسة بالكامل",
+    "Super Administrator": "المشرف الأعلى",
+    "Other colleagues": "بقية الزملاء",
+    "Team members": "أعضاء الفريق",
+    "Direct manager": "المدير المباشر",
+    "All employees": "جميع الموظفين",
+    "Editing includes reading. Individual permissions add to role access.": "يشمل التعديل القراءة. تُضاف الصلاحيات الفردية إلى صلاحيات الدور.",
+    "Full access to all resources and administration.": "وصول كامل إلى جميع الموارد والإدارة.",
+    "Reading follows resource rules. Assign individual operations in Users.": "تتبع القراءة قواعد المورد. عيّن العمليات الفردية في قسم المستخدمين.",
+    "Membership change": "تغيير عضوية الفريق",
+    "Could not load activity.": "تعذّر تحميل السجل."
   }
 }

@@ -814,6 +814,16 @@
     "Own profile only": "Только собственный профиль",
     "Directly managed Units": "Непосредственно управляемые команды",
     "Managed Units and descendants": "Управляемые команды и их вложенность",
-    "Entire organization": "Вся организация"
+    "Entire organization": "Вся организация",
+    "Super Administrator": "Суперадминистратор",
+    "Other colleagues": "Остальные коллеги",
+    "Team members": "Участники команды",
+    "Direct manager": "Прямой руководитель",
+    "All employees": "Все сотрудники",
+    "Editing includes reading. Individual permissions add to role access.": "Изменение включает чтение. Персональные права дополняют права роли.",
+    "Full access to all resources and administration.": "Полный доступ ко всем ресурсам и администрированию.",
+    "Reading follows resource rules. Assign individual operations in Users.": "Чтение по правилам ресурса. Права на отдельные операции назначаются в разделе «Пользователи».",
+    "Membership change": "Изменение состава команды",
+    "Could not load activity.": "Не удалось загрузить журнал."
   }
 }

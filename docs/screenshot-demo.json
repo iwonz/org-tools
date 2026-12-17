@@ -21,10 +21,10 @@
     "id": "administration-roles",
     "module": "access",
     "featured": false,
-    "title": "Role permission sets",
+    "title": "System roles",
     "file": "feature-access-roles.png",
-    "description": "Build reusable roles from localized permission and scope names backed by stable authorization identifiers.",
-    "capabilities": ["Role editor", "Localized permissions", "Valid scopes", "Effective access"]
+    "description": "Compare Employee and Super Administrator access and account counts.",
+    "capabilities": ["System roles", "Localized permissions", "Account counts"]
   },
   {
     "id": "administration-audit",
@@ -41,7 +41,7 @@
     "featured": false,
     "title": "Resource access policies",
     "file": "feature-access-policies.png",
-    "description": "Search within a resource category and compare read and write access by role, scope and account.",
+    "description": "Search within a resource category and compare read and write access by relationship and individual account.",
     "capabilities": ["Read ACL", "Write ACL", "Inherited boundaries", "Restrictive Tags"]
   },
   {

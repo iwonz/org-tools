@@ -6,16 +6,16 @@ import { createBlankOrgToolsState } from "@/lib/org-file";
 import {
   allowedPermissionScopes,
   buildEffectiveAccess,
+  EMPLOYEE_ROLE_ID,
   hasPermission,
   isValidPermissionGrant,
-  MANAGER_ROLE_ID,
 } from "@/server/permissions";
 
 const managerRole: Role = {
   grants: [{ permission: "employee.update", scope: "managedSubtree" }],
-  id: MANAGER_ROLE_ID,
-  name: "Manager",
-  systemKey: "manager",
+  id: EMPLOYEE_ROLE_ID,
+  name: "Employee",
+  systemKey: "employee",
 };
 
 describe("permission evaluation", () => {

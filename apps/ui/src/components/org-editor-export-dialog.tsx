@@ -40,6 +40,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useAccess } from "@/components/use-access";
+import { useExportAuthorization } from "@/components/use-export-authorization";
 import { type UiTextKey, useCountText, useUiText } from "@/i18n/use-ui-text";
 import {
   createExportPreview,
@@ -132,6 +134,7 @@ export const OrgEditorExportDialog = observer(function OrgEditorExportDialog({
 }: OrgEditorExportDialogProps) {
   const t = useUiText();
   const store = useOrgStore();
+  const authorizeExport = useExportAuthorization();
   const locale = useLocale();
   const countText = useCountText();
   const positionNotSpecifiedLabel = t("Position not specified");
@@ -288,7 +291,10 @@ export const OrgEditorExportDialog = observer(function OrgEditorExportDialog({
       templateFormat,
     ],
   );
-  const canExportText = exportRows.length > 0 && (activeTab !== "json" || jsonValidation.isValid);
+  const { can } = useAccess();
+  const allowDownload = can("dataDownload.create");
+  const canExportText =
+    allowDownload && exportRows.length > 0 && (activeTab !== "json" || jsonValidation.isValid);
   const canExportImage = Boolean(
     selectedImageSource && selectedImageUnit && !subjectState.loading && !subjectState.error,
   );
@@ -441,6 +447,7 @@ export const OrgEditorExportDialog = observer(function OrgEditorExportDialog({
     try {
       if (activeTab === "image") {
         if (!canExportImage) return;
+        await authorizeExport("image.request");
         const blob = await createImageBlob();
         downloadBlob(blob, `${createOrgEditorExportFileBaseName(unit)}.png`);
         setStatus({ kind: "success", text: "Image saved" });
@@ -448,6 +455,7 @@ export const OrgEditorExportDialog = observer(function OrgEditorExportDialog({
       }
 
       if (!canExportText) return;
+      await authorizeExport("download.request");
       const json = activeTab === "json";
       downloadText(
         await createTextExport(),
@@ -471,12 +479,17 @@ export const OrgEditorExportDialog = observer(function OrgEditorExportDialog({
           throw new Error("The browser does not support copying PNG to the clipboard.");
         }
 
-        await navigator.clipboard.write([new ClipboardItem({ "image/png": createImageBlob() })]);
+        await navigator.clipboard.write([
+          new ClipboardItem({
+            "image/png": authorizeExport("image.request").then(() => createImageBlob()),
+          }),
+        ]);
         setStatus({ kind: "success", text: "Image copied to the clipboard" });
         return;
       }
 
       if (!canExportText) return;
+      await authorizeExport("download.request");
       await copyTextToClipboard(await createTextExport());
       setStatus({ kind: "success", text: "Text copied to the clipboard" });
     } catch (error) {
@@ -550,11 +563,11 @@ export const OrgEditorExportDialog = observer(function OrgEditorExportDialog({
                   <HiOutlinePhoto />
                   {t("Image")}
                 </TabsTrigger>
-                <TabsTrigger value="json">
+                <TabsTrigger disabled={!allowDownload} value="json">
                   <HiOutlineCodeBracket />
                   JSON
                 </TabsTrigger>
-                <TabsTrigger value="template">
+                <TabsTrigger disabled={!allowDownload} value="template">
                   <HiOutlineQueueList />
                   {t("Template")}
                 </TabsTrigger>

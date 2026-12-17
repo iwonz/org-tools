@@ -52,6 +52,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useAccess } from "@/components/use-access";
 import { describeError, type UiMessageDescriptor, uiMessage } from "@/i18n/messages";
 import { useAppFormatter, useMessageText, useUiText } from "@/i18n/use-ui-text";
 import {
@@ -165,6 +166,9 @@ export function EmployeeDialog(props: EmployeeDialogProps) {
   const format = useAppFormatter();
   const locale = useLocale();
   const { employee = null, mode, onOpenChange, open } = props;
+  const { access } = useAccess();
+  const editable = (id: string) =>
+    !employee || access?.isSuperAdmin || access?.writable?.fields[employee.id]?.includes(id);
   const canAssignTags = props.canAssignTags ?? true;
   const canEditAssignments = props.canEditAssignments ?? true;
   const canEditFields = props.canEditFields ?? true;
@@ -472,7 +476,7 @@ export function EmployeeDialog(props: EmployeeDialogProps) {
           <form
             className="flex min-h-0 flex-1 flex-col"
             onPaste={(event) => {
-              if (!canEditFields) return;
+              if (!canEditFields || !editable("builtin:avatarBase64Url")) return;
               const imageFile = Array.from(event.clipboardData.files).find((file) =>
                 file.type.startsWith("image/"),
               );
@@ -486,169 +490,189 @@ export function EmployeeDialog(props: EmployeeDialogProps) {
               {canEditFields && (
                 <>
                   <section className="grid gap-4 sm:grid-cols-2">
-                    <Field htmlFor="employee-first-name" label={t("First name")}>
-                      <Input
-                        autoFocus
-                        id="employee-first-name"
-                        onChange={(event) =>
-                          updateTextField("firstName", event.currentTarget.value)
-                        }
-                        value={fields.firstName}
-                      />
-                    </Field>
-                    <Field htmlFor="employee-last-name" label={t("Last name")}>
-                      <Input
-                        id="employee-last-name"
-                        onChange={(event) => updateTextField("lastName", event.currentTarget.value)}
-                        value={fields.lastName}
-                      />
-                    </Field>
-                    <Field htmlFor="employee-username" label={t("Username")}>
-                      <Input
-                        id="employee-username"
-                        onChange={(event) => updateTextField("username", event.currentTarget.value)}
-                        value={fields.username ?? ""}
-                      />
-                    </Field>
-                    <Field htmlFor="employee-email" label={t("Email")}>
-                      <Input
-                        id="employee-email"
-                        onChange={(event) => updateTextField("email", event.currentTarget.value)}
-                        type="email"
-                        value={fields.email ?? ""}
-                      />
-                    </Field>
-                    <Field htmlFor="employee-phone" label={t("Phone")}>
-                      <Input
-                        id="employee-phone"
-                        onChange={(event) => updateTextField("phone", event.currentTarget.value)}
-                        type="tel"
-                        value={fields.phone ?? ""}
-                      />
-                    </Field>
-                    <Field htmlFor="employee-profile-url" label={t("Profile URL")}>
-                      <Input
-                        id="employee-profile-url"
-                        onChange={(event) =>
-                          updateTextField("profileUrl", event.currentTarget.value)
-                        }
-                        placeholder="https://example.test/profile"
-                        type="url"
-                        value={fields.profileUrl ?? ""}
-                      />
-                    </Field>
-                    <Field label={t("Birthday")}>
-                      <div className="grid grid-cols-3 overflow-hidden rounded-md border border-input bg-background focus-within:border-signal/55 focus-within:ring-2 focus-within:ring-ring/20">
-                        <Select onValueChange={setBirthdayDay} value={birthdayDay}>
-                          <SelectTrigger
-                            aria-label={t("Day")}
-                            className="rounded-none border-0 bg-transparent shadow-none focus-visible:border-0 focus-visible:ring-0"
-                            data-demo-id="employee-birthday-day"
-                          >
-                            <SelectValue placeholder={t("Day")} />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="none">{t("Day")}</SelectItem>
-                            {Array.from(
-                              {
-                                length:
-                                  birthdayMonth === "none"
-                                    ? 31
-                                    : getBirthdayDaysInMonth(
-                                        Number(birthdayMonth),
-                                        birthdayYear === "none"
-                                          ? UNKNOWN_BIRTH_YEAR
-                                          : Number(birthdayYear),
-                                      ),
-                              },
-                              (_, index) => index + 1,
-                            ).map((day) => (
-                              <SelectItem key={day} value={String(day)}>
-                                {String(day).padStart(2, "0")}
+                    {editable("builtin:firstName") && (
+                      <Field htmlFor="employee-first-name" label={t("First name")}>
+                        <Input
+                          autoFocus
+                          id="employee-first-name"
+                          onChange={(event) =>
+                            updateTextField("firstName", event.currentTarget.value)
+                          }
+                          value={fields.firstName}
+                        />
+                      </Field>
+                    )}
+                    {editable("builtin:lastName") && (
+                      <Field htmlFor="employee-last-name" label={t("Last name")}>
+                        <Input
+                          id="employee-last-name"
+                          onChange={(event) =>
+                            updateTextField("lastName", event.currentTarget.value)
+                          }
+                          value={fields.lastName}
+                        />
+                      </Field>
+                    )}
+                    {editable("builtin:username") && (
+                      <Field htmlFor="employee-username" label={t("Username")}>
+                        <Input
+                          id="employee-username"
+                          onChange={(event) =>
+                            updateTextField("username", event.currentTarget.value)
+                          }
+                          value={fields.username ?? ""}
+                        />
+                      </Field>
+                    )}
+                    {editable("builtin:email") && (
+                      <Field htmlFor="employee-email" label={t("Email")}>
+                        <Input
+                          id="employee-email"
+                          onChange={(event) => updateTextField("email", event.currentTarget.value)}
+                          type="email"
+                          value={fields.email ?? ""}
+                        />
+                      </Field>
+                    )}
+                    {editable("builtin:phone") && (
+                      <Field htmlFor="employee-phone" label={t("Phone")}>
+                        <Input
+                          id="employee-phone"
+                          onChange={(event) => updateTextField("phone", event.currentTarget.value)}
+                          type="tel"
+                          value={fields.phone ?? ""}
+                        />
+                      </Field>
+                    )}
+                    {editable("builtin:profileUrl") && (
+                      <Field htmlFor="employee-profile-url" label={t("Profile URL")}>
+                        <Input
+                          id="employee-profile-url"
+                          onChange={(event) =>
+                            updateTextField("profileUrl", event.currentTarget.value)
+                          }
+                          placeholder="https://example.test/profile"
+                          type="url"
+                          value={fields.profileUrl ?? ""}
+                        />
+                      </Field>
+                    )}
+                    {editable("builtin:birthday") && (
+                      <Field label={t("Birthday")}>
+                        <div className="grid grid-cols-3 overflow-hidden rounded-md border border-input bg-background focus-within:border-signal/55 focus-within:ring-2 focus-within:ring-ring/20">
+                          <Select onValueChange={setBirthdayDay} value={birthdayDay}>
+                            <SelectTrigger
+                              aria-label={t("Day")}
+                              className="rounded-none border-0 bg-transparent shadow-none focus-visible:border-0 focus-visible:ring-0"
+                              data-demo-id="employee-birthday-day"
+                            >
+                              <SelectValue placeholder={t("Day")} />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="none">{t("Day")}</SelectItem>
+                              {Array.from(
+                                {
+                                  length:
+                                    birthdayMonth === "none"
+                                      ? 31
+                                      : getBirthdayDaysInMonth(
+                                          Number(birthdayMonth),
+                                          birthdayYear === "none"
+                                            ? UNKNOWN_BIRTH_YEAR
+                                            : Number(birthdayYear),
+                                        ),
+                                },
+                                (_, index) => index + 1,
+                              ).map((day) => (
+                                <SelectItem key={day} value={String(day)}>
+                                  {String(day).padStart(2, "0")}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <Select onValueChange={updateBirthdayMonth} value={birthdayMonth}>
+                            <SelectTrigger
+                              aria-label={t("Month")}
+                              className="rounded-none border-0 border-l border-input bg-transparent shadow-none focus-visible:border-l focus-visible:ring-0"
+                              data-demo-id="employee-birthday-month"
+                            >
+                              <SelectValue placeholder={t("Month")} />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="none">{t("Month")}</SelectItem>
+                              {Array.from({ length: 12 }, (_, index) => index).map((monthIndex) => (
+                                <SelectItem key={monthIndex} value={String(monthIndex + 1)}>
+                                  {format.dateTime(new Date(Date.UTC(2000, monthIndex, 1)), {
+                                    month: "long",
+                                    timeZone: "UTC",
+                                  })}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <Select onValueChange={updateBirthdayYear} value={birthdayYear}>
+                            <SelectTrigger
+                              aria-label={t("Year")}
+                              className="rounded-none border-0 border-l border-input bg-transparent shadow-none focus-visible:border-l focus-visible:ring-0"
+                              data-demo-id="employee-birthday-year"
+                            >
+                              <SelectValue placeholder={t("Year")} />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="none">{t("Year")}</SelectItem>
+                              <SelectItem value={String(UNKNOWN_BIRTH_YEAR)}>
+                                {t("Unknown year")}
                               </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                        <Select onValueChange={updateBirthdayMonth} value={birthdayMonth}>
-                          <SelectTrigger
-                            aria-label={t("Month")}
-                            className="rounded-none border-0 border-l border-input bg-transparent shadow-none focus-visible:border-l focus-visible:ring-0"
-                            data-demo-id="employee-birthday-month"
-                          >
-                            <SelectValue placeholder={t("Month")} />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="none">{t("Month")}</SelectItem>
-                            {Array.from({ length: 12 }, (_, index) => index).map((monthIndex) => (
-                              <SelectItem key={monthIndex} value={String(monthIndex + 1)}>
-                                {format.dateTime(new Date(Date.UTC(2000, monthIndex, 1)), {
-                                  month: "long",
-                                  timeZone: "UTC",
-                                })}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                        <Select onValueChange={updateBirthdayYear} value={birthdayYear}>
-                          <SelectTrigger
-                            aria-label={t("Year")}
-                            className="rounded-none border-0 border-l border-input bg-transparent shadow-none focus-visible:border-l focus-visible:ring-0"
-                            data-demo-id="employee-birthday-year"
-                          >
-                            <SelectValue placeholder={t("Year")} />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="none">{t("Year")}</SelectItem>
-                            <SelectItem value={String(UNKNOWN_BIRTH_YEAR)}>
-                              {t("Unknown year")}
-                            </SelectItem>
-                            {birthdayYearOptions.map((year) => (
-                              <SelectItem key={year} value={String(year)}>
-                                {year}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
-                    </Field>
-                    <Field label={t("Gender")}>
-                      <fieldset
-                        aria-label={t("Gender")}
-                        className="grid grid-cols-3 overflow-hidden rounded-md border border-input bg-background focus-within:border-signal/55 focus-within:ring-2 focus-within:ring-ring/20"
-                        data-demo-id="employee-gender"
-                      >
-                        {(
-                          [
-                            ["male", t("Male")],
-                            ["female", t("Female")],
-                            ["unspecified", t("Not specified")],
-                          ] as const
-                        ).map(([gender, label], index) => (
-                          <label
-                            className={cn(
-                              "cursor-pointer px-2 py-2.5 text-center text-sm transition-colors",
-                              index > 0 && "border-l border-input",
-                              fields.gender === gender
-                                ? "bg-accent text-accent-foreground"
-                                : "hover:bg-accent/45",
-                            )}
-                            key={gender}
-                          >
-                            <input
-                              checked={fields.gender === gender}
-                              className="sr-only"
-                              name="employee-gender"
-                              onChange={() =>
-                                setFields((currentFields) => ({ ...currentFields, gender }))
-                              }
-                              type="radio"
-                              value={gender}
-                            />
-                            {label}
-                          </label>
-                        ))}
-                      </fieldset>
-                    </Field>
+                              {birthdayYearOptions.map((year) => (
+                                <SelectItem key={year} value={String(year)}>
+                                  {year}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      </Field>
+                    )}
+                    {editable("builtin:gender") && (
+                      <Field label={t("Gender")}>
+                        <fieldset
+                          aria-label={t("Gender")}
+                          className="grid grid-cols-3 overflow-hidden rounded-md border border-input bg-background focus-within:border-signal/55 focus-within:ring-2 focus-within:ring-ring/20"
+                          data-demo-id="employee-gender"
+                        >
+                          {(
+                            [
+                              ["male", t("Male")],
+                              ["female", t("Female")],
+                              ["unspecified", t("Not specified")],
+                            ] as const
+                          ).map(([gender, label], index) => (
+                            <label
+                              className={cn(
+                                "cursor-pointer px-2 py-2.5 text-center text-sm transition-colors",
+                                index > 0 && "border-l border-input",
+                                fields.gender === gender
+                                  ? "bg-accent text-accent-foreground"
+                                  : "hover:bg-accent/45",
+                              )}
+                              key={gender}
+                            >
+                              <input
+                                checked={fields.gender === gender}
+                                className="sr-only"
+                                name="employee-gender"
+                                onChange={() =>
+                                  setFields((currentFields) => ({ ...currentFields, gender }))
+                                }
+                                type="radio"
+                                value={gender}
+                              />
+                              {label}
+                            </label>
+                          ))}
+                        </fieldset>
+                      </Field>
+                    )}
                   </section>
 
                   {store.employeeFieldDefinitions.some(
@@ -659,7 +683,7 @@ export function EmployeeDialog(props: EmployeeDialogProps) {
                       data-demo-id="employee-custom-fields"
                     >
                       {store.employeeFieldDefinitions.flatMap((definition) => {
-                        if (definition.kind === "template") return [];
+                        if (definition.kind === "template" || !editable(definition.id)) return [];
                         const value = fields.customFieldValues?.[definition.id];
                         const label = `${definition.name}${definition.required ? " *" : ""}`;
                         if (definition.kind === "composite") {
@@ -946,89 +970,91 @@ export function EmployeeDialog(props: EmployeeDialogProps) {
                     </section>
                   )}
 
-                  <section className="grid gap-3">
-                    <Label>{t("Avatar")}</Label>
-                    <div className="flex flex-wrap items-center gap-3">
-                      <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-full border bg-muted text-muted-foreground">
-                        {fields.avatarBase64Url ? (
-                          // biome-ignore lint/performance/noImgElement: The preview is an embedded local draft and must not use the Next image pipeline.
-                          <img
-                            alt=""
-                            className="size-full object-cover"
-                            data-demo-id="employee-avatar-preview"
-                            src={fields.avatarBase64Url}
-                          />
-                        ) : (
-                          <HiOutlineUserCircle className="size-12" />
-                        )}
-                      </div>
-                      <div className="flex min-w-0 flex-1 flex-wrap gap-2">
-                        <Label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-md bg-secondary/70 px-4 text-sm font-medium transition-colors hover:bg-accent focus-within:ring-2 focus-within:ring-ring/45">
-                          <HiOutlineArrowUpTray className="size-4" />
-                          {t("Choose file")}
-                          <Input
-                            accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
-                            className="sr-only"
-                            data-demo-id="employee-avatar-file"
-                            disabled={isPreparingAvatar}
-                            onChange={(event) => {
-                              const file = event.currentTarget.files?.[0];
-                              event.currentTarget.value = "";
-                              if (file) void beginAvatarCrop(file);
-                            }}
-                            type="file"
-                          />
-                        </Label>
-                        <Button
-                          disabled={isPreparingAvatar}
-                          onClick={() => void pasteAvatar()}
-                          type="button"
-                          variant="outline"
-                        >
-                          <HiOutlineClipboard />
-                          {t("Paste image")}
-                        </Button>
-                        {fields.avatarBase64Url && (
-                          <>
-                            <Button
+                  {editable("builtin:avatarBase64Url") && (
+                    <section className="grid gap-3">
+                      <Label>{t("Avatar")}</Label>
+                      <div className="flex flex-wrap items-center gap-3">
+                        <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-full border bg-muted text-muted-foreground">
+                          {fields.avatarBase64Url ? (
+                            // biome-ignore lint/performance/noImgElement: The preview is an embedded local draft and must not use the Next image pipeline.
+                            <img
+                              alt=""
+                              className="size-full object-cover"
+                              data-demo-id="employee-avatar-preview"
+                              src={fields.avatarBase64Url}
+                            />
+                          ) : (
+                            <HiOutlineUserCircle className="size-12" />
+                          )}
+                        </div>
+                        <div className="flex min-w-0 flex-1 flex-wrap gap-2">
+                          <Label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-md bg-secondary/70 px-4 text-sm font-medium transition-colors hover:bg-accent focus-within:ring-2 focus-within:ring-ring/45">
+                            <HiOutlineArrowUpTray className="size-4" />
+                            {t("Choose file")}
+                            <Input
+                              accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
+                              className="sr-only"
+                              data-demo-id="employee-avatar-file"
                               disabled={isPreparingAvatar}
-                              onClick={() =>
-                                void beginAvatarCrop(
-                                  avatarDataUrlToBlob(fields.avatarBase64Url ?? ""),
-                                )
-                              }
-                              type="button"
-                              variant="outline"
-                            >
-                              <HiOutlineArrowsPointingOut />
-                              {t("Adjust crop")}
-                            </Button>
-                            <Button
-                              onClick={() =>
-                                setFields((currentFields) => ({
-                                  ...currentFields,
-                                  avatarBase64Url: null,
-                                }))
-                              }
-                              type="button"
-                              variant="ghost"
-                            >
-                              <HiOutlineTrash />
-                              {t("Remove avatar")}
-                            </Button>
-                          </>
-                        )}
+                              onChange={(event) => {
+                                const file = event.currentTarget.files?.[0];
+                                event.currentTarget.value = "";
+                                if (file) void beginAvatarCrop(file);
+                              }}
+                              type="file"
+                            />
+                          </Label>
+                          <Button
+                            disabled={isPreparingAvatar}
+                            onClick={() => void pasteAvatar()}
+                            type="button"
+                            variant="outline"
+                          >
+                            <HiOutlineClipboard />
+                            {t("Paste image")}
+                          </Button>
+                          {fields.avatarBase64Url && (
+                            <>
+                              <Button
+                                disabled={isPreparingAvatar}
+                                onClick={() =>
+                                  void beginAvatarCrop(
+                                    avatarDataUrlToBlob(fields.avatarBase64Url ?? ""),
+                                  )
+                                }
+                                type="button"
+                                variant="outline"
+                              >
+                                <HiOutlineArrowsPointingOut />
+                                {t("Adjust crop")}
+                              </Button>
+                              <Button
+                                onClick={() =>
+                                  setFields((currentFields) => ({
+                                    ...currentFields,
+                                    avatarBase64Url: null,
+                                  }))
+                                }
+                                type="button"
+                                variant="ghost"
+                              >
+                                <HiOutlineTrash />
+                                {t("Remove avatar")}
+                              </Button>
+                            </>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                    {isPreparingAvatar && (
-                      <p className="text-sm text-muted-foreground">{t("Preparing image…")}</p>
-                    )}
-                    {avatarError && (
-                      <p className="text-sm text-destructive" role="alert">
-                        {messageText(avatarError)}
-                      </p>
-                    )}
-                  </section>
+                      {isPreparingAvatar && (
+                        <p className="text-sm text-muted-foreground">{t("Preparing image…")}</p>
+                      )}
+                      {avatarError && (
+                        <p className="text-sm text-destructive" role="alert">
+                          {messageText(avatarError)}
+                        </p>
+                      )}
+                    </section>
+                  )}
                 </>
               )}
 
@@ -1066,7 +1092,12 @@ export function EmployeeDialog(props: EmployeeDialogProps) {
                     <PopoverContent align="start" className="p-0" sideOffset={6}>
                       <EmployeeTagPickerPanel
                         dataDemoId="employee-draft-tag-picker"
-                        employees={[{ id: "draft-employee" as EmployeeId, tags: fields.tags }]}
+                        employees={[
+                          {
+                            id: employee?.id ?? ("draft-employee" as EmployeeId),
+                            tags: fields.tags,
+                          },
+                        ]}
                         footer={false}
                         onApply={(updates) => {
                           const update = updates[0];

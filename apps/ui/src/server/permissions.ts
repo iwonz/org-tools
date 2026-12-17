@@ -11,7 +11,6 @@ import { ASSIGNABLE_PERMISSIONS, PERMISSION_SCOPES } from "@org-tools/types/secu
 
 export const SUPER_ADMIN_ROLE_ID = "00000000-0000-4000-8000-000000000001";
 export const EMPLOYEE_ROLE_ID = "00000000-0000-4000-8000-000000000002";
-export const MANAGER_ROLE_ID = "00000000-0000-4000-8000-000000000003";
 
 export const allowedPermissionScopes = (permission: Permission): readonly PermissionScope[] =>
   PERMISSION_SCOPES[permission];

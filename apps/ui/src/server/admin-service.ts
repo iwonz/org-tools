@@ -8,7 +8,7 @@ import type {
   RoleId,
   StoredResourcePolicy,
 } from "@org-tools/types";
-import { audienceIsWithin, PERMISSIONS } from "@org-tools/types/security";
+import { audienceIsWithin, defaultAudience, PERMISSIONS } from "@org-tools/types/security";
 import type { Pool, PoolClient } from "pg";
 import { readAuditPage } from "@/server/audit-query";
 import {
@@ -47,9 +47,6 @@ type AdminCommand =
   | { accountId: AccountId; type: "user.password.reset" }
   | { accountId: AccountId; type: "user.sessions.revoke" }
   | { accountId: AccountId; currentPassword: string; email: string; type: "user.email.update" }
-  | { grants: PermissionGrant[]; name: string; type: "role.create" }
-  | { grants: PermissionGrant[]; name: string; roleId: RoleId; type: "role.update" }
-  | { roleId: RoleId; type: "role.delete" }
   | {
       hideEmployeesWhenUnread: boolean;
       read: AccessAudience;
@@ -111,12 +108,6 @@ const parseGrants = (value: unknown): PermissionGrant[] => {
   return value.map(parseGrant);
 };
 
-const parseAudienceInput = (value: unknown): AccessAudience => {
-  const input = record(value);
-  exactKeys(input, ["allAuthenticated", "relations", "roleIds", "userIds"]);
-  return parseAccessAudience(input);
-};
-
 export const parseAdminCommand = (value: unknown): AdminCommand => {
   const input = record(value);
   const type = string(input.type, 64);
@@ -156,23 +147,6 @@ export const parseAdminCommand = (value: unknown): AdminCommand => {
       type,
     };
   }
-  if (type === "role.create") {
-    exactKeys(input, ["grants", "name", "type"]);
-    return { grants: parseGrants(input.grants), name: string(input.name, 120), type };
-  }
-  if (type === "role.update") {
-    exactKeys(input, ["grants", "name", "roleId", "type"]);
-    return {
-      grants: parseGrants(input.grants),
-      name: string(input.name, 120),
-      roleId: uuid(input.roleId),
-      type,
-    };
-  }
-  if (type === "role.delete") {
-    exactKeys(input, ["roleId", "type"]);
-    return { roleId: uuid(input.roleId), type };
-  }
   if (type === "policy.update") {
     exactKeys(input, [
       "hideEmployeesWhenUnread",
@@ -190,11 +164,11 @@ export const parseAdminCommand = (value: unknown): AdminCommand => {
     }
     return {
       hideEmployeesWhenUnread: input.hideEmployeesWhenUnread,
-      read: parseAudienceInput(input.read),
+      read: parseAccessAudience(input.read, input.resourceKind as ResourcePolicyKind),
       resourceId: string(input.resourceId),
       resourceKind: input.resourceKind as ResourcePolicyKind,
       type,
-      write: parseAudienceInput(input.write),
+      write: parseAccessAudience(input.write, input.resourceKind as ResourcePolicyKind),
     };
   }
   return parseEnrollmentCommand(input);
@@ -215,27 +189,10 @@ const validateGrants = (grants: readonly PermissionGrant[]): void => {
   }
 };
 
-const validateAudience = (audience: AccessAudience): AccessAudience =>
-  parseAccessAudience(audience);
-
-const authenticatedAudience = (): AccessAudience => ({
-  allAuthenticated: true,
-  relations: [],
-  roleIds: [],
-  userIds: [],
-});
-
 const validateAudienceReferences = async (
   client: PoolClient,
   audience: AccessAudience,
 ): Promise<void> => {
-  if (audience.roleIds.length > 0) {
-    const roles = await client.query<{ id: string }>(
-      "SELECT id::text FROM roles WHERE id = ANY($1::uuid[])",
-      [audience.roleIds],
-    );
-    if (roles.rowCount !== new Set(audience.roleIds).size) throw new SyntaxError();
-  }
   if (audience.userIds.length > 0) {
     const accounts = await client.query<{ id: string }>(
       "SELECT id::text FROM accounts WHERE id = ANY($1::uuid[])",
@@ -302,10 +259,10 @@ const readPolicyAudience = async (
   const row = result.rows[0];
   return row
     ? {
-        read: parseAccessAudience(row.read_audience),
-        write: parseAccessAudience(row.write_audience),
+        read: parseAccessAudience(row.read_audience, parent.kind),
+        write: parseAccessAudience(row.write_audience, parent.kind),
       }
-    : { read: authenticatedAudience(), write: authenticatedAudience() };
+    : { read: defaultAudience(parent.kind, true), write: defaultAudience(parent.kind, true) };
 };
 
 const validateDescendantPolicies = async (
@@ -341,8 +298,8 @@ const validateDescendantPolicies = async (
     }
     if (!isDescendant) continue;
     if (
-      !audienceIsWithin(parseAccessAudience(row.read_audience), parent.read) ||
-      !audienceIsWithin(parseAccessAudience(row.write_audience), parent.write)
+      !audienceIsWithin(parseAccessAudience(row.read_audience, row.resource_kind), parent.read) ||
+      !audienceIsWithin(parseAccessAudience(row.write_audience, row.resource_kind), parent.write)
     ) {
       throw new AuthorizationDeniedError();
     }
@@ -504,7 +461,6 @@ export class AdminService {
     return withDatabaseTransaction(async (client) => {
       await assertActiveSession(client, session.account.id, session.sessionId);
       let temporaryPassword: string | undefined;
-      let createdRoleId: string | undefined;
       if (
         command.type === "provider.save" ||
         command.type === "provider.delete" ||
@@ -678,56 +634,6 @@ export class AdminService {
           "UPDATE sessions SET revoked_at = clock_timestamp() WHERE account_id = $1 AND id <> $2",
           [command.accountId, session.sessionId],
         );
-      } else if (command.type === "role.create") {
-        validateGrants(command.grants);
-        if (!command.name.trim()) throw new SyntaxError();
-        const roleId = randomUUID();
-        createdRoleId = roleId;
-        await client.query("INSERT INTO roles (id, name, system_key) VALUES ($1, $2, NULL)", [
-          roleId,
-          command.name.trim(),
-        ]);
-        for (const grant of command.grants)
-          await client.query(
-            "INSERT INTO role_grants (role_id, permission, scope) VALUES ($1, $2, $3)",
-            [roleId, grant.permission, grant.scope],
-          );
-      } else if (command.type === "role.update") {
-        validateGrants(command.grants);
-        if (!command.name.trim()) throw new SyntaxError();
-        const role = await client.query<{ system_key: string | null }>(
-          "SELECT system_key FROM roles WHERE id = $1 FOR UPDATE",
-          [command.roleId],
-        );
-        if (!role.rows[0] || role.rows[0].system_key === "superAdmin")
-          throw new AuthorizationDeniedError();
-        await client.query(
-          "UPDATE roles SET name = $1, updated_at = clock_timestamp() WHERE id = $2",
-          [command.name.trim(), command.roleId],
-        );
-        await client.query("DELETE FROM role_grants WHERE role_id = $1", [command.roleId]);
-        for (const grant of command.grants)
-          await client.query(
-            "INSERT INTO role_grants (role_id, permission, scope) VALUES ($1, $2, $3)",
-            [command.roleId, grant.permission, grant.scope],
-          );
-      } else if (command.type === "role.delete") {
-        const role = await client.query<{ system_key: string | null }>(
-          "SELECT system_key FROM roles WHERE id = $1 FOR UPDATE",
-          [command.roleId],
-        );
-        if (!role.rows[0] || role.rows[0].system_key !== null) throw new AuthorizationDeniedError();
-        const references = await client.query(
-          `SELECT 1 FROM accounts WHERE role_id = $1
-           UNION ALL SELECT 1 FROM role_grants WHERE role_id = $1
-           UNION ALL SELECT 1 FROM resource_policies
-             WHERE read_audience @> jsonb_build_object('roleIds', jsonb_build_array($1::text))
-                OR write_audience @> jsonb_build_object('roleIds', jsonb_build_array($1::text))
-           LIMIT 1`,
-          [command.roleId],
-        );
-        if (references.rowCount !== 0) throw new AuthorizationDeniedError();
-        await client.query("DELETE FROM roles WHERE id = $1", [command.roleId]);
       } else {
         const document = await client.query<{ organization_json: unknown }>(
           "SELECT organization_json FROM organization_documents WHERE singleton = TRUE FOR UPDATE",
@@ -739,10 +645,10 @@ export class AdminService {
         if (parent === undefined) throw new AuthorizationDeniedError();
         const policy: StoredResourcePolicy = {
           hideEmployeesWhenUnread: command.hideEmployeesWhenUnread,
-          read: validateAudience(command.read),
+          read: command.read,
           resourceId: command.resourceId,
           resourceKind: command.resourceKind,
-          write: validateAudience(command.write),
+          write: command.write,
         };
         if (!audienceIsWithin(policy.write, policy.read)) throw new AuthorizationDeniedError();
         await Promise.all([
@@ -791,15 +697,7 @@ export class AdminService {
           actorAccountId: session.account.id,
           correlationId,
           result: "succeeded",
-          targetIds: [
-            "accountId" in command
-              ? command.accountId
-              : "roleId" in command
-                ? command.roleId
-                : "resourceId" in command
-                  ? command.resourceId
-                  : createdRoleId,
-          ].filter((id): id is string => Boolean(id)),
+          targetIds: ["accountId" in command ? command.accountId : command.resourceId],
         });
       }
       await touchSecurity(client);

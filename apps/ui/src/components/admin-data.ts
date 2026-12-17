@@ -22,7 +22,7 @@ export type AdminRole = {
   grants: PermissionGrant[];
   id: string;
   name: string;
-  system_key: "employee" | "manager" | "superAdmin" | null;
+  system_key: "employee" | "superAdmin";
 };
 
 export type AdminPolicy = {

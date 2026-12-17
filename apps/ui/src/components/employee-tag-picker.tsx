@@ -52,7 +52,7 @@ export const EmployeeTagPickerPanel = observer(function EmployeeTagPickerPanel({
 }) {
   const t = useUiText();
   const store = useOrgStore();
-  const { can } = useAccess();
+  const { can, access } = useAccess();
   const [query, setQuery] = useState("");
   const [createdOptions, setCreatedOptions] = useState<string[]>([]);
   const sessionOptions = useMemo(
@@ -69,15 +69,26 @@ export const EmployeeTagPickerPanel = observer(function EmployeeTagPickerPanel({
   );
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const normalizedQuery = normalizeSearchValue(query);
+  const restricted =
+    !!access && !access.isSuperAdmin && employees.some((e) => e.id !== "draft-employee");
+  const allowedOptions = useMemo(() => {
+    if (!restricted) return sessionOptions;
+    const allowed = new Set(
+      store.tagDefinitions
+        .filter((tag) => employees.every((e) => access?.writable?.tags[e.id]?.includes(tag.id)))
+        .map((tag) => tag.label),
+    );
+    return sessionOptions.filter((label) => allowed.has(label));
+  }, [access, employees, restricted, sessionOptions, store.tagDefinitions]);
   const visibleOptions = useMemo(
     () =>
       normalizedQuery
-        ? sessionOptions.filter((tag) => normalizeSearchValue(tag).includes(normalizedQuery))
-        : sessionOptions,
-    [normalizedQuery, sessionOptions],
+        ? allowedOptions.filter((tag) => normalizeSearchValue(tag).includes(normalizedQuery))
+        : allowedOptions,
+    [normalizedQuery, allowedOptions],
   );
   const exactOption = sessionOptions.find((tag) => normalizeSearchValue(tag) === normalizedQuery);
-  const canCreate = can("tag.create") && Boolean(normalizedQuery) && !exactOption;
+  const canCreate = !restricted && can("tag.create") && Boolean(normalizedQuery) && !exactOption;
   const virtualizer = useVirtualizer({
     count: visibleOptions.length,
     estimateSize: () => TAG_OPTION_HEIGHT,

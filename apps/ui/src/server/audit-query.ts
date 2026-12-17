@@ -20,7 +20,7 @@ export async function readAuditPage(pool: Pool, params: URLSearchParams): Promis
   }
   const action = params.get("action");
   if (action) {
-    if (!/^[a-z0-9._/]{1,100}$/u.test(action)) throw new SyntaxError();
+    if (!/^[a-z0-9._/-]{1,100}$/u.test(action)) throw new SyntaxError();
     conditions.push(`e.action = ${bind(action)}`);
   }
   const result = params.get("result");

@@ -55,12 +55,11 @@ Capabilities: User lifecycle, Employee identity, Roles, Direct grants.
 
 ### Roles
 
-[![Role permission sets](screenshots/feature-access-roles.png)](screenshots/feature-access-roles.png)
+[![System roles](screenshots/feature-access-roles.png)](screenshots/feature-access-roles.png)
 
-Build reusable roles from localized permission and scope names while stable authorization
-identifiers remain internal.
+Compare the two fixed system roles and review their account counts.
 
-Capabilities: Role editor, Permission registry, Valid scopes, Effective access.
+Capabilities include Employee baseline permissions and Super Administrator access.
 
 ### Audit
 

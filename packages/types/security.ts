@@ -116,28 +116,31 @@ export type PermissionGrant = {
   scope: PermissionScope;
 };
 
-export type AccessRelation = "self" | "managedDirect" | "managedSubtree";
+export type AccessSubject = "self" | "manager" | "colleague" | "member" | "everyone";
+
+export const RESOURCE_SUBJECTS: Record<ResourcePolicyKind, readonly AccessSubject[]> = {
+  employeeField: ["self", "manager", "colleague"],
+  tag: ["self", "manager", "colleague"],
+  unit: ["member", "manager", "colleague"],
+  staffingSlot: ["member", "manager", "colleague"],
+  view: ["everyone"],
+};
 
 export type AccessAudience = {
-  allAuthenticated: boolean;
-  relations: AccessRelation[];
-  roleIds: RoleId[];
+  subjects: AccessSubject[];
   userIds: AccountId[];
 };
 
-export const audienceIsWithin = (child: AccessAudience, parent: AccessAudience): boolean => {
-  if (parent.allAuthenticated) return true;
-  if (child.allAuthenticated) return false;
-  return (
-    child.relations.every(
-      (relation) =>
-        parent.relations.includes(relation) ||
-        (relation === "managedDirect" && parent.relations.includes("managedSubtree")),
-    ) &&
-    child.roleIds.every((roleId) => parent.roleIds.includes(roleId)) &&
-    child.userIds.every((userId) => parent.userIds.includes(userId))
-  );
-};
+export const defaultAudience = (kind: ResourcePolicyKind, open = false): AccessAudience => ({
+  subjects: open ? [...RESOURCE_SUBJECTS[kind]] : [],
+  userIds: [],
+});
+
+export const audienceIsWithin = (child: AccessAudience, parent: AccessAudience): boolean =>
+  child.subjects.every((subject) => parent.subjects.includes(subject)) &&
+  (parent.subjects.includes("everyone") ||
+    parent.subjects.length === 3 ||
+    child.userIds.every((id) => parent.userIds.includes(id)));
 
 export type ResourceAccessPolicy = {
   read: AccessAudience;
@@ -153,7 +156,7 @@ export type StoredResourcePolicy = ResourceAccessPolicy & {
 };
 
 export type AccountStatus = "active" | "disabled";
-export type SystemRoleKey = "superAdmin" | "employee" | "manager";
+export type SystemRoleKey = "superAdmin" | "employee";
 
 export type Role = {
   grants: PermissionGrant[];
@@ -290,7 +293,16 @@ export type EditorImageExportProjectionResponse = {
   subject: EditorImageExportSubjectSummary;
 };
 
+export type WritableResources = {
+  fields: Record<string, string[]>;
+  tags: Record<string, string[]>;
+  units: string[];
+  slots: string[];
+  views: string[];
+};
+
 export type EffectiveAccess = {
+  writable?: WritableResources;
   grants: PermissionGrant[];
   isSuperAdmin: boolean;
   managedDirectUnitIds: UnitId[];

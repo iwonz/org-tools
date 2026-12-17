@@ -5,15 +5,19 @@ Define server-enforced roles, additive permission grants, Manager scopes, resour
 least-data authorized projections, and Super Administrator invariants.
 ## Requirements
 ### Requirement: Effective access combines one role and additive direct grants
-Every account SHALL have exactly one role and MAY have direct grants. A grant SHALL contain one
+Every account SHALL have exactly one fixed role (Employee or Super Administrator) and MAY have direct grants. A grant SHALL contain one
 registered permission and a scope allowed by that permission. Direct grants SHALL only add access.
 The immutable Super Administrator role SHALL bypass permission and resource-policy evaluation, and
 the last active Super Administrator SHALL NOT be disabled, demoted, or made unlinked by an invalid
 transition.
 
-#### Scenario: Evaluate a custom account
+#### Scenario: Evaluate an Employee account
 - **WHEN** an account has a role grant and an additional direct grant
 - **THEN** its effective permission set is their union with invalid scopes excluded by validation
+
+#### Scenario: Convert previous roles
+- **WHEN** the installation migrates
+- **THEN** Manager and custom accounts become Employees, special role grants disappear and individual operation grants retain their bounds
 
 #### Scenario: Protect the final administrator
 - **WHEN** a command would remove the last active Super Administrator
@@ -40,20 +44,26 @@ be intersected with the account's granted permissions. A boss assignment SHALL N
 account role. Branch mutations SHALL authorize every source and destination against the graph before
 the mutation, deduplicating overlapping branches.
 
-#### Scenario: Manager has no managed Unit
-- **WHEN** an account with the Manager role manages no system Unit
+#### Scenario: An account has no managed Unit
+- **WHEN** an account with a managed operation grant manages no system Unit
 - **THEN** its Manager-scoped mutations are denied while its read access remains available
 
 #### Scenario: Reparent a branch safely
-- **WHEN** a Manager attempts to reparent a Unit whose source or destination lies outside the managed subtree
+- **WHEN** an Employee attempts to reparent a Unit whose source or destination lies outside the managed subtree
 - **THEN** the entire reparent command is rejected without changing structure or scope
 
 ### Requirement: Resource policies constrain fields and resources
-Built-in and custom Employee fields, Tags, Units, Staffing Slots, and custom Views SHALL have
-validated read and write audiences composed of authenticated access, roles, accounts, and relationship
-clauses. Permission and policy SHALL both allow a non-Super-Administrator operation. Unit policies
+Built-in and custom Employee fields, Tags, Units, Staffing Slots, and Views SHALL have
+validated read and write audiences composed of applicable relationships and individual accounts.
+For readable resources, the write audience SHALL suffice for ordinary edits. Separate structural,
+creation, deletion and export operations SHALL still require their individual permissions. Unit policies
 SHALL inherit to descendants, descendants SHALL NOT widen their parent, and Staffing Slots SHALL
 inherit and MAY narrow their Unit policy.
+
+#### Scenario: Determine the applicable row
+- **WHEN** a target has multiple memberships
+- **THEN** a field or Tag uses self first, then direct leadership of any system membership, then colleagues
+- **AND** Units and Slots use their Unit leader first, then members, then others, while Views use all Employees
 
 #### Scenario: Narrow an inherited Unit policy
 - **WHEN** an authorized Unit editor saves a child policy contained by its parent policy
@@ -66,13 +76,12 @@ inherit and MAY narrow their Unit policy.
 ### Requirement: Defaults are safe and deterministic
 Built-in Employee fields and existing Tags SHALL initially be readable by authenticated users.
 Existing custom fields and custom Views SHALL initially be Super-Administrator-only. Existing Units
-SHALL initially be readable by authenticated users and writable through an effective Manager
-relationship. New Unit and Slot policies SHALL inherit their parent; new custom Views SHALL initially
-include their creator and Super Administrators.
+SHALL initially be readable by authenticated users and all resources SHALL default to administrator-only edits. New Unit and Slot policies SHALL inherit their parent. New custom Views SHALL initially
+include their creator and Super Administrators as readers.
 
 #### Scenario: Convert existing organization access
 - **WHEN** the immediately preceding organization is converted
-- **THEN** every field, Tag, Unit, Slot, and View receives exactly the documented default policy
+- **THEN** open reads remain open, individual readers remain, role readers become named users, managed reads narrow to direct leadership and every resource starts with administrator-only edits
 
 ### Requirement: Restrictive Tags can hide Employees without hiding self
 The application SHALL support `hideEmployeesWhenUnread` on a Tag policy. If an account cannot read any such assigned Tag,
@@ -105,8 +114,7 @@ non-enumerating responses.
 ### Requirement: Administration exposes users, roles, access, and audit safely
 Only a Super Administrator SHALL see or use Administration. Users SHALL support creation, linking,
 role assignment, direct grants, temporary reset, session revoke, deactivation, promotion, and
-demotion. Roles SHALL expose valid grants and effective access through localized user-facing
-permission and scope labels while retaining exact internal identifiers. Access SHALL edit supported
+demotion. Roles SHALL expose the two immutable roles. Individual operations SHALL use localized labels. Access SHALL edit supported
 resource policies. Audit SHALL provide indexed filters and bounded pagination without secret values.
 
 #### Scenario: Ordinary account opens Administration
@@ -118,7 +126,7 @@ resource policies. Audit SHALL provide indexed filters and bounded pagination wi
 - **THEN** the policy, security revision, affected projections, sessions, and audit update atomically
 
 #### Scenario: Submit a localized grant
-- **WHEN** a Super Administrator selects localized permission and scope labels and saves a role or direct grant
+- **WHEN** a Super Administrator selects an individual operation
 - **THEN** the server receives and validates the unchanged `Permission` and `PermissionScope` identifiers
 
 ### Requirement: Alternate image-export access is reserved to Super Administrator
@@ -173,10 +181,10 @@ required to reduce image content.
 - **THEN** the account UI response omits that ID without exposing its label or existence
 
 ### Requirement: Super Administrators control admission and federated roles
-Only Super Administrators SHALL configure registration and OIDC providers, review requests and change existing roles. Every new password or OIDC registration SHALL receive the Employee role at activation, including pending registrations from before the upgrade. Existing roles MUST be preserved on upgrade. Neither provider settings nor claims SHALL assign roles. Provider changes SHALL revoke affected sessions.
+Only Super Administrators SHALL configure registration and OIDC providers, review requests and change existing roles. Every new password or OIDC registration SHALL receive the Employee role at activation, including pending registrations from before the upgrade. Existing system administrator assignments MUST be preserved on upgrade. Neither provider settings nor claims SHALL assign roles. Provider changes SHALL revoke affected sessions.
 
 #### Scenario: Assign and retain a role
-- **WHEN** a Super Administrator assigns a Manager or custom role to a provisioned user who then signs in again through any provider
+- **WHEN** a Super Administrator assigns a system role to a provisioned user who then signs in again through any provider
 - **THEN** that role is retained regardless of the user's group membership
 
 #### Scenario: Reject invalid administration
@@ -207,6 +215,18 @@ Only Super Administrators SHALL query bounded audit pages, newest first in stabl
 group by day, resolve actors from the current directory, show action and outcome, expose target and
 correlation details and support actor, result, date and text filters across the full retained history.
 
+#### Scenario: Verify changes
+- **WHEN** an account changes organization resources
+- **THEN** the same transaction records the actor, correlation and resource actions without field values
+
+#### Scenario: Request an output
+- **WHEN** an account asks to copy or save an image or data download
+- **THEN** the server SHALL check the corresponding operation permission and audit the decision without content or claims about local completion
+
+#### Scenario: Recover a failed history request
+- **WHEN** Administration cannot load its audit section
+- **THEN** the UI offers a retry and distinguishes the failure from empty results
+
 #### Scenario: Investigate an older event
 - **WHEN** a Super Administrator filters by account and outcome and opens a further page
 - **THEN** matching events retain those filters and show the account, time, action and result
@@ -226,7 +246,7 @@ correlation details and support actor, result, date and text filters across the 
 
 ### Requirement: Edit access by resource category
 Access SHALL separate fields, Tags, Units, Staffing Slots and Views, support resource search,
-show the selected context and distinguish read and write audiences and the inherited boundary.
+show the selected context and distinguish read and write audiences and the inherited boundary. It SHALL show applicable relationship rows, locked full administrator access and named users without a scope selector.
 
 #### Scenario: Select and edit
 - **WHEN** a Super Administrator selects a resource and edits its audiences
@@ -239,7 +259,7 @@ show the selected context and distinguish read and write audiences and the inher
 ### Requirement: Apply scoped checks to derived values and nested writes
 The server SHALL check each Employee's template output against that Employee's field audience and
 omit concealed Unit IDs from browser management scopes. Projected edits SHALL preserve concealed
-values and require applicable grants and write audiences for nested changes.
+values and require operation grants for structural changes and write audiences for edits for nested changes.
 
 #### Scenario: Relationship-specific output
 - **WHEN** a self-only template is available on one of several readable Employees

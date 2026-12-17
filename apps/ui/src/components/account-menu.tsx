@@ -107,7 +107,7 @@ export function AccountMenu({
                 {employee?.fullName || email}
               </bdi>
               <span className="block truncate text-xs font-normal">
-                {auth.bootstrap?.account.roleName}
+                {t(auth.bootstrap?.access.isSuperAdmin ? "Super Administrator" : "Employee")}
               </span>
             </span>
             <HiOutlineChevronDown className={cn("hidden", !collapsed && "lg:block")} />

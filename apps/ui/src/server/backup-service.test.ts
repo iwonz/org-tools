@@ -47,7 +47,17 @@ const payload = (): BackupPayload => {
       updatedAt: timestamp,
     },
     resourcePolicies: [],
-    roleGrants: [],
+    roleGrants: [
+      "employee.read",
+      "unit.read",
+      "editor.system.read",
+      "view.read",
+      "calendar.read",
+    ].map((permission) => ({
+      permission,
+      role_id: "00000000-0000-4000-8000-000000000002",
+      scope: "all",
+    })),
     roles: [
       {
         created_at: timestamp,
@@ -61,13 +71,6 @@ const payload = (): BackupPayload => {
         id: "00000000-0000-4000-8000-000000000002",
         name: "Employee",
         system_key: "employee",
-        updated_at: timestamp,
-      },
-      {
-        created_at: timestamp,
-        id: "00000000-0000-4000-8000-000000000003",
-        name: "Manager",
-        system_key: "manager",
         updated_at: timestamp,
       },
     ],
@@ -200,23 +203,26 @@ describe("encrypted Backup", () => {
       "$argon2id$v=19$m=8192,t=1,p=1$c2FsdA$aGFzaA";
     await expect(validateBackupPayload(weakened, 1)).rejects.toThrow("invalid_backup");
 
+    const tampered = payload();
+    tampered.roleGrants[0] = {
+      role_id: "00000000-0000-4000-8000-000000000002",
+      permission: "backup.restore",
+      scope: "all",
+    };
+    await expect(validateBackupPayload(tampered, 1)).rejects.toThrow("invalid_backup");
     const widened = payload();
     widened.resourcePolicies = [
       {
         hide_employees_when_unread: false,
         read_audience: {
-          allAuthenticated: false,
-          relations: [],
-          roleIds: [],
+          subjects: [],
           userIds: [],
         },
         resource_id: "builtin:firstName",
         resource_kind: "employeeField",
         updated_at: "2026-09-29T00:00:00.000Z",
         write_audience: {
-          allAuthenticated: true,
-          relations: [],
-          roleIds: [],
+          subjects: ["self"],
           userIds: [],
         },
       },

@@ -2727,9 +2727,10 @@ export const OrgStructureEditorTab = observer(() => {
   const store = useOrgStore();
   const activeViewKind = store.activeOrgView?.kind ?? "system";
   const canEditLayout =
-    activeViewKind === "system" ? can("editor.system.layout.update") : can("view.update");
+    (activeViewKind === "system" && can("editor.system.layout.update")) ||
+    can("view.update", { viewId: store.activeOrgViewId });
   const canCreateView = can("view.create");
-  const canUpdateView = can("view.update");
+  const canUpdateView = can("view.update", { viewId: store.activeOrgViewId });
   const canDeleteView = can("view.delete");
   const canExportImage = can("editorImageExport.create");
   const measurementRevision = useSyncExternalStore(
@@ -5974,7 +5975,7 @@ export const OrgStructureEditorTab = observer(() => {
         selectedItem.type === "staffingSlot",
     );
     editor.setSelectedItems(selectedSlots);
-    if (!can("staffingSlot.update", { unitId: unit.id })) return;
+    if (!can("staffingSlot.update", { slotId: staffingSlotId })) return;
     const screenPoint = getPointerScreenPoint(event.nativeEvent);
     setActiveDragState({
       currentScreenPoint: screenPoint,
@@ -6560,7 +6561,7 @@ export const OrgStructureEditorTab = observer(() => {
           )}
           {contextMenu?.type === "staffingSlot" && contextStaffingSlot && (
             <OrgEditorFloatingMenu point={contextMenu.screenPoint}>
-              {can("staffingSlot.update", { unitId: contextMenu.unitId }) && (
+              {can("staffingSlot.update", { slotId: contextStaffingSlot.id }) && (
                 <OrgEditorMenuButton
                   dataDemoId="org-editor-edit-staffing-slot-action"
                   onClick={() => {

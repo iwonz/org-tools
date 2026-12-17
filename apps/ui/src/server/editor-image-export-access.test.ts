@@ -6,6 +6,7 @@ import type {
   Role,
   StoredResourcePolicy,
 } from "@org-tools/types";
+import { defaultAudience } from "@org-tools/types/security";
 import type { Pool } from "pg";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -162,23 +163,16 @@ const session: AuthenticatedSession = {
   sessionId: uuid(3),
 };
 
-const audience = (allAuthenticated: boolean) => ({
-  allAuthenticated,
-  relations: [],
-  roleIds: [],
-  userIds: [],
-});
-
 const policy = (
   resourceKind: StoredResourcePolicy["resourceKind"],
   resourceId: string,
   hideEmployeesWhenUnread = false,
 ): StoredResourcePolicy => ({
   hideEmployeesWhenUnread,
-  read: audience(false),
+  read: defaultAudience(resourceKind, false),
   resourceId,
   resourceKind,
-  write: audience(false),
+  write: defaultAudience(resourceKind, false),
 });
 
 type FakePoolOptions = {

@@ -264,46 +264,45 @@ test("captures sign-in and Administration", async ({ page }) => {
       hasPassword: boolean;
       must_change_password: boolean;
     }>;
-    roles: Array<{ id: string; system_key: string }>;
+    roles: Array<{ id: string; system_key: string; account_count: number }>;
     resources: Array<{ id: string; kind: string; label: string }>;
     policies: unknown[];
   };
   const actorAccountId = adminData.accounts[0]?.id;
-  const manager = adminData.roles.find((r) => r.system_key === "manager");
+  const employeeRole = adminData.roles.find((r) => r.system_key === "employee");
   const product = adminData.resources.find((r) => r.kind === "unit" && r.label === "Product");
-  if (!manager) throw new Error("Missing Manager role");
+  if (!employeeRole) throw new Error("Missing Employee role");
+  employeeRole.account_count += 1;
   const managerId = "00000000-0000-4000-8000-000000000099";
   adminData.accounts.push({
     id: managerId,
     employee_id: "10000000-0000-4000-8000-000000000001",
     email: "avery.stone@example.test",
-    role_id: manager.id,
+    role_id: employeeRole.id,
     status: "active",
     direct_grants: [],
     hasPassword: true,
     must_change_password: false,
   });
-  const read = { allAuthenticated: true, userIds: [], roleIds: [], relations: [] };
+  const read = { subjects: ["self", "manager", "colleague"], userIds: [] };
   adminData.policies.push({
     resource_kind: "employeeField",
     resource_id: "builtin:phone",
     read_audience: read,
     write_audience: {
-      ...read,
-      allAuthenticated: false,
-      roleIds: [manager?.id],
-      relations: ["self"],
+      subjects: ["self", "manager"],
+      userIds: [],
     },
     hide_employees_when_unread: false,
   });
   await page.route("**/api/admin", (route) => route.fulfill({ json: adminData }));
   const events = [
     ["policy.update", "succeeded", actorAccountId, product?.id],
-    ["role.update", "succeeded", actorAccountId, manager?.id],
+    ["user.access.update", "succeeded", actorAccountId, managerId],
     ["auth.login", "denied", null],
     ["auth.login", "succeeded", managerId],
     ["backup.create", "succeeded", actorAccountId],
-    ["organization.replace", "succeeded", managerId],
+    ["unit.update", "succeeded", managerId, product?.id],
     ["auth.login", "failed", managerId],
   ].map(([action, result, actor, target], i) => ({
     action,
@@ -316,8 +315,9 @@ test("captures sign-in and Administration", async ({ page }) => {
     result,
     targetIds: target ? [target] : [],
   }));
-  await page.route("**/api/admin/audit", (route) =>
-    route.fulfill({ json: { events, next: null } }),
+  await page.route(
+    (url) => url.pathname === "/api/admin" && url.searchParams.get("section") === "audit",
+    (route) => route.fulfill({ json: { events, next: null } }),
   );
   await page.locator('[data-demo-id="sidebar-toggle"]').click();
   await openAdministration(page);

@@ -6,20 +6,17 @@ const accountId = "00000000-0000-4000-8000-000000000010";
 const roleId = "00000000-0000-4000-8000-000000000020";
 
 describe("administration command parser", () => {
-  it("accepts an exact scoped role update", () => {
-    expect(
-      parseAdminCommand({
-        grants: [{ permission: "employee.update", scope: "managedSubtree" }],
-        name: "Branch editor",
-        roleId,
-        type: "role.update",
-      }),
-    ).toEqual({
-      grants: [{ permission: "employee.update", scope: "managedSubtree" }],
-      name: "Branch editor",
+  it("rejects role mutation and preserves individual operations", () => {
+    expect(() =>
+      parseAdminCommand({ type: "role.update", roleId, name: "Employee", grants: [] }),
+    ).toThrow();
+    const command = {
+      type: "user.access.update",
       roleId,
-      type: "role.update",
-    });
+      accountId,
+      directGrants: [{ permission: "unit.create", scope: "managedDirect" }],
+    };
+    expect(parseAdminCommand(command)).toEqual(command);
   });
 
   it("rejects unknown keys, malformed identifiers, and invalid scopes", () => {
@@ -27,14 +24,16 @@ describe("administration command parser", () => {
       { accountId, active: true, type: "user.active.update", unexpected: true },
       { accountId: "not-an-id", active: true, type: "user.active.update" },
       {
-        grants: [{ permission: "backup.create", scope: "managedSubtree" }],
-        name: "Unsafe",
-        type: "role.create",
+        directGrants: [{ permission: "backup.create", scope: "managedSubtree" }],
+        accountId,
+        roleId,
+        type: "user.access.update",
       },
       {
-        grants: [{ permission: "editorImageExport.exportAs", scope: "all" }],
-        name: "Impersonator",
-        type: "role.create",
+        directGrants: [{ permission: "editorImageExport.exportAs", scope: "all" }],
+        accountId,
+        roleId,
+        type: "user.access.update",
       },
       { type: "unknown.command" },
     ]) {
@@ -44,9 +43,7 @@ describe("administration command parser", () => {
 
   it("validates exact policy audiences", () => {
     const audience = {
-      allAuthenticated: false,
-      relations: ["managedSubtree"],
-      roleIds: [roleId],
+      subjects: ["manager"],
       userIds: [accountId],
     };
     expect(

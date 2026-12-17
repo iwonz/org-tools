@@ -814,6 +814,16 @@
     "Own profile only": "Profil personnel uniquement",
     "Directly managed Units": "Équipes gérées directement",
     "Managed Units and descendants": "Équipes gérées et leur arborescence",
-    "Entire organization": "Toute l’organisation"
+    "Entire organization": "Toute l’organisation",
+    "Super Administrator": "Superadministrateur",
+    "Other colleagues": "Autres collègues",
+    "Team members": "Membres de l’équipe",
+    "Direct manager": "Responsable direct",
+    "All employees": "Tous les employés",
+    "Editing includes reading. Individual permissions add to role access.": "La modification inclut la lecture. Les droits individuels complètent ceux du rôle.",
+    "Full access to all resources and administration.": "Accès complet aux ressources et à l’administration.",
+    "Reading follows resource rules. Assign individual operations in Users.": "La lecture dépend de chaque ressource. Attribuez les opérations individuelles dans Utilisateurs.",
+    "Membership change": "Modification des membres de l’équipe",
+    "Could not load activity.": "Impossible de charger le journal."
   }
 }

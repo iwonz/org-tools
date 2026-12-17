@@ -8,13 +8,13 @@ import type {
   OrgToolsState,
 } from "@org-tools/types";
 import type { Pool, PoolClient } from "pg";
-
 import { createBlankOrgToolsState, parseOrgToolsState, parseOrgToolsUiState } from "@/lib/org-file";
 import {
   organizationBusinessHash,
   organizationWithoutUpdateTimestamps,
 } from "@/lib/organization-equality";
 import { assertActiveSession, getDatabasePool, withDatabaseTransaction } from "@/server/database";
+import { organizationEvents } from "@/server/organization-audit";
 
 type DocumentRow = {
   bootstrap_ui_json: unknown;
@@ -359,9 +359,7 @@ export class OrganizationRepository {
       await syncEmployeeIdentities(client, candidate);
       const currentViewIds = new Set(current.organization.views.map((view) => view.id));
       const creatorAudience = {
-        allAuthenticated: false,
-        relations: [],
-        roleIds: [],
+        subjects: [],
         userIds: [input.actorAccountId],
       };
       for (const view of candidate.views) {
@@ -369,7 +367,7 @@ export class OrganizationRepository {
         await client.query(
           `INSERT INTO resource_policies
              (resource_kind, resource_id, read_audience, write_audience, hide_employees_when_unread)
-           VALUES ('view', $1, $2::jsonb, $2::jsonb, FALSE)
+           VALUES ('view', $1, $2::jsonb, '{"subjects":[],"userIds":[]}'::jsonb, FALSE)
            ON CONFLICT (resource_kind, resource_id) DO NOTHING`,
           [view.id, JSON.stringify(creatorAudience)],
         );
@@ -417,13 +415,15 @@ export class OrganizationRepository {
         [revision, current.securityRevision],
       );
       await pruneServerEvents(client);
-      await appendAuditEvent(client, {
-        action: "organization.replace",
-        actorAccountId: input.actorAccountId,
-        correlationId: input.correlationId,
-        result: "succeeded",
-        targetIds: [],
-      });
+      const events = organizationEvents(current.organization, candidate);
+      if (!events.length) events.push({ action: "organization.replace", targetIds: [] });
+      for (const event of events)
+        await appendAuditEvent(client, {
+          ...event,
+          actorAccountId: input.actorAccountId,
+          correlationId: input.correlationId,
+          result: "succeeded",
+        });
       return {
         organization: candidate,
         revision,

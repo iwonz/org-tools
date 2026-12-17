@@ -814,6 +814,16 @@
     "Own profile only": "Solo el perfil propio",
     "Directly managed Units": "Equipos gestionados directamente",
     "Managed Units and descendants": "Equipos gestionados y sus descendientes",
-    "Entire organization": "Toda la organización"
+    "Entire organization": "Toda la organización",
+    "Super Administrator": "Superadministrador",
+    "Other colleagues": "Otros compañeros",
+    "Team members": "Miembros del equipo",
+    "Direct manager": "Responsable directo",
+    "All employees": "Todos los empleados",
+    "Editing includes reading. Individual permissions add to role access.": "La edición incluye la lectura. Los permisos individuales se suman a los del rol.",
+    "Full access to all resources and administration.": "Acceso completo a todos los recursos y a la administración.",
+    "Reading follows resource rules. Assign individual operations in Users.": "La lectura depende de cada recurso. Asigna operaciones individuales en Usuarios.",
+    "Membership change": "Cambio de miembros del equipo",
+    "Could not load activity.": "No se pudo cargar el historial."
   }
 }

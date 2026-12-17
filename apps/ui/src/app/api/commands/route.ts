@@ -1,11 +1,12 @@
 import type { OrganizationDocument, SessionBootstrap } from "@org-tools/types";
 import { AuthorizedProjectionService } from "@/server/authorized-projection";
+import { assertActiveSession, withDatabaseTransaction } from "@/server/database";
 import { authenticateRequest, json, withApi } from "@/server/http-api";
 import {
   AuthorizationDeniedError,
   authorizeOrganizationReplacement,
 } from "@/server/organization-authorization";
-import { OrganizationRepository } from "@/server/organization-repository";
+import { appendAuditEvent, OrganizationRepository } from "@/server/organization-repository";
 import { mergeAuthorizedProjection } from "@/server/projection-merge";
 import { readJson } from "@/server/request-security";
 
@@ -51,7 +52,36 @@ const parse = (value: unknown): ReplaceCommand => {
 export const POST = (request: Request) =>
   withApi(async () => {
     const session = await authenticateRequest(request, { mutation: true });
-    const command = parse(await readJson(request));
+    const value = await readJson(request);
+    if (
+      value &&
+      typeof value === "object" &&
+      Object.keys(value).length === 1 &&
+      "type" in value &&
+      (value.type === "image.request" || value.type === "download.request")
+    ) {
+      const action = value.type;
+      const permission =
+        action === "image.request" ? "editorImageExport.create" : "dataDownload.create";
+      const allowed =
+        session.role.systemKey === "superAdmin" ||
+        session.account.directGrants.some(
+          (grant) => grant.permission === permission && grant.scope === "all",
+        );
+      if (!allowed) throw new AuthorizationDeniedError();
+      await withDatabaseTransaction(async (client) => {
+        await assertActiveSession(client, session.account.id, session.sessionId);
+        await appendAuditEvent(client, {
+          action,
+          actorAccountId: session.account.id,
+          correlationId: crypto.randomUUID(),
+          result: "allowed",
+          targetIds: [],
+        });
+      });
+      return json({ allowed: true });
+    }
+    const command = parse(value);
     const repository = new OrganizationRepository();
     const current = await repository.read();
     const candidate = repository.parseOrganization(

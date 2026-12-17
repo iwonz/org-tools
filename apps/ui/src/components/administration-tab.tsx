@@ -1,8 +1,8 @@
 "use client";
 
-import type { Permission, PermissionGrant, PermissionScope } from "@org-tools/types";
-import { ASSIGNABLE_PERMISSIONS, PERMISSION_SCOPES } from "@org-tools/types/security";
-import { useCallback, useEffect, useState } from "react";
+import type { PermissionGrant } from "@org-tools/types";
+import { ASSIGNABLE_PERMISSIONS } from "@org-tools/types/security";
+import { useCallback, useEffect, useId, useState } from "react";
 import {
   HiOutlineArchiveBoxArrowDown,
   HiOutlineArrowPath,
@@ -12,9 +12,7 @@ import {
   HiOutlinePencilSquare,
   HiOutlinePlus,
   HiOutlineShieldCheck,
-  HiOutlineTrash,
   HiOutlineUsers,
-  HiOutlineXMark,
 } from "react-icons/hi2";
 import { AccessEditor } from "@/components/access-editor";
 import type { AdminAccount, AdminData, AdminRole } from "@/components/admin-data";
@@ -24,6 +22,7 @@ import { BackupRestorePanel } from "@/components/backup-restore-panel";
 import { EnrollmentPanel } from "@/components/enrollment-panel";
 import { useAppLocale } from "@/components/locale-provider";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -38,102 +37,49 @@ import { PERMISSION_LABEL_KEYS, PERMISSION_SCOPE_LABEL_KEYS } from "@/i18n/secur
 import { useUiText } from "@/i18n/use-ui-text";
 
 function GrantEditor({
-  disabled = false,
   grants,
   onChange,
 }: {
-  disabled?: boolean;
   grants: PermissionGrant[];
   onChange: (grants: PermissionGrant[]) => void;
 }) {
+  const id = useId();
   const t = useUiText();
-  const add = () => {
-    const permission = ASSIGNABLE_PERMISSIONS.find(
-      (candidate) => !grants.some((grant) => grant.permission === candidate),
-    );
-    if (!permission) return;
-    onChange([...grants, { permission, scope: PERMISSION_SCOPES[permission][0] ?? "all" }]);
-  };
   return (
-    <div className="grid gap-2">
-      {grants.map((grant, index) => (
-        <div
-          className="grid grid-cols-[minmax(0,1fr)_minmax(8rem,0.45fr)_auto] gap-2"
-          key={grant.permission}
-        >
-          <Select
-            disabled={disabled}
-            onValueChange={(permission: Permission) => {
-              const next = [...grants];
-              next[index] = {
-                permission,
-                scope: PERMISSION_SCOPES[permission][0] ?? "all",
-              };
-              onChange(next);
-            }}
-            value={grant.permission}
-          >
-            <SelectTrigger aria-label={t("Permission")}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {ASSIGNABLE_PERMISSIONS.map((permission) => (
-                <SelectItem
-                  disabled={grants.some(
-                    (candidate, candidateIndex) =>
-                      candidateIndex !== index && candidate.permission === permission,
-                  )}
-                  key={permission}
-                  value={permission}
-                >
-                  {t(PERMISSION_LABEL_KEYS[permission])}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select
-            disabled={disabled}
-            onValueChange={(scope: PermissionScope) => {
-              const next = [...grants];
-              next[index] = { ...grant, scope };
-              onChange(next);
-            }}
-            value={grant.scope}
-          >
-            <SelectTrigger aria-label={t("Scope")}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {PERMISSION_SCOPES[grant.permission].map((scope) => (
-                <SelectItem key={scope} value={scope}>
-                  {t(PERMISSION_SCOPE_LABEL_KEYS[scope])}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Button
-            aria-label={t("Remove permission")}
-            disabled={disabled}
-            onClick={() => onChange(grants.filter((_, candidateIndex) => candidateIndex !== index))}
-            size="icon"
-            type="button"
-            variant="ghost"
-          >
-            <HiOutlineXMark />
-          </Button>
-        </div>
-      ))}
-      <Button
-        className="w-fit"
-        disabled={disabled || grants.length === ASSIGNABLE_PERMISSIONS.length}
-        onClick={add}
-        size="sm"
-        type="button"
-        variant="secondary"
-      >
-        <HiOutlinePlus />
-        {t("Add permission")}
-      </Button>
+    <div className="grid gap-2 rounded-lg border bg-card p-3 text-sm md:grid-cols-2">
+      {ASSIGNABLE_PERMISSIONS.map((permission) => {
+        const existing = grants.filter((g) => g.permission === permission);
+        const resourceOnly = [
+          "employee.update",
+          "unit.update",
+          "view.update",
+          "staffingSlot.update",
+        ].includes(permission);
+        if (!existing.length && (resourceOnly || permission.endsWith(".read"))) return null;
+        return (
+          <label htmlFor={id + permission} className="flex items-center gap-2" key={permission}>
+            <Checkbox
+              id={id + permission}
+              checked={!!existing.length}
+              onCheckedChange={(checked) =>
+                onChange(
+                  checked === true
+                    ? [...grants, { permission, scope: "all" }]
+                    : grants.filter((g) => g.permission !== permission),
+                )
+              }
+            />
+            <span>
+              {t(PERMISSION_LABEL_KEYS[permission])}
+              {existing.length > 0 && (
+                <small className="block text-muted-foreground">
+                  {existing.map((g) => t(PERMISSION_SCOPE_LABEL_KEYS[g.scope])).join(", ")}
+                </small>
+              )}
+            </span>
+          </label>
+        );
+      })}
     </div>
   );
 }
@@ -167,8 +113,12 @@ function UserEditor({
         <div className="min-w-0 flex-1">
           <p className="truncate font-semibold">{account.email}</p>
           <p className="text-xs text-muted-foreground">
-            {roles.find((role) => role.id === account.role_id)?.name} ·{" "}
-            {t(account.status === "active" ? "Active" : "Disabled")}
+            {t(
+              roles.find((role) => role.id === account.role_id)?.system_key === "superAdmin"
+                ? "Super Administrator"
+                : "Employee",
+            )}{" "}
+            · {t(account.status === "active" ? "Active" : "Disabled")}
             {account.must_change_password ? ` · ${t("Password change required")}` : ""}
           </p>
         </div>
@@ -196,7 +146,7 @@ function UserEditor({
                     .filter((role) => account.hasPassword || role.system_key !== "superAdmin")
                     .map((role) => (
                       <SelectItem key={role.id} value={role.id}>
-                        {role.name}
+                        {t(role.system_key === "superAdmin" ? "Super Administrator" : "Employee")}
                       </SelectItem>
                     ))}
                 </SelectContent>
@@ -205,14 +155,18 @@ function UserEditor({
             <div className="grid gap-1.5">
               <Label>{t("Effective access")}</Label>
               <p className="rounded-md border border-border bg-background px-3 py-2 text-sm text-muted-foreground">
-                {selectedRole?.grants.length ?? 0} + {grants.length}
+                {selectedRole?.system_key === "superAdmin"
+                  ? t("Full access to all resources and administration.")
+                  : t("Employee") + " + " + grants.length}
               </p>
             </div>
           </div>
-          <div className="grid gap-1.5">
-            <Label>{t("Additional permissions")}</Label>
-            <GrantEditor grants={grants} onChange={setGrants} />
-          </div>
+          {selectedRole?.system_key !== "superAdmin" && (
+            <div className="grid gap-1.5">
+              <Label>{t("Additional permissions")}</Label>
+              <GrantEditor grants={grants} onChange={setGrants} />
+            </div>
+          )}
           <div className="flex flex-wrap gap-2">
             <Button
               onClick={() =>
@@ -313,102 +267,34 @@ function UserEditor({
   );
 }
 
-function RoleEditor({
-  command,
-  role,
-}: {
-  command: (value: object) => Promise<{ temporaryPassword?: string } | null>;
-  role?: AdminRole;
-}) {
+function RoleCard({ role }: { role: AdminRole }) {
   const t = useUiText();
-  const [editing, setEditing] = useState(!role);
-  const [name, setName] = useState(role?.name ?? "");
-  const [grants, setGrants] = useState(role?.grants ?? []);
-  const immutable = role?.system_key === "superAdmin";
-  if (!editing && role) {
-    return (
-      <article className="rounded-xl border border-border bg-card p-4">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <h2 className="font-semibold">{role.name}</h2>
-            <p className="text-sm text-muted-foreground">
-              {role.account_count} · {role.grants.length}
-            </p>
-          </div>
-          {!immutable && (
-            <Button onClick={() => setEditing(true)} size="sm" type="button" variant="secondary">
-              <HiOutlinePencilSquare />
-              {t("Edit")}
-            </Button>
-          )}
-        </div>
-        <div className="mt-3 flex flex-wrap gap-2">
+  const admin = role.system_key === "superAdmin";
+  return (
+    <article className="grid gap-3 rounded-xl border bg-card p-5">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="flex items-center gap-2 font-semibold">
+          {admin ? <HiOutlineShieldCheck /> : <HiOutlineUsers />}
+          {t(admin ? "Super Administrator" : "Employee")}
+        </h2>
+        <span className="rounded-lg bg-muted px-2 py-1 text-xs">
+          {t("Users")} · {role.account_count}
+        </span>
+      </div>
+      <p className="text-sm text-muted-foreground">
+        {t(
+          admin
+            ? "Full access to all resources and administration."
+            : "Reading follows resource rules. Assign individual operations in Users.",
+        )}
+      </p>
+      {!!role.grants.length && (
+        <div className="flex flex-wrap gap-2">
           {role.grants.map((grant) => (
-            <span
-              className="rounded bg-muted px-2 py-1 text-xs"
-              key={`${grant.permission}:${grant.scope}`}
-            >
-              {t(PERMISSION_LABEL_KEYS[grant.permission])} ·{" "}
-              {t(PERMISSION_SCOPE_LABEL_KEYS[grant.scope])}
+            <span className="rounded-md border px-2 py-1 text-xs" key={grant.permission}>
+              {t(PERMISSION_LABEL_KEYS[grant.permission])}
             </span>
           ))}
-        </div>
-      </article>
-    );
-  }
-  return (
-    <article className="grid gap-3 rounded-xl border border-border bg-card p-4">
-      <div className="grid gap-1.5">
-        <Label>{t("Role name")}</Label>
-        <Input
-          disabled={immutable}
-          onChange={(event) => setName(event.target.value)}
-          value={name}
-        />
-      </div>
-      <GrantEditor disabled={immutable} grants={grants} onChange={setGrants} />
-      {!immutable && (
-        <div className="flex flex-wrap gap-2">
-          <Button
-            disabled={!name.trim()}
-            onClick={() =>
-              void command(
-                role
-                  ? { grants, name, roleId: role.id, type: "role.update" }
-                  : { grants, name, type: "role.create" },
-              ).then(() => role && setEditing(false))
-            }
-            size="sm"
-            type="button"
-          >
-            {t("Save")}
-          </Button>
-          {role && (
-            <Button
-              onClick={() => {
-                setName(role.name);
-                setGrants(role.grants);
-                setEditing(false);
-              }}
-              size="sm"
-              type="button"
-              variant="secondary"
-            >
-              {t("Cancel")}
-            </Button>
-          )}
-          {role && (
-            <Button
-              disabled={role.account_count !== 0 || role.grants.length !== 0}
-              onClick={() => void command({ roleId: role.id, type: "role.delete" })}
-              size="sm"
-              type="button"
-              variant="destructive"
-            >
-              <HiOutlineTrash />
-              {t("Delete")}
-            </Button>
-          )}
         </div>
       )}
     </article>
@@ -597,7 +483,7 @@ export function AdministrationTab() {
                   <SelectContent>
                     {data.roles.map((role) => (
                       <SelectItem key={role.id} value={role.id}>
-                        {role.name}
+                        {t(role.system_key === "superAdmin" ? "Super Administrator" : "Employee")}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -640,9 +526,8 @@ export function AdministrationTab() {
           </section>
         </TabsContent>
         <TabsContent className="mt-5 grid gap-4" value="roles">
-          <RoleEditor command={command} />
           {data.roles.map((role) => (
-            <RoleEditor command={command} key={role.id} role={role} />
+            <RoleCard key={role.id} role={role} />
           ))}
         </TabsContent>
         <TabsContent className="mt-5" value="access">

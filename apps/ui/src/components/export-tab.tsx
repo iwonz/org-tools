@@ -10,7 +10,6 @@ import {
   HiOutlineUserPlus,
   HiOutlineUsers,
 } from "react-icons/hi2";
-
 import { ActionIconButton } from "@/components/action-icon-button";
 import { useContextHeaderAction } from "@/components/context-header-action";
 import { EmployeeSourcePicker } from "@/components/employee-source-picker";
@@ -41,6 +40,7 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { UnitTree } from "@/components/unit-tree";
+import { useExportAuthorization } from "@/components/use-export-authorization";
 import { type UiTextKey, useCountText, useUiText } from "@/i18n/use-ui-text";
 import {
   buildEmployeeUnitContextIndex,
@@ -109,6 +109,7 @@ function ExportHeaderAction({ disabled, onClick }: { disabled: boolean; onClick:
 
 export const ExportTab = observer(() => {
   const store = useOrgStore();
+  const authorizeExport = useExportAuthorization();
   const t = useUiText();
   const countText = useCountText();
   const getUnitEmployeeSummary = useUnitEmployeeSummary();
@@ -485,7 +486,12 @@ export const ExportTab = observer(() => {
 
   const download = async () => {
     if (!canExport) return;
-
+    try {
+      await authorizeExport("download.request");
+    } catch {
+      setStatus("Could not save the export.");
+      return;
+    }
     const extension = activeTab === "json" ? "json" : "txt";
     const type =
       activeTab === "json" ? "application/json;charset=utf-8" : "text/plain;charset=utf-8";
@@ -497,6 +503,12 @@ export const ExportTab = observer(() => {
   const copy = async () => {
     if (!canExport) return;
 
+    try {
+      await authorizeExport("download.request");
+    } catch {
+      setStatus("Could not copy the text.");
+      return;
+    }
     await copyTextToClipboard(await createFullExportText());
     setStatus("Copied to the clipboard");
   };

@@ -103,16 +103,19 @@ older sessions. Each provider edit invalidates its flows and sessions. No direct
 
 ## Authorization and projection
 
-An account has one role plus additive direct grants. Grants pair a permission with `self`,
-`managedDirect`, `managedSubtree`, or `all`; the registry rejects invalid combinations. Super
-Administrator bypass is server-only. Manager relationships derive only from boss assignments in
-the system View and are checked against the pre-mutation tree.
+The database restricts accounts to Employee and Super Administrator. Employee grants are the
+five standard read operations. Existing individual grants keep their operation-specific limits.
+A system Unit boss assignment supplies the pre-mutation relationship for individual managed
+operations. Only Super Administrators bypass checks.
 
-Resource policies provide read and write audiences for Employee fields, Tags, Units, staffing
-slots, and Views. Unit policy inheritance may narrow a parent but cannot widen it. A restrictive
-unreadable Tag removes tagged Employees, except the user's own card remains with hidden data
-removed. Custom fields and custom Views are closed by default; existing built-ins, Tags, system
-View, Units, and staffing slots start authenticated unless narrowed.
+Field and Tag policies resolve the owner, then direct leadership of any system membership, then
+other colleagues. Unit and staffing slot rules use boss, membership and remaining colleagues in
+that order. Views have one shared Employee row. Named accounts add access. The write audience is
+a subset of readers and authorizes ordinary value changes. Structural operations remain separate.
+A Unit may narrow its parent and a slot may narrow its Unit. A restrictive unreadable Tag hides
+the Employee except for their own card. Built-ins, Tags, system View, Units and slots initially
+allow reading. Custom fields and custom Views start closed except for the View creator.
+Each non-administrator projection includes edit capabilities for visible resources only.
 
 The projection engine filters the organization before serialization and uses a bounded cache keyed
 by organization revision, security revision, account, Employee link, role and grants. IDs and values that are unavailable are
@@ -120,13 +123,15 @@ absent from objects, arrays, search inputs, counts, Calendar, Data Download, and
 Template fields are resolved on the server from the complete document. Each output is authorized
 per Employee. Editing a template requires model permission and a writable field policy. Management
 IDs in the response are limited to visible system Units. The projection merge preserves unread
-field values and Tag assignments. Changing Employee Tags requires access to both the Tags field and
-the individual Tags. Assigning Tags to slots requires the assignment grant and Tag policies.
+field values and Tag assignments. A Tag rule controls assignments on cards where the Tags field is readable.
+Without a specific Tag rule the Tags field controls editing. Assigning Tags to slots requires the assignment grant and Tag policies.
 
-Only Super Administrators can load the administration directory and the separate
-`GET /api/admin/audit` history. The client resolves stable actor and target IDs against that
+Only Super Administrators can load the administration directory and history via
+`GET /api/admin?section=audit` or the compatible `GET /api/admin/audit` endpoint. The client resolves stable actor and target IDs against that
 directory. The access matrix and server share the audience containment rules. The server also
-checks policy references, ancestors and descendants before committing changes.
+checks policy references, ancestors and descendants before committing changes. The organization
+transaction groups changes by action and records stable IDs under one correlation ID. Explicit
+copy and save requests pass through the CSRF-protected commands endpoint before local output.
 
 Editor image export has a separate Super-Administrator-only access-subject boundary. Its subject
 list exposes only active account identity summaries, and its CSRF-protected projection endpoint

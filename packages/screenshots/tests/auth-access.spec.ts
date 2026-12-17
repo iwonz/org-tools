@@ -297,6 +297,26 @@ test("@regression @authentication reviews password signup and manages OIDC witho
     await adminCommand(page, { type: "registration.policy", manual: false, approval: true });
     expect((await register("closed@example.test")).ok()).toBe(false);
     expect((await login(instant)).ok()).toBe(true);
+    for (const action of [
+      "provider.save",
+      "registration.policy",
+      "registration.request",
+      "registration.approve",
+      "registration.reject",
+      "registration.activate",
+      "auth.login",
+      "backup.create",
+    ]) {
+      const response = await page.request.get("/api/admin", {
+        params: { section: "audit", action, result: "succeeded" },
+      });
+      expect(response.ok()).toBe(true);
+      const history = (await response.json()) as AuditPage;
+      expect(history.events[0]?.action).toBe(action);
+      if (!["registration.request", "registration.activate"].includes(action))
+        expect(history.events[0]?.actorAccountId).toBeTruthy();
+      expect(JSON.stringify(history)).not.toContain(secret);
+    }
   } finally {
     await context.close();
     const current = await authenticateSuperAdministrator(page);
@@ -356,7 +376,7 @@ const loginAndChangeTemporaryPassword = async (
   return page;
 };
 
-test("@core @regression @access enforces roles, scopes, ACL projections, and Administration isolation", async ({
+test("@core @regression @access enforces roles, relationships, ACL projections, and Administration isolation", async ({
   browser,
   page,
 }, testInfo) => {
@@ -378,13 +398,12 @@ test("@core @regression @access enforces roles, scopes, ACL projections, and Adm
   try {
     const initialAdmin = await readAdmin(page);
     const employeeRole = initialAdmin.roles.find((role) => role.system_key === "employee");
-    const managerRole = initialAdmin.roles.find((role) => role.system_key === "manager");
+    expect(initialAdmin.roles).toHaveLength(2);
     const superAdminRole = initialAdmin.roles.find((role) => role.system_key === "superAdmin");
     const currentAdmin = initialAdmin.accounts.find(
       (account) => account.email === testAdministrator.email,
     );
     expect(employeeRole).toBeTruthy();
-    expect(managerRole).toBeTruthy();
     expect(superAdminRole).toBeTruthy();
     expect(currentAdmin).toBeTruthy();
 
@@ -407,22 +426,16 @@ test("@core @regression @access enforces roles, scopes, ACL projections, and Adm
     });
     expect(missingCsrf.status()).toBe(403);
 
-    await adminCommand(page, {
-      grants: [
-        { permission: "employee.read", scope: "all" },
-        { permission: "unit.read", scope: "all" },
-      ],
-      name: "Directory Reader",
-      type: "role.create",
+    const removedRole = await page.request.post("/api/admin", {
+      data: { type: "role.create", name: "Directory Reader", grants: [] },
+      headers: mutationHeaders(adminSession.csrfToken),
     });
-    const adminAfterRole = await readAdmin(page);
-    const customRole = adminAfterRole.roles.find((role) => role.name === "Directory Reader");
-    expect(customRole).toBeTruthy();
+    expect(removedRole.status()).toBe(400);
 
     const managerTemporaryPassword = await createAccount(page, {
       email: "avery.stone@example.test",
       employeeId: "10000000-0000-4000-8000-000000000001",
-      roleId: managerRole?.id ?? "",
+      roleId: employeeRole?.id ?? "",
     });
     const employeeTemporaryPassword = await createAccount(page, {
       email: "jordan.reed@example.test",
@@ -432,7 +445,7 @@ test("@core @regression @access enforces roles, scopes, ACL projections, and Adm
     const customTemporaryPassword = await createAccount(page, {
       email: "morgan.park@example.test",
       employeeId: "10000000-0000-4000-8000-000000000003",
-      roleId: customRole?.id ?? "",
+      roleId: employeeRole?.id ?? "",
     });
     const accountsAfterCreation = await readAdmin(page);
     const employeeAccount = accountsAfterCreation.accounts.find(
@@ -465,41 +478,39 @@ test("@core @regression @access enforces roles, scopes, ACL projections, and Adm
       expect(failure.status()).toBe(attempt === 8 ? 429 : 400);
     }
 
-    await adminCommand(page, {
-      hideEmployeesWhenUnread: true,
-      read: {
-        allAuthenticated: false,
-        relations: [],
-        roleIds: [superAdminRole?.id ?? ""],
-        userIds: [],
-      },
-      resourceId: "90000000-0000-4000-8000-000000000007",
-      resourceKind: "tag",
+    const closed = { subjects: [], userIds: [] };
+    const direct = { subjects: ["manager"], userIds: [] };
+    const fieldReaders = { subjects: ["self", "manager", "colleague"], userIds: [] };
+    const policy = {
+      hideEmployeesWhenUnread: false,
       type: "policy.update",
-      write: {
-        allAuthenticated: false,
-        relations: [],
-        roleIds: [superAdminRole?.id ?? ""],
-        userIds: [],
-      },
+      read: closed,
+      write: closed,
+    };
+    await adminCommand(page, {
+      ...policy,
+      resourceKind: "tag",
+      resourceId: "90000000-0000-4000-8000-000000000007",
+      hideEmployeesWhenUnread: true,
     });
     await adminCommand(page, {
-      hideEmployeesWhenUnread: false,
-      read: {
-        allAuthenticated: false,
-        relations: [],
-        roleIds: [superAdminRole?.id ?? ""],
-        userIds: [],
-      },
-      resourceId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      ...policy,
       resourceKind: "unit",
-      type: "policy.update",
-      write: {
-        allAuthenticated: false,
-        relations: [],
-        roleIds: [superAdminRole?.id ?? ""],
-        userIds: [],
-      },
+      resourceId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    });
+    await adminCommand(page, {
+      ...policy,
+      resourceKind: "unit",
+      resourceId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      read: { subjects: ["member", "manager", "colleague"], userIds: [] },
+      write: direct,
+    });
+    await adminCommand(page, {
+      ...policy,
+      resourceKind: "employeeField",
+      resourceId: "builtin:phone",
+      read: fieldReaders,
+      write: direct,
     });
 
     const managerContext = await browser.newContext({ baseURL: configuredOrigin() });
@@ -524,7 +535,7 @@ test("@core @regression @access enforces roles, scopes, ACL projections, and Adm
 
     for (const restrictedPage of [managerPage, employeePage, customPage]) {
       await expect(restrictedPage.getByRole("tab", { name: "Administration" })).toHaveCount(0);
-      const history = await restrictedPage.request.get("/api/admin/audit");
+      const history = await restrictedPage.request.get("/api/admin?section=audit");
       expect(history.status()).toBe(404);
       expect(await history.json()).toEqual({ error: { code: "resource_unavailable" } });
       await restrictedPage.locator('[data-demo-id="account-menu"]').click();
@@ -588,7 +599,7 @@ test("@core @regression @access enforces roles, scopes, ACL projections, and Adm
     );
     for (const [accountId, available] of [
       [managerSubject?.accountId, true],
-      [customSubject?.accountId, false],
+      [customSubject?.accountId, true],
     ] as const) {
       const response = await page.request.post("/api/editor-image-export/projection", {
         data: { accountId, viewId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" },
@@ -774,9 +785,30 @@ test("@core @regression @access enforces roles, scopes, ACL projections, and Adm
     await expect(employeePage.locator('[data-demo-id="administration-tab"]')).toHaveCount(0);
 
     await expect(employeePage.getByRole("tab", { name: "Data Download" })).toHaveCount(0);
-    await expect(customPage.getByRole("tab", { name: "Calendar" })).toHaveCount(0);
+    await expect(customPage.getByRole("tab", { name: "Calendar" })).toBeVisible();
     await expect(managerPage.getByRole("tab", { name: "Employees" })).toBeVisible();
 
+    await adminCommand(page, {
+      ...policy,
+      resourceKind: "tag",
+      resourceId: "90000000-0000-4000-8000-000000000007",
+      read: direct,
+    });
+    const outputSession = (await employeePage.request
+      .get("/api/session")
+      .then((r) => r.json())) as Bootstrap;
+    for (const type of ["image.request", "download.request"]) {
+      const exportRequest = await employeePage.request.post("/api/commands", {
+        data: { type },
+        headers: mutationHeaders(outputSession.csrfToken),
+      });
+      expect(exportRequest.status()).toBe(type === "image.request" ? 200 : 404);
+    }
+    const requests = await page.request.get("/api/admin?section=audit&action=image.request");
+    expect(((await requests.json()) as AuditPage).events[0]).toMatchObject({
+      result: "allowed",
+      actorAccountId: employeeAccount?.id,
+    });
     const managerBootstrapResponse = await managerPage.request.get("/api/session");
     const managerBootstrap = (await managerBootstrapResponse.json()) as Bootstrap;
     const productUnit = managerBootstrap.projection.views
@@ -790,6 +822,28 @@ test("@core @regression @access enforces roles, scopes, ACL projections, and Adm
       .find((unit) => unit.id === productUnit?.id);
     if (!candidateProduct) throw new Error("Product Unit is unavailable.");
     candidateProduct.name = "Managed Product";
+    const report = candidate.employees.find((e) => e.id === "10000000-0000-4000-8000-000000000004");
+    if (!report) throw new Error("Missing direct report");
+    report.phone = "+1 202 555-0114";
+    const unauthorized = structuredClone(candidate);
+    const self = unauthorized.employees.find(
+      (e) => e.id === "10000000-0000-4000-8000-000000000001",
+    );
+    if (!self) throw new Error("Missing manager");
+    self.phone = "+1 202 555-0115";
+    expect(
+      (
+        await managerPage.request.post("/api/commands", {
+          data: {
+            expectedOrganizationRevision: managerBootstrap.organizationRevision,
+            expectedSecurityRevision: managerBootstrap.securityRevision,
+            organization: unauthorized,
+            type: "organization.patch",
+          },
+          headers: mutationHeaders(managerBootstrap.csrfToken),
+        })
+      ).status(),
+    ).toBe(404);
     const allowed = await managerPage.request.post("/api/commands", {
       data: {
         expectedOrganizationRevision: managerBootstrap.organizationRevision,
@@ -835,18 +889,24 @@ test("@core @regression @access enforces roles, scopes, ACL projections, and Adm
     expect(deniedMutation.status()).toBe(404);
     expect(await deniedMutation.json()).toEqual({ error: { code: "resource_unavailable" } });
 
+    await adminCommand(page, {
+      ...policy,
+      resourceKind: "tag",
+      resourceId: "90000000-0000-4000-8000-000000000007",
+      hideEmployeesWhenUnread: true,
+    });
     await openAdministration(page);
     const panel = page.locator('[data-demo-id="administration-tab"]');
     await panel.getByRole("tab", { name: "Access", exact: true }).click();
     const resourceSearch = panel.getByRole("searchbox", { name: "Search resources" });
     await resourceSearch.fill("Phone");
     await expect(panel.getByRole("heading", { name: "Phone", exact: true })).toBeVisible();
-    const write = panel.getByRole("checkbox", { name: "All authenticated users · Write" });
+    const write = panel.getByRole("checkbox", { name: "Direct manager · Write" });
     await write.uncheck();
     await panel.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(write).toBeChecked();
     await write.uncheck();
-    await panel.getByRole("checkbox", { name: "Own profile only · Write" }).check();
+    await panel.getByRole("checkbox", { name: "Employee · Write" }).check();
     await panel.getByRole("button", { name: "Save", exact: true }).click();
     await expect(panel.getByText("Saved", { exact: true })).toBeVisible();
     await panel.getByRole("button", { name: "Tags", exact: true }).click();
@@ -856,9 +916,56 @@ test("@core @regression @access enforces roles, scopes, ACL projections, and Adm
     ).toBeChecked();
     await panel.getByRole("button", { name: "Employee fields", exact: true }).click();
     await resourceSearch.fill("Phone");
-    await expect(panel.getByRole("checkbox", { name: "Own profile only · Write" })).toBeChecked();
+    await expect(panel.getByRole("checkbox", { name: "Employee · Write" })).toBeChecked();
 
+    await expect(
+      panel.getByRole("checkbox", { name: "Super Administrator · Write" }),
+    ).toBeDisabled();
+    for (const section of ["Units", "Staffing slots", "Views"]) {
+      await panel.getByRole("button", { name: section, exact: true }).click();
+      const isView = section === "Views";
+      await expect(
+        panel.getByRole("checkbox", {
+          name: isView ? "All employees · Read" : "Team members · Read",
+        }),
+      ).toBeChecked();
+      await expect(panel.getByRole("checkbox", { name: "Direct manager · Read" })).toHaveCount(
+        isView ? 0 : 1,
+      );
+      await expect(panel.getByRole("checkbox", { name: "Employee · Read" })).toHaveCount(0);
+      const named = panel.getByRole("checkbox", { name: "morgan.park@example.test · Write" });
+      if (isView) {
+        await named.check();
+        await expect(
+          panel.getByRole("checkbox", { name: "morgan.park@example.test · Read" }),
+        ).toBeChecked();
+        await panel.getByRole("button", { name: "Cancel", exact: true }).click();
+        await expect(named).not.toBeChecked();
+      } else await expect(named).toBeVisible();
+    }
+    await page.route(
+      (url) => url.pathname === "/api/admin" && url.searchParams.get("section") === "audit",
+      (route) => route.fulfill({ status: 200, contentType: "text/html", body: "Unavailable" }),
+      { times: 1 },
+    );
     await panel.getByRole("tab", { name: "Audit", exact: true }).click();
+    await panel.getByRole("button", { name: "Retry" }).click();
+    for (const [action, target] of [
+      ["employee.update", report.id],
+      ["unit.update", candidateProduct.id],
+    ] as const) {
+      const result = await page.request.get("/api/admin?section=audit&action=" + action);
+      const changes = (await result.json()) as AuditPage;
+      expect(changes.events).toContainEqual(
+        expect.objectContaining({
+          actorAccountId: managerSubject?.accountId,
+          result: "succeeded",
+          targetIds: [target],
+        }),
+      );
+      expect(JSON.stringify(changes)).not.toContain(report.phone);
+    }
+
     const auditSearch = panel.getByRole("searchbox", { name: "Search audit log" });
     const rows = panel.locator("summary");
     await expect(rows.first()).toBeVisible();
@@ -901,22 +1008,36 @@ test("@core @regression @access enforces roles, scopes, ACL projections, and Adm
     const ids = new Set(first.events.map((e) => e.id));
     expect(second.events.every((event) => !ids.has(event.id))).toBe(true);
 
+    for (const action of [
+      "user.create",
+      "user.access.update",
+      "auth.password.change",
+      "auth.login",
+      "policy.update",
+    ]) {
+      const response = await page.request.get("/api/admin", {
+        params: { section: "audit", action, result: "succeeded" },
+      });
+      const history = (await response.json()) as AuditPage;
+      expect(history.events[0]?.action).toBe(action);
+      expect(history.events[0]?.actorAccountId).toBeTruthy();
+    }
     const accounts = await readAdmin(page);
     const customAccount = accounts.accounts.find(
       (account) => account.email === "morgan.park@example.test",
     );
     expect(customAccount).toBeTruthy();
+    const viewId = managerBootstrap.projection.views.find((v) => v.kind === "system")?.id;
     await adminCommand(page, {
-      type: "role.update",
-      roleId: customRole?.id,
-      name: "Directory Reader",
-      grants: [],
+      ...policy,
+      resourceKind: "view",
+      resourceId: viewId,
+      read: { subjects: [], userIds: [managerSubject?.accountId] },
     });
     const restricted = (await (await customPage.request.get("/api/session")).json()) as Bootstrap;
     expect(restricted.projection.views).toEqual([]);
-    expect(restricted.projection.employees.map((employee) => employee.id)).toEqual([
-      "10000000-0000-4000-8000-000000000003",
-    ]);
+    const permitted = (await (await managerPage.request.get("/api/session")).json()) as Bootstrap;
+    expect(permitted.projection.views.some((v) => v.id === viewId)).toBe(true);
     await adminCommand(page, {
       accountId: customAccount?.id ?? "",
       type: "user.sessions.revoke",

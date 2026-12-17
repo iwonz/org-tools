@@ -25,8 +25,12 @@ import { type UiTextKey, useAppFormatter, useUiText } from "@/i18n/use-ui-text";
 import { cn } from "@/lib/utils";
 
 const actions = new Map<string, UiTextKey>([
+  ["download.request", "Download data"],
+  ["image.request", "Export image"],
   ["auth.login", "Sign in"],
   ["auth.logout", "Log out"],
+  ["auth.super-admin.recovery", "Reset password"],
+  ["assignments.update", "Membership change"],
   ["auth.setup", "Create Super Administrator"],
   ["auth.password.set", "Set password"],
   ["auth.password.change", "Change password"],
@@ -59,6 +63,25 @@ const actions = new Map<string, UiTextKey>([
   ["api.post./api/admin", "Administration update"],
   ["api.post./api/commands", "Organization request"],
 ]);
+const resources = [
+  ["employee", "Employee"],
+  ["field", "Employee fields"],
+  ["tag", "Tags"],
+  ["view", "Views"],
+  ["unit", "Unit"],
+  ["slot", "Staffing slot"],
+] as const;
+function actionLabels(t: ReturnType<typeof useUiText>) {
+  const labels = new Map(Array.from(actions, ([key, label]) => [key, t(label)]));
+  for (const [kind, resource] of resources)
+    for (const [verb, label] of [
+      ["create", "Create"],
+      ["update", "Edit"],
+      ["delete", "Delete"],
+    ] as const)
+      labels.set(kind + "." + verb, t(resource) + " · " + t(label));
+  return labels;
+}
 const outcomes = {
   succeeded: ["Succeeded", HiOutlineCheckCircle],
   allowed: ["Allowed", HiOutlineCheckCircle],
@@ -112,7 +135,7 @@ function Activity({
   const success = event.result === "succeeded" || event.result === "allowed";
   const who =
     identity?.name || identity?.email || event.actorAccountId || t("Account not recorded");
-  const action = actions.get(event.action);
+  const action = actionLabels(t).get(event.action);
   const attemptedLogin = !success && event.action === "auth.login" && !!event.actorAccountId;
   return (
     <details className="group border-t first:border-0">
@@ -141,7 +164,7 @@ function Activity({
         </span>
         <span className="col-span-full row-start-3 min-w-0 md:col-span-1 md:row-start-auto">
           <span className="block truncate font-medium">
-            {attemptedLogin ? t("Sign-in attempt") : action ? t(action) : event.action}
+            {attemptedLogin ? t("Sign-in attempt") : (action ?? event.action)}
           </span>
           {target && <bdi className="block truncate text-xs text-muted-foreground">{target}</bdi>}
         </span>
@@ -205,7 +228,10 @@ export function AuditLog({ data }: { data: AdminData }) {
     () =>
       new Map([
         ...data.employees.map((e) => [e.id, e.label] as const),
-        ...data.roles.map((r) => [r.id, r.name] as const),
+        ...data.roles.map(
+          (r) =>
+            [r.id, t(r.system_key === "superAdmin" ? "Super Administrator" : "Employee")] as const,
+        ),
         ...data.resources.map((r) => [r.id, resourceLabel(r, t)] as const),
         ...data.accounts.map((a) => [a.id, a.email] as const),
       ]),
@@ -216,7 +242,7 @@ export function AuditLog({ data }: { data: AdminData }) {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries({ ...filters, before }))
     if (value.trim()) params.set(key, value.trim());
-  const url = "/api/admin/audit" + (params.size ? "?" + params.toString() : "");
+  const url = "/api/admin?section=audit" + (params.size ? "&" + params.toString() : "");
   const [attempt, retry] = useState(0);
   const request = useMemo(() => ({ url, attempt }), [url, attempt]);
   useEffect(() => {
@@ -232,6 +258,7 @@ export function AuditLog({ data }: { data: AdminData }) {
           });
           if (!response.ok) throw new Error();
           const value = (await response.json()) as AuditPage;
+          if (!Array.isArray(value.events)) throw new Error();
           if (!controller.signal.aborted) setPage(value);
         } catch {
           if (!controller.signal.aborted) setError(true);
@@ -283,7 +310,7 @@ export function AuditLog({ data }: { data: AdminData }) {
           label={t("Action")}
           placeholder={t("All actions")}
           value={filters.action}
-          options={Array.from(actions, ([id, key]) => [id, t(key)])}
+          options={Array.from(actionLabels(t))}
           change={(action) => update({ action })}
         />
         <Filter
@@ -300,13 +327,20 @@ export function AuditLog({ data }: { data: AdminData }) {
           value={filters.date}
           onChange={(event) => update({ date: event.target.value })}
         />
-        <Button variant="ghost" onClick={() => update(defaults)}>
+        <Button
+          variant="ghost"
+          onClick={() => {
+            update(defaults);
+            retry((value) => value + 1);
+          }}
+        >
           <HiOutlineArrowPath />
           {t("Reset")}
         </Button>
       </div>
       {error ? (
-        <div role="alert">
+        <div role="alert" className="flex items-center gap-3 text-sm">
+          {t("Could not load activity.")}
           <Button variant="secondary" onClick={() => retry((value) => value + 1)}>
             {t("Retry")}
           </Button>

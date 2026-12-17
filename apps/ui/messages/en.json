@@ -814,6 +814,16 @@
     "Own profile only": "Own profile only",
     "Directly managed Units": "Directly managed Units",
     "Managed Units and descendants": "Managed Units and descendants",
-    "Entire organization": "Entire organization"
+    "Entire organization": "Entire organization",
+    "Super Administrator": "Super Administrator",
+    "Other colleagues": "Other colleagues",
+    "Team members": "Team members",
+    "Direct manager": "Direct manager",
+    "All employees": "All employees",
+    "Editing includes reading. Individual permissions add to role access.": "Editing includes reading. Individual permissions add to role access.",
+    "Full access to all resources and administration.": "Full access to all resources and administration.",
+    "Reading follows resource rules. Assign individual operations in Users.": "Reading follows resource rules. Assign individual operations in Users.",
+    "Membership change": "Membership change",
+    "Could not load activity.": "Could not load activity."
   }
 }

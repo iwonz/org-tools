@@ -189,11 +189,8 @@ for (const [locale, messages] of [
     await providerDialog.getByRole("button", { name: messages.Ui.Cancel, exact: true }).click();
     await expect(providerDialog).toHaveCount(0);
     await administration.getByRole("tab", { name: messages.Ui.Roles, exact: true }).click();
-    await administration
-      .getByRole("button", { name: messages.Ui["Add permission"], exact: true })
-      .click();
+    await expect(administration).toContainText(messages.Ui["Super Administrator"]);
     await expect(administration).toContainText(messages.Ui["View Employees"]);
-    await expect(administration).toContainText(messages.Ui["Own profile only"]);
     await expect(administration).not.toContainText("employee.read");
     await expect(administration).not.toContainText("managedSubtree");
 
@@ -201,6 +198,8 @@ for (const [locale, messages] of [
     await expect(
       administration.getByRole("button", { name: messages.Ui["Employee fields"], exact: true }),
     ).toBeVisible();
+    await expect(administration).toContainText(messages.Ui["Direct manager"]);
+    await expect(administration.getByText(messages.Ui.Scope, { exact: true })).toHaveCount(0);
     await expect(
       administration.getByRole("columnheader", { name: messages.Ui.Write }),
     ).toBeVisible();

@@ -814,6 +814,16 @@
     "Own profile only": "仅限本人资料",
     "Directly managed Units": "直接管理的团队",
     "Managed Units and descendants": "管理的团队及其下级",
-    "Entire organization": "整个组织"
+    "Entire organization": "整个组织",
+    "Super Administrator": "超级管理员",
+    "Other colleagues": "其他同事",
+    "Team members": "团队成员",
+    "Direct manager": "直属主管",
+    "All employees": "全体员工",
+    "Editing includes reading. Individual permissions add to role access.": "编辑权限包含读取权限。个人权限在角色权限的基础上叠加。",
+    "Full access to all resources and administration.": "可访问所有资源及管理功能。",
+    "Reading follows resource rules. Assign individual operations in Users.": "读取遵循资源规则。可在用户中分配个人操作权限。",
+    "Membership change": "团队成员变更",
+    "Could not load activity.": "无法加载活动记录。"
   }
 }

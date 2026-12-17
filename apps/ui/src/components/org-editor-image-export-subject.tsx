@@ -308,7 +308,7 @@ export function OrgEditorImageExportSubjectSelect({
           >
             <span className="min-w-0 truncate text-start">
               {selectedSubject
-                ? `${selectedSubject.displayName} · ${selectedSubject.roleName}`
+                ? `${selectedSubject.displayName} · ${t(selectedSubject.roleName === "Super Administrator" ? "Super Administrator" : "Employee")}`
                 : t("My access")}
             </span>
             <HiOutlineChevronDown className="shrink-0" />
@@ -373,7 +373,12 @@ export function OrgEditorImageExportSubjectSelect({
                         <span className="block truncate font-medium">{option.displayName}</span>
                         {option.email && (
                           <span className="block truncate text-xs text-muted-foreground">
-                            {option.email} · {option.roleName}
+                            {option.email} ·{" "}
+                            {t(
+                              option.roleName === "Super Administrator"
+                                ? "Super Administrator"
+                                : "Employee",
+                            )}
                           </span>
                         )}
                       </span>

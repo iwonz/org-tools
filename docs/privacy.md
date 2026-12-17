@@ -31,6 +31,8 @@ audience before granting access. Each result requires access to that Template fo
 
 Audit records actor, action, result, targets, time, and correlation ID. Passwords, setup/session/
 CSRF tokens, backup passphrases, and hidden values never enter audit or application logs.
+Organization events contain up to 100 target IDs per operation, with no before/after payload.
+Export authorizations record the account and operation without document content.
 Only Super Administrators can query audit history. Actor labels use the current directory.
 Changing an account name or email changes that label. The event retains the original account ID.
 A failed login does not establish who attempted to use that account.

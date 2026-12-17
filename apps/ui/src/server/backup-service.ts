@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { gunzip, gzip } from "node:zlib";
 import type {
-  AccessAudience,
   AccountUiState,
   OrganizationDocument,
   PermissionGrant,
@@ -25,7 +24,6 @@ import { appendAuditEvent, parseOrganizationDocument } from "@/server/organizati
 import {
   EMPLOYEE_ROLE_ID,
   isValidPermissionGrant,
-  MANAGER_ROLE_ID,
   SUPER_ADMIN_ROLE_ID,
 } from "@/server/permissions";
 import { boundedText, identifier, parseProviderSettings } from "@/server/provider-settings";
@@ -422,36 +420,14 @@ const validateBackupGraph = (
   );
   const roleIds = roles.map((row) => asUuid(row.id));
   assertUnique(roleIds);
-  const systemRoleById = new Map<string, string | null>();
-  const systemKeys: string[] = [];
-  for (const row of roles) {
-    if (typeof row.name !== "string" || row.name.length < 1 || row.name.length > 120) {
-      throw new Error("invalid_backup");
-    }
-    if (
-      row.system_key !== null &&
-      row.system_key !== "superAdmin" &&
-      row.system_key !== "employee" &&
-      row.system_key !== "manager"
-    ) {
-      throw new Error("invalid_backup");
-    }
-    if (typeof row.system_key === "string") systemKeys.push(row.system_key);
-    systemRoleById.set(String(row.id), row.system_key as string | null);
-  }
-  assertUnique(systemKeys);
+  const systemRoleById = new Map(roles.map((row) => [asUuid(row.id), row.system_key]));
   if (
-    !systemKeys.includes("superAdmin") ||
-    !systemKeys.includes("employee") ||
-    !systemKeys.includes("manager")
-  ) {
-    throw new Error("invalid_backup");
-  }
-
-  if (
+    roles.length !== 2 ||
     systemRoleById.get(EMPLOYEE_ROLE_ID) !== "employee" ||
-    systemRoleById.get(MANAGER_ROLE_ID) !== "manager" ||
-    systemRoleById.get(SUPER_ADMIN_ROLE_ID) !== "superAdmin"
+    systemRoleById.get(SUPER_ADMIN_ROLE_ID) !== "superAdmin" ||
+    roles.some(
+      (row) => row.name !== (row.system_key === "employee" ? "Employee" : "Super Administrator"),
+    )
   )
     throw new Error("invalid_backup");
   const identityRows = asRows(payload.employeeIdentities, [
@@ -546,11 +522,27 @@ const validateBackupGraph = (
     ],
   ] as const) {
     const grantKeys: string[] = [];
+    const fixedReads = [
+      "employee.read",
+      "unit.read",
+      "editor.system.read",
+      "view.read",
+      "calendar.read",
+    ];
+    if (ownerKey === "role_id" && rows.length !== fixedReads.length)
+      throw new Error("invalid_backup");
     for (const row of rows) {
       const ownerId = asUuid(row[ownerKey]);
       if (!ownerIds.has(ownerId)) throw new Error("invalid_backup");
       const grant = { permission: row.permission, scope: row.scope } as PermissionGrant;
       if (!isValidPermissionGrant(grant)) throw new Error("invalid_backup");
+      if (
+        ownerKey === "role_id" &&
+        (ownerId !== EMPLOYEE_ROLE_ID ||
+          grant.scope !== "all" ||
+          !fixedReads.includes(grant.permission))
+      )
+        throw new Error("invalid_backup");
       grantKeys.push(`${ownerId}\0${grant.permission}\0${grant.scope}`);
     }
     assertUnique(grantKeys);
@@ -615,13 +607,10 @@ const validateBackupGraph = (
     }
     if (!resourceIds[kind].has(row.resource_id)) throw new Error("invalid_backup");
     if (typeof row.hide_employees_when_unread !== "boolean") throw new Error("invalid_backup");
-    const read = parseAccessAudience(row.read_audience);
-    const write = parseAccessAudience(row.write_audience);
+    const read = parseAccessAudience(row.read_audience, kind);
+    const write = parseAccessAudience(row.write_audience, kind);
     for (const audience of [read, write]) {
-      if (
-        audience.roleIds.some((roleId) => !systemRoleById.has(roleId)) ||
-        audience.userIds.some((accountId) => !accountIdSet.has(accountId))
-      ) {
+      if (audience.userIds.some((accountId) => !accountIdSet.has(accountId))) {
         throw new Error("invalid_backup");
       }
     }
@@ -631,43 +620,34 @@ const validateBackupGraph = (
   }
   assertUnique(policyKeys);
 
-  const authenticated: AccessAudience = {
-    allAuthenticated: true,
-    relations: [],
-    roleIds: [],
-    userIds: [],
-  };
   for (const view of organization.views) {
-    const unitById = new Map(view.structure.units.map((unit) => [unit.id, unit]));
-    for (const unit of view.structure.units) {
-      const child = policyByKey.get(`unit\0${unit.id}`);
-      if (child && unit.parentId) {
-        const parent = policyByKey.get(`unit\0${unit.parentId}`) ?? {
-          read: authenticated,
-          write: authenticated,
-        };
-        if (
-          !audienceIsWithin(child.read, parent.read) ||
-          !audienceIsWithin(child.write, parent.write)
-        ) {
-          throw new Error("invalid_backup");
+    const units = new Map(view.structure.units.map((unit) => [unit.id, unit]));
+    for (const unit of units.values()) {
+      for (const resource of [
+        { kind: "unit", id: unit.id, parent: unit.parentId },
+        ...unit.staffingSlots.map((slot) => ({
+          kind: "staffingSlot",
+          id: slot.id,
+          parent: unit.id,
+        })),
+      ]) {
+        const child = policyByKey.get(resource.kind + "\0" + resource.id);
+        if (!child) continue;
+        const visited = new Set<string>();
+        let id = resource.parent;
+        while (id) {
+          if (visited.has(id) || !units.has(id)) throw new Error("invalid_backup");
+          visited.add(id);
+          const parent = policyByKey.get("unit\0" + id);
+          if (
+            parent &&
+            (!audienceIsWithin(child.read, parent.read) ||
+              !audienceIsWithin(child.write, parent.write))
+          )
+            throw new Error("invalid_backup");
+          id = units.get(id)?.parentId ?? null;
         }
       }
-      for (const slot of unit.staffingSlots) {
-        const childSlot = policyByKey.get(`staffingSlot\0${slot.id}`);
-        if (!childSlot) continue;
-        const owner = policyByKey.get(`unit\0${unit.id}`) ?? {
-          read: authenticated,
-          write: authenticated,
-        };
-        if (
-          !audienceIsWithin(childSlot.read, owner.read) ||
-          !audienceIsWithin(childSlot.write, owner.write)
-        ) {
-          throw new Error("invalid_backup");
-        }
-      }
-      if (unit.parentId && !unitById.has(unit.parentId)) throw new Error("invalid_backup");
     }
   }
 

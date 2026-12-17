@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { type AuthenticatedSession, issueFederatedSession } from "@/server/auth-service";
 import { decideRegistration, signInFederated } from "@/server/enrollment";
-import { EMPLOYEE_ROLE_ID, MANAGER_ROLE_ID } from "@/server/permissions";
+import { EMPLOYEE_ROLE_ID, SUPER_ADMIN_ROLE_ID } from "@/server/permissions";
 import { connectIdentity, disconnectIdentity } from "@/server/sign-in-methods";
 
 const query = vi.hoisted(() => vi.fn());
@@ -87,7 +87,7 @@ describe("linked sign-in methods", () => {
     );
   });
 
-  it.each([EMPLOYEE_ROLE_ID, MANAGER_ROLE_ID, randomUUID()])(
+  it.each([EMPLOYEE_ROLE_ID, SUPER_ADMIN_ROLE_ID])(
     "preserves the locally assigned role %s on every provider sign-in",
     async (roleId) => {
       query.mockResolvedValueOnce({ rowCount: 1 }).mockResolvedValueOnce({
@@ -114,7 +114,7 @@ describe("linked sign-in methods", () => {
     const employee = randomUUID();
     query
       .mockReset()
-      .mockResolvedValueOnce({ rows: [{ ...identity, role_id: MANAGER_ROLE_ID }] })
+      .mockResolvedValueOnce({ rows: [{ ...identity, role_id: SUPER_ADMIN_ROLE_ID }] })
       .mockResolvedValueOnce({ rowCount: 1 })
       .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: [{ employee_id: employee }] })

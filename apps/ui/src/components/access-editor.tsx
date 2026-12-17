@@ -1,7 +1,7 @@
 "use client";
 
 import type { AccessAudience, ResourcePolicyKind } from "@org-tools/types";
-import { audienceIsWithin } from "@org-tools/types/security";
+import { audienceIsWithin, defaultAudience, RESOURCE_SUBJECTS } from "@org-tools/types/security";
 import { useMemo, useState } from "react";
 import {
   HiOutlineBuildingOffice2,
@@ -16,7 +16,6 @@ import { type AdminData, type AdminResource, resourceLabel } from "@/components/
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { PERMISSION_SCOPE_LABEL_KEYS } from "@/i18n/security-labels";
 import { useUiText } from "@/i18n/use-ui-text";
 import { cn } from "@/lib/utils";
 
@@ -27,12 +26,6 @@ const categories = [
   ["staffingSlot", "Staffing slots", HiOutlineUserPlus],
   ["view", "Views", HiOutlineRectangleStack],
 ] as const;
-const empty = (allAuthenticated = false): AccessAudience => ({
-  allAuthenticated,
-  relations: [],
-  roleIds: [],
-  userIds: [],
-});
 const keyOf = (r: AdminResource) => r.kind + ":" + r.id;
 type EditorProps = {
   data: AdminData;
@@ -40,7 +33,13 @@ type EditorProps = {
   command: (value: object) => Promise<object | null>;
 };
 type Row = { id: string; label: string; subject: AccessAudience };
-const all: Row = { id: "all", label: "", subject: empty(true) };
+const subjectNames = {
+  self: "Employee",
+  manager: "Direct manager",
+  colleague: "Other colleagues",
+  member: "Team members",
+  everyone: "All employees",
+} as const;
 
 function AudienceMatrix({
   data,
@@ -60,56 +59,35 @@ function AudienceMatrix({
   const t = useUiText();
   const [query, setQuery] = useState("");
   const [count, setCount] = useState(10);
-  const relations = (["self", "managedDirect", "managedSubtree"] as const).filter((relation) => {
-    if (read.relations.includes(relation) || write.relations.includes(relation)) return true;
-    if (kind === "view") return false;
-    return relation !== "self" || kind === "employeeField" || kind === "tag";
-  });
-  const accounts = data.accounts.filter((a) =>
-    a.email.toLowerCase().includes(query.trim().toLowerCase()),
+  const admin = data.roles.find((role) => role.system_key === "superAdmin");
+  const accounts = data.accounts.filter(
+    (a) => a.role_id !== admin?.id && a.email.toLowerCase().includes(query.trim().toLowerCase()),
   );
   const toggle = (audience: AccessAudience, row: Row, value: boolean): AccessAudience => {
-    if (row.subject.allAuthenticated) return empty(value);
     const update = <T extends string>(list: T[], subject: T[]) =>
       value ? [...new Set([...list, ...subject])] : list.filter((id) => !subject.includes(id));
     return {
-      allAuthenticated: false,
-      roleIds: update(audience.roleIds, row.subject.roleIds),
       userIds: update(audience.userIds, row.subject.userIds),
-      relations: update(audience.relations, row.subject.relations),
+      subjects: update(audience.subjects, row.subject.subjects),
     };
   };
   const cell = (row: Row, column: "read" | "write") => {
     const writing = column === "write";
     const audience = writing ? write : read;
-    const broad = audience.allAuthenticated && !row.subject.allAuthenticated;
-    const checked = audienceIsWithin(row.subject, audience);
-    const inheritedSubtree =
-      row.subject.relations.includes("managedDirect") &&
-      audience.relations.includes("managedSubtree");
-    const disabled =
-      broad ||
-      inheritedSubtree ||
-      !audienceIsWithin(row.subject, limit[column]) ||
-      (writing && !audienceIsWithin(row.subject, read));
+    const locked = row.id === "superAdmin";
+    const checked =
+      locked ||
+      row.subject.subjects.some((s) => audience.subjects.includes(s)) ||
+      row.subject.userIds.some((id) => audience.userIds.includes(id));
     return (
       <Checkbox
         aria-label={row.label + " · " + t(writing ? "Write" : "Read")}
         checked={checked}
-        disabled={disabled}
+        disabled={locked || (!checked && !audienceIsWithin(row.subject, limit[column]))}
         onCheckedChange={(value) => {
           const next = toggle(audience, row, value === true);
-          if (writing) onChange(read, next);
-          else if (audienceIsWithin(write, next)) onChange(next, write);
-          else if (write.allAuthenticated) onChange(next, empty());
-          else {
-            const reduced = toggle(write, row, false);
-            if (!audienceIsWithin(reduced, next))
-              reduced.relations = reduced.relations.filter((r) =>
-                audienceIsWithin({ ...empty(), relations: [r] }, next),
-              );
-            onChange(next, reduced);
-          }
+          if (writing) onChange(value === true ? toggle(read, row, true) : read, next);
+          else onChange(next, value === true ? write : toggle(write, row, false));
         }}
       />
     );
@@ -145,30 +123,19 @@ function AudienceMatrix({
           </tr>
         </thead>
         <tbody>
-          {row({ ...all, label: t("All authenticated users") })}
           {group(t("Roles"))}
-          {data.roles
-            .filter((role) => role.system_key !== "superAdmin")
-            .map((role) =>
-              row({
-                id: role.id,
-                label:
-                  role.system_key === "manager" && role.name === "Manager"
-                    ? t("Manager")
-                    : role.system_key === "employee" && role.name === "Employee"
-                      ? t("Employee")
-                      : role.name,
-                subject: { ...empty(), roleIds: [role.id] },
-              }),
-            )}
-          {relations.length > 0 && group(t("Scope"))}
-          {relations.map((relation) =>
+          {RESOURCE_SUBJECTS[kind].map((subject) =>
             row({
-              id: relation,
-              label: t(PERMISSION_SCOPE_LABEL_KEYS[relation]),
-              subject: { ...empty(), relations: [relation] },
+              id: subject,
+              label: t(subjectNames[subject]),
+              subject: { subjects: [subject], userIds: [] },
             }),
           )}
+          {row({
+            id: "superAdmin",
+            label: t("Super Administrator"),
+            subject: defaultAudience(kind),
+          })}
           {group(t("Users"))}
           <tr>
             <td className="p-2" colSpan={3}>
@@ -189,7 +156,7 @@ function AudienceMatrix({
             row({
               id: account.id,
               label: account.email,
-              subject: { ...empty(), userIds: [account.id] },
+              subject: { subjects: [], userIds: [account.id] },
             }),
           )}
           {!accounts.length && (
@@ -243,13 +210,14 @@ function PolicyEditor({
     parentId = unit.parentId;
   }
   const limit = {
-    read: boundary?.policy.read_audience ?? empty(true),
-    write: boundary?.policy.write_audience ?? empty(true),
+    read: boundary?.policy.read_audience ?? defaultAudience(resource.kind, true),
+    write: boundary?.policy.write_audience ?? defaultAudience(resource.kind, true),
   };
   const closed = resource.defaultAudience === "closed";
   const initial = {
-    read: stored?.read_audience ?? (closed ? empty() : limit.read),
-    write: stored?.write_audience ?? (closed ? empty() : limit.write),
+    read: stored?.read_audience ?? (closed ? defaultAudience(resource.kind) : limit.read),
+    write:
+      stored?.write_audience ?? boundary?.policy.write_audience ?? defaultAudience(resource.kind),
     hideEmployeesWhenUnread: stored?.hide_employees_when_unread ?? false,
   };
   const [draft, setDraft] = useState<typeof initial | null>(null);
@@ -281,7 +249,7 @@ function PolicyEditor({
         <div className="min-w-0 flex-1 basis-44">
           <h2 className="font-semibold [overflow-wrap:anywhere]">{title}</h2>
           <p className="mt-1 text-xs text-muted-foreground">
-            {t("Access policies combine permissions with resource audiences.")}
+            {t("Editing includes reading. Individual permissions add to role access.")}
           </p>
           {boundary && (
             <p className="mt-1 text-xs font-medium text-signal">

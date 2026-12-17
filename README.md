@@ -82,10 +82,9 @@ Neither check runs in the application or receives deployment data.
 
 The first account is a Super Administrator. **Administration** supports account creation,
 [registration review and OIDC providers](docs/usage.md#registration). Password signup starts
-closed. Every ordinary account links to one Employee with the same email. Roles
-are reusable permission sets; direct grants can add permissions to one account. Manager scopes are
-derived from boss assignments in the system View and never arise automatically from the Employee
-role. Resource policies can restrict fields, Tags, Units, staffing slots, and custom Views. The
+closed. Every ordinary account links to one Employee with the same email. Accounts use Employee or Super
+Administrator. Direct managers get only the resource access selected by an administrator.
+Individual operations can be assigned to specific users. Resource policies can restrict fields, Tags, Units, staffing slots, and custom Views. The
 server removes inaccessible values before sending a response; Download and PNG export use the same
 authorized projection.
 
