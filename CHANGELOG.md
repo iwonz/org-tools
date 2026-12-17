@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.0](https://github.com/iwonz/org-tools/compare/v1.2.0...v1.3.0) (2026-12-17)
+
+
+### Features
+
+* **tooling:** add just commands for development, checks and builds ([520933d](https://github.com/iwonz/org-tools/commit/520933d931eba5e5fcbec60ce942953515464574))
+
 ## [1.2.0](https://github.com/iwonz/org-tools/compare/v1.1.2...v1.2.0) (2026-12-17)
 
 
