@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.1](https://github.com/iwonz/org-tools/compare/v2.0.0...v2.0.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **branding:** unify the Org Tools monogram across the app and browser ([7658153](https://github.com/iwonz/org-tools/commit/7658153ac2c8bf760027ad6aac7ef30eacc7cd54))
+
 ## [2.0.0](https://github.com/iwonz/org-tools/compare/v1.5.0...v2.0.0) (2026-12-17)
 
 
