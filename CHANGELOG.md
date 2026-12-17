@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.0.0](https://github.com/iwonz/org-tools/compare/v1.5.0...v2.0.0) (2026-12-17)
+
+
+### ⚠ BREAKING CHANGES
+
+* **admin:** simplify roles and resource access and restore audit history
+
+### Features
+
+* **admin:** simplify roles and resource access and restore audit history ([4d47348](https://github.com/iwonz/org-tools/commit/4d47348dcfafec78460ff3ac1b724637628dc96f))
+
 ## [1.5.0](https://github.com/iwonz/org-tools/compare/v1.4.1...v1.5.0) (2026-12-17)
 
 
