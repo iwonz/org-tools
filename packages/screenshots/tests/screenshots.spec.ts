@@ -241,7 +241,16 @@ test("captures sign-in and Administration", async ({ page }) => {
   );
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await expect(page.locator('[data-demo-id="login-form"]')).toBeVisible();
-  const logos = page.locator('[data-demo-id="login-form"] img');
+  const mark = page.locator('[data-demo-id="auth-heading"] img');
+  await expect(page.locator('link[rel="icon"][href="/favicon.svg"]')).toHaveCount(1);
+  await expect(mark).toHaveAttribute("src", "/favicon.svg");
+  await expect(mark).toHaveAttribute("alt", "");
+  await expect(mark).toHaveCSS("width", "36px");
+  await expect(mark).toHaveCSS("height", "36px");
+  await mark.evaluate((image: HTMLImageElement) => image.decode());
+  const logos = page.locator(
+    '[data-demo-id="login-form"] [data-screenshot-raster-noise="provider-logo"] img',
+  );
   await expect(logos).toHaveCount(3);
   await logos.evaluateAll((images) =>
     Promise.all(images.map((image) => (image as HTMLImageElement).decode())),

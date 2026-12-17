@@ -847,7 +847,10 @@ test("@core @regression @employees @units @editor opens a blank state with all p
   await expect(sidebar.locator('[data-demo-id="sidebar-actions"]')).toHaveCount(1);
   await expect(header).toHaveCount(0);
   await expect(sidebar.getByText("Org Tools", { exact: true })).toBeHidden();
-  await expect(page.locator('[data-demo-id="sidebar-header"] svg')).toHaveCount(1);
+  const mark = sidebar.locator('[data-demo-id="sidebar-header"] img');
+  await expect(mark).toHaveAttribute("src", "/favicon.svg");
+  await expect(mark).toHaveAttribute("alt", "");
+  await mark.evaluate((image: HTMLImageElement) => image.decode());
   await expect(page.locator('[data-demo-id="app-title"]')).toHaveCount(0);
   await expect(sidebar).toHaveCSS("box-shadow", "none");
   const navigationBox = await navigation.boundingBox();
@@ -983,6 +986,7 @@ test("@regression @localization contains the collapsible sidebar at narrow and d
   const sidebar = page.locator('[data-demo-id="app-sidebar"]');
   const sidebarToggle = page.locator('[data-demo-id="sidebar-toggle"]');
   const accountLabel = page.locator('[data-demo-id="account-menu"] [data-sidebar-label]');
+  const mark = sidebar.locator('[data-demo-id="sidebar-header"] img');
 
   await expectSidebarNavigation(page, 64);
   await expectSidebarActions(page);
@@ -1015,6 +1019,8 @@ test("@regression @localization contains the collapsible sidebar at narrow and d
     await expect(sidebarToggle).toBeVisible();
     await expectStableHoverGeometry(sidebarToggle);
     await expectStablePressedGeometry(sidebarToggle);
+    const compactMark = await mark.boundingBox();
+    expect(compactMark).toMatchObject({ width: 32, height: 32 });
     const compactNavigationItem = page.locator('[data-demo-id="tab-units"]');
     const [toggleStyle, compactToggleGeometry, compactNavigationGeometry] = await Promise.all([
       sidebarToggle.evaluate((element) => {
@@ -1123,6 +1129,7 @@ test("@regression @localization contains the collapsible sidebar at narrow and d
       sidebarToggle.boundingBox(),
       getSidebarControlGeometry(sidebarToggle),
     ]);
+    expect(await mark.boundingBox()).toEqual(compactMark);
     expect(expandedHeaderBox).not.toBeNull();
     expect(expandedToggleBox).not.toBeNull();
     expect(expandedToggleGeometry).toEqual(await getSidebarControlGeometry(compactNavigationItem));

@@ -31,8 +31,9 @@ The example shows email and password alongside three enabled OIDC providers.
 The Registration tab in Administration controls password signup, pending requests and OIDC providers.
 Inspect the provider dialog, its copyable callback and per-product instructions, and the Sign-in
 methods dialog in the account menu. Named providers show local product logos on all three surfaces.
-The login scenario decodes each logo before capture. The bounded raster comparison applies to
-individual icon boxes to accommodate small antialiasing differences.
+The login scenario checks that the Org Tools monogram matches the browser icon and decodes
+all four images before capture. Only the provider icons allow small antialiasing differences
+within their individual boxes.
 The Authentik, Authelia, Logto and Keycloak SVGs come from
 [Dashboard Icons](https://github.com/homarr-labs/dashboard-icons/tree/main/svg) with the
 [bundled license](../apps/ui/public/providers/LICENSE.txt). Auth0 and OpenID marks use Simple Icons

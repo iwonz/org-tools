@@ -12,6 +12,7 @@ Org Tools is one Next.js standalone application backed by PostgreSQL.
   and settings objects by reference. Shallow collections track membership without recursively
   converting employee and canvas records.
 - The sidebar lists authorized destinations directly. Search belongs to individual workflows.
+  Authentication screens, the sidebar and the browser tab share the local `/favicon.svg` monogram.
   The editor uses its container width to arrange controls, with a viewport-only dot grid aligned
   to the adaptive document grid. These layers are separate from the exported node layout.
 - `packages/types` owns exact organization, UI, account, role, permission, ACL, projection, and
