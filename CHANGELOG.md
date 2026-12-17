@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.2](https://github.com/iwonz/org-tools/compare/v2.0.1...v2.0.2) (2026-12-17)
+
+
+### Bug Fixes
+
+* **auth:** accept account passwords starting at eight characters ([4915e4f](https://github.com/iwonz/org-tools/commit/4915e4f38528142b015fe859811f75004e33d05f))
+
 ## [2.0.1](https://github.com/iwonz/org-tools/compare/v2.0.0...v2.0.1) (2026-12-17)
 
 
