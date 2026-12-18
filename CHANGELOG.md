@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.0.4](https://github.com/iwonz/org-tools/compare/v3.0.3...v3.0.4) (2026-12-18)
+
+
+### Bug Fixes
+
+* **state:** validate organization documents independently of account preferences ([2f40ec6](https://github.com/iwonz/org-tools/commit/2f40ec6bff67b7c0780bbcbf50dd78201fc2e287))
+
 ## [3.0.3](https://github.com/iwonz/org-tools/compare/v3.0.2...v3.0.3) (2026-12-18)
 
 
