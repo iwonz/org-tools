@@ -748,6 +748,8 @@
     "Super Administrators always have access. Clear all choices to restrict access to them.": "超级管理员始终有权访问。取消全部勾选即可仅允许超级管理员访问。",
     "Actor": "操作人",
     "Targets": "操作对象",
+    "Local operator": "本地操作员",
+    "Choose a password different from the temporary password.": "请选择与临时密码不同的密码。",
     "Account not recorded": "未记录账号",
     "All accounts": "全部账号",
     "All actions": "全部操作",

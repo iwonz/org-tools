@@ -748,6 +748,8 @@
     "Super Administrators always have access. Clear all choices to restrict access to them.": "Super Administrators always have access. Clear all choices to restrict access to them.",
     "Actor": "Actor",
     "Targets": "Targets",
+    "Local operator": "Local operator",
+    "Choose a password different from the temporary password.": "Choose a password different from the temporary password.",
     "Account not recorded": "Account not recorded",
     "All accounts": "All accounts",
     "All actions": "All actions",

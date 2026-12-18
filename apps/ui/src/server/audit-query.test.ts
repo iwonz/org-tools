@@ -20,6 +20,14 @@ describe("audit queries", () => {
     ).rejects.toThrow(SyntaxError);
     expect(query).not.toHaveBeenCalled();
   });
+  it("uses the unified history for both the cursor and the page", async () => {
+    const query = vi.fn().mockResolvedValue({ rows: [] });
+    const before = "10000000-0000-4000-8000-000000000001";
+    await readAuditPage({ query } as unknown as Pool, new URLSearchParams({ before }));
+    expect(query.mock.calls[0]?.[0].match(/FROM audit_history/g)).toHaveLength(2);
+    expect(query.mock.calls[0]?.[1]).toEqual([before]);
+  });
+
   it("binds UTC bounds and literal search terms and limits the page", async () => {
     const rows = Array.from({ length: 26 }, (_, i) => ({ id: String(i) }));
     const query = vi.fn().mockResolvedValue({ rows });

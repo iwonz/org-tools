@@ -6,7 +6,7 @@ Create `.env` and external storage with `./bin/org-tools env init`, then run
 `./bin/org-tools up`. Open the exact `ORG_TOOLS_PUBLIC_ORIGIN`. On an empty installation, enter the
 setup token from `.env`, an email, and a password of 8–128 Unicode code points. This one-time form
 creates the first Super Administrator. Later visits show email/password sign in. The same bounds
-apply to registration, setting a password after OIDC sign-in, password changes and local recovery.
+apply to registration, setting a password after OIDC sign-in and password changes.
 
 On Linux, the PostgreSQL 18 image changes user before opening its nested cluster. The generated
 `~/.org-tools` parent is private (`0700`). Only the mount root `~/.org-tools/postgres` grants
@@ -193,7 +193,8 @@ The application never truncates history to fit. Test recovery in a disposable in
 
 Enter the current administrator password and a passphrase of 15–128 Unicode code points to create
 an encrypted `.org-tools-backup`. It includes organization, account password hashes, roles, grants,
-policies, per-account UI, and audit. It includes provider settings,
+policies, per-account UI, and portable audit history. The local administrative journal stays on
+this installation across Restore and is excluded from the file. The file includes provider settings,
 identity links, registration policy and pending requests. It excludes client secrets, sign-in flows,
 sessions, CSRF, setup token and rate-limit state. Restored providers start disabled.
 
@@ -274,5 +275,7 @@ deleting external data. Update `ORG_TOOLS_IMAGE` or pull the current tag, then r
 app remains unavailable until the schema issue is resolved.
 
 Use `./bin/org-tools reset-super-admin-password` from a trusted local TTY when the administrator
-password is lost. It resets the selected Super Administrator, revokes sessions, requires password
-change at next login, and appends an audit event.
+password is lost. Enter the active Super Administrator's email. The command revokes all sessions
+for that account, records the operator action, then displays a generated temporary password once.
+Keep the terminal private and disable recording. Sign in with the temporary password and choose
+a different password to continue. If the terminal disconnects, repeat the recovery procedure.

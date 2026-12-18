@@ -748,6 +748,8 @@
     "Super Administrators always have access. Clear all choices to restrict access to them.": "يتمتع المشرفون المتميزون دائمًا بإمكانية الوصول. ألغِ كل الخيارات لقصر الوصول عليهم.",
     "Actor": "المنفّذ",
     "Targets": "العناصر المستهدفة",
+    "Local operator": "المشغّل المحلي",
+    "Choose a password different from the temporary password.": "اختر كلمة مرور تختلف عن كلمة المرور المؤقتة.",
     "Account not recorded": "لم يُسجَّل الحساب",
     "All accounts": "كل الحسابات",
     "All actions": "كل الإجراءات",

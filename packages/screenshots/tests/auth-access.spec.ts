@@ -364,10 +364,22 @@ test("@regression @authentication reviews password signup and manages OIDC witho
   } finally {
     await context.close();
     const current = await authenticateSuperAdministrator(page);
-    const request = page.context().request;
+    const admin = (await (await page.request.get("/api/session")).json()).account.id;
+    const browserContext = page.context();
+    const request = browserContext.request;
     await page.close();
     const restored = await request.post("/api/backup", restoreRequest(current.csrfToken, baseline));
     expect(restored.ok(), await restored.text()).toBe(true);
+    const reopened = await browserContext.newPage();
+    await authenticateSuperAdministrator(reopened);
+    for (const action of ["backup.restore", "registration.reject"]) {
+      const history = await request.get("/api/admin/audit", {
+        params: { action, result: "succeeded" },
+      });
+      expect(history.ok()).toBe(true);
+      expect(((await history.json()) as AuditPage).events[0]?.actorAccountId).toEqual(admin);
+    }
+    await reopened.close();
   }
 });
 
@@ -394,6 +406,14 @@ const loginAndChangeTemporaryPassword = async (
   expect(temporary.ok()).toBe(true);
   const bootstrap = (await temporary.json()) as Bootstrap;
   expect(bootstrap.account.mustChangePassword).toBe(true);
+  const reuse = await page.request.post("/api/auth/password", {
+    data: {
+      currentPassword: credentials.temporaryPassword,
+      password: credentials.temporaryPassword,
+    },
+    headers: mutationHeaders(bootstrap.csrfToken),
+  });
+  expect(reuse.status()).toBe(400);
   const change = await page.request.post("/api/auth/password", {
     data: {
       currentPassword: credentials.temporaryPassword,

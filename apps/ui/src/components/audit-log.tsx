@@ -133,8 +133,12 @@ function Activity({
   const format = useAppFormatter();
   const [result, Icon] = outcomes[event.result];
   const success = event.result === "succeeded" || event.result === "allowed";
-  const who =
-    identity?.name || identity?.email || event.actorAccountId || t("Account not recorded");
+  const actor =
+    event.actorAccountId ??
+    (event.action === "auth.super-admin.recovery"
+      ? t("Local operator")
+      : t("Account not recorded"));
+  const who = identity?.name || identity?.email || actor;
   const action = actionLabels(t).get(event.action);
   const attemptedLogin = !success && event.action === "auth.login" && !!event.actorAccountId;
   return (
@@ -181,10 +185,7 @@ function Activity({
       </summary>
       <dl className="grid gap-2 border-t bg-muted/20 p-4 text-xs md:grid-cols-[auto_minmax(0,1fr)] md:gap-x-6">
         {[
-          [
-            t(attemptedLogin ? "Attempted account" : "Actor"),
-            event.actorAccountId ?? t("Account not recorded"),
-          ],
+          [t(attemptedLogin ? "Attempted account" : "Actor"), actor],
           [t("Action"), event.action],
           [t("Targets"), event.targetIds.join(", ")],
           [t("Correlation ID"), event.correlationId],

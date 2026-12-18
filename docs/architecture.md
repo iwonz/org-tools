@@ -53,8 +53,9 @@ refetch. Per-account UI writes never serialize organization data.
 
 ## Authentication
 
-The first account is created once using `ORG_TOOLS_SETUP_TOKEN`. The UI, server and local recovery
-command share the account password bounds of 8–128 Unicode code points. Passwords use Argon2id with an
+The first account is created once using `ORG_TOOLS_SETUP_TOKEN`. The UI and server
+enforce account password bounds of 8–128 Unicode code points. Local recovery generates a random
+temporary password, revokes sessions and requires a different password before product access. Passwords use Argon2id with an
 individual salt (`64 MiB`, `t=3`, `p=1`). Sessions use random 256-bit opaque tokens; PostgreSQL
 stores only SHA-256 digests. A session and its cookie expire 31 days after issuance regardless of
 activity. Successful authenticated responses reissue an existing cookie only for the session's
@@ -183,7 +184,13 @@ Backup includes registration settings, provider definitions, pending requests an
 It excludes client secrets, provider enablement, login flows, sessions, CSRF, setup token and rate
 limits. Restore leaves all providers disabled. JSON is validated, gzip compressed, and encrypted with AES-256-GCM using an Argon2id key.
 Restore validates a detached graph, takes an exclusive maintenance lock, writes an external
-encrypted recovery backup, replaces all data in one transaction, and revokes sessions.
+encrypted recovery backup, replaces all portable data in one transaction, and revokes sessions.
+
+The installation journal retains administrative actions in PostgreSQL independently of snapshots.
+A single statement records each portable administrative event and its local copy. Restore and
+operator recovery write directly to the journal. Its actor UUID has no account foreign key.
+The application can read and append entries. The audit view merges both sources by event ID,
+prefers local records, and uses one timestamp and ID cursor across both sources.
 
 The root justfile exposes local development and validation commands. It passes arguments as
 quoted positional parameters to the launcher, which owns environment validation, credentials

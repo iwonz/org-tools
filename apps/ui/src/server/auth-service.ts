@@ -17,6 +17,7 @@ import {
   hashPassword,
   isPlausibleAccountEmail,
   normalizeAccountEmail,
+  PasswordPolicyError,
   safeTokenEqual,
   verifyPassword,
 } from "@/server/auth-crypto";
@@ -497,6 +498,9 @@ export class AuthService {
     const current = result.rows[0];
     if (!current || !(await verifyPassword(current.password_hash, currentPassword)).valid) {
       throw new AuthenticationError("invalid_credentials");
+    }
+    if (session.account.mustChangePassword && currentPassword === password) {
+      throw new PasswordPolicyError();
     }
     const passwordHash = await hashPassword(password);
     await withDatabaseTransaction(async (client) => {

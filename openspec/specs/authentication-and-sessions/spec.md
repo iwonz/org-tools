@@ -42,14 +42,14 @@ accounts from incorrect passwords.
 
 #### Scenario: Use a temporary password
 - **WHEN** a newly created or reset account signs in with its temporary password
-- **THEN** only the password-change workflow is available until a compliant new password is stored
+- **THEN** only the password-change workflow is available until a compliant password different from the temporary password is stored
 
 #### Scenario: Reject an invalid password
 - **WHEN** setup, signup, initial password creation, reset, or password change receives a password outside the length bounds
 - **THEN** no credential or session changes and a localized validation error is returned
 
 #### Scenario: Use the minimum password length
-- **WHEN** a user chooses exactly eight Unicode code points during setup, signup, initial password creation, password change or local recovery
+- **WHEN** a user chooses exactly eight Unicode code points during setup, signup, initial password creation or password change
 - **THEN** the password meets the length requirement and can be used for sign-in and current-password confirmation
 
 #### Scenario: Keep the backup passphrase independent
@@ -109,7 +109,12 @@ event. It SHALL NOT print stored hashes, session values, or database credentials
 
 #### Scenario: Recover a Super Administrator
 - **WHEN** an operator runs the recovery command in a TTY and identifies an active Super Administrator
-- **THEN** a new temporary password is shown once and all prior sessions become unusable
+- **THEN** a generated temporary password is shown once on the terminal after commit and all prior sessions become unusable
+- **AND** the audit identifies the local operator and affected account separately
+
+#### Scenario: Roll back recovery
+- **WHEN** recovery cannot commit the credential, revocation, local audit and security notification together
+- **THEN** no temporary password is displayed and the original account and sessions remain current
 
 ### Requirement: Password registration and OIDC share an activation policy
 Password signup SHALL start disabled. The approval switch SHALL default on for new password and OIDC registrations. Pending requests SHALL have no session or organization access. Activation SHALL link an eligible unclaimed Employee or create one with a UUID v4 and initialize the account and UI atomically. Password signup SHALL use bounded requests, rate limiting, password hashing and generic duplicate responses.

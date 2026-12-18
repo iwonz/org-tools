@@ -209,19 +209,26 @@ export const appendAuditEvent = async (
   client: PoolClient,
   input: Omit<AuditEvent, "createdAt" | "id">,
 ): Promise<void> => {
-  await client.query(
-    `INSERT INTO audit_events
-       (id, actor_account_id, action, target_ids, result, correlation_id)
-     VALUES ($1, $2, $3, $4::jsonb, $5, $6)`,
-    [
-      randomUUID(),
-      input.actorAccountId,
-      input.action,
-      JSON.stringify(input.targetIds),
-      input.result,
-      input.correlationId,
-    ],
-  );
+  // Restore may have replaced the actor's account. Imported rows bypass this writer.
+  const localOnly = input.action === "backup.restore";
+  const sql = localOnly
+    ? `INSERT INTO installation_audit
+         (id, actor_account_id, action, target_ids, result, correlation_id)
+       VALUES ($1, $2, $3, $4::jsonb, $5, $6)`
+    : `WITH event AS (
+         INSERT INTO audit_events (id, actor_account_id, action, target_ids, result, correlation_id)
+         VALUES ($1, $2, $3, $4::jsonb, $5, $6)
+         RETURNING *
+       )
+       INSERT INTO installation_audit SELECT * FROM event WHERE is_administrative_event(action)`;
+  await client.query(sql, [
+    randomUUID(),
+    input.actorAccountId,
+    input.action,
+    JSON.stringify(input.targetIds),
+    input.result,
+    input.correlationId,
+  ]);
 };
 
 const pruneServerEvents = async (client: PoolClient): Promise<void> => {

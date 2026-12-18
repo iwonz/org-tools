@@ -748,6 +748,8 @@
     "Super Administrators always have access. Clear all choices to restrict access to them.": "Los superadministradores siempre tienen acceso. Desmarca todo para limitar el acceso a ellos.",
     "Actor": "Responsable",
     "Targets": "Objetivos",
+    "Local operator": "Operador local",
+    "Choose a password different from the temporary password.": "Elige una contraseña distinta de la temporal.",
     "Account not recorded": "Cuenta sin registrar",
     "All accounts": "Todas las cuentas",
     "All actions": "Todas las acciones",

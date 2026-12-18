@@ -37,6 +37,13 @@ Only Super Administrators can query audit history. Actor labels use the current 
 Changing an account name or email changes that label. The event retains the original account ID.
 A failed login does not establish who attempted to use that account.
 
+The local journal retains administrative account and permission changes, provider settings,
+registration decisions, Backup, Restore and local recovery across snapshot replacement.
+It stores actor and target identifiers without copying names or addresses. A restored directory
+may lack an actor, in which case Audit shows the UUID. Terminal recovery identifies a local
+operator and records the affected account separately. Journal entries persist in PostgreSQL
+for the life of the installation. Plan storage accordingly.
+
 Browser responses deny framing, suppress referrers and MIME sniffing, restrict browser capabilities,
 isolate opener/resource contexts, and allow scripts, styles, fonts, images, connections, and workers
 only from the application plus the bounded `data:`/`blob:` uses required for embedded media and
@@ -72,7 +79,7 @@ selector is built only from the chosen export subject's already-authorized Tag c
 definitions or values are therefore never needed to render the selector or image.
 
 Complete Backup and Restore require the Super Administrator role and current-password
-reauthentication. It includes password hashes, roles, grants, ACL, UI states, and audit so recovery
+reauthentication. It includes password hashes, roles, grants, ACL, UI states, and portable audit events so recovery
 is complete, but excludes live sessions, CSRF, setup token, and rate-limit buckets. AES-256-GCM
 detects tampering; the passphrase is never stored. Restore creates a timestamped encrypted recovery
 copy before its atomic replacement and then revokes all sessions.

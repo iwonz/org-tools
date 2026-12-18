@@ -895,7 +895,7 @@ export class BackupService {
         await insertRows(client, "audit_events", payload.auditEvents);
         await appendAuditEvent(client, {
           action: "backup.restore",
-          actorAccountId: null,
+          actorAccountId: session.account.id,
           correlationId: randomUUID(),
           result: "succeeded",
           targetIds: [],

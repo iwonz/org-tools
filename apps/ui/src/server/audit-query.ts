@@ -54,13 +54,13 @@ export async function readAuditPage(pool: Pool, params: URLSearchParams): Promis
     if (!uuid.test(before)) throw new SyntaxError();
     // Compare at PostgreSQL timestamp precision, even when multiple rows share a millisecond.
     conditions.push(
-      `(e.created_at,e.id)<(SELECT created_at,id FROM audit_events WHERE id=${bind(before)}::uuid)`,
+      `(e.created_at,e.id)<(SELECT created_at,id FROM audit_history WHERE id=${bind(before)}::uuid)`,
     );
   }
   const { rows } = await pool.query<AuditEvent>(
     `SELECT e.id::text, e.action, e.result, e.actor_account_id::text AS "actorAccountId",
  e.target_ids AS "targetIds", e.correlation_id::text AS "correlationId", e.created_at AS "createdAt"
- FROM audit_events e ${query ? "LEFT JOIN accounts a ON a.id = e.actor_account_id" : ""}
+ FROM audit_history e ${query ? "LEFT JOIN accounts a ON a.id = e.actor_account_id" : ""}
  ${conditions.length ? "WHERE " + conditions.join(" AND ") : ""}
  ORDER BY e.created_at DESC,e.id DESC LIMIT ${pageSize + 1}`,
     values,

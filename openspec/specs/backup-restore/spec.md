@@ -6,7 +6,7 @@ audit data while excluding live authentication secrets.
 ## Requirements
 ### Requirement: Complete Backup is encrypted and reauthenticated
 A Super Administrator SHALL re-enter their current password before the server
-serializes organization, accounts, password hashes, roles, grants, policies, UI states, and audit.
+serializes organization, accounts, password hashes, roles, grants, policies, UI states, and portable audit events. The local installation journal SHALL be excluded.
 Sessions, CSRF values, setup token, and rate-limit state SHALL be excluded. The compressed payload
 SHALL be encrypted with AES-256-GCM using a per-backup Argon2id passphrase key and an authenticated
 current-format header.
@@ -37,7 +37,12 @@ unknown formats without changing current data.
 Before replacement, Restore SHALL obtain a maintenance lock and write a timestamped encrypted recovery
 Backup of current restorable data to the configured external backup directory. It SHALL replace all
 restorable tables in one transaction. Failure SHALL preserve current data and sessions; success SHALL
-revoke every session and require login.
+revoke every session and require login. Restore SHALL preserve the local journal and record its initiating account ID there in the replacement transaction.
+
+#### Scenario: Restore a snapshot without the operator account
+- **WHEN** a replacement removes the initiating account
+- **THEN** the Restore event retains the original actor UUID without a dependency on the replacement directory
+- **AND** imported audit events do not become installation journal entries
 
 #### Scenario: Complete Restore
 - **WHEN** candidate validation, recovery Backup, and transactional replacement all succeed

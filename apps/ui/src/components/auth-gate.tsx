@@ -84,8 +84,10 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   }
 
   if (auth.mode === "authenticated" && auth.bootstrap?.account.mustChangePassword) {
+    const reused = password.length > 0 && password === nextPassword;
     const change = (event: FormEvent) => {
       event.preventDefault();
+      if (reused) return;
       setPending(true);
       void auth.changePassword(password, nextPassword).finally(() => setPending(false));
     };
@@ -132,12 +134,14 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
               />
             </div>
           </div>
-          {auth.error && (
+          {(reused || auth.error) && (
             <p className="mt-4 text-sm font-medium text-destructive" role="alert">
-              {t("The current password is incorrect.")}
+              {reused
+                ? t("Choose a password different from the temporary password.")
+                : t("The current password is incorrect.")}
             </p>
           )}
-          <Button className="mt-6 w-full" disabled={pending} type="submit">
+          <Button className="mt-6 w-full" disabled={pending || reused} type="submit">
             {t("Change password")}
           </Button>
         </form>

@@ -96,6 +96,12 @@ try {
   await client.query(
     `REVOKE INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON schema_migrations FROM ${quoteIdentifier(applicationUser)}`,
   );
+  await client.query(
+    `REVOKE UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON installation_audit FROM ${quoteIdentifier(applicationUser)}`,
+  );
+  await client.query(
+    `REVOKE INSERT, UPDATE, DELETE ON audit_history FROM ${quoteIdentifier(applicationUser)}`,
+  );
   await client.query(`GRANT SELECT ON schema_migrations TO ${quoteIdentifier(applicationUser)}`);
   await client.query(
     `GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO ${quoteIdentifier(applicationUser)}`,
