@@ -70,7 +70,11 @@ Shared command and result types live in `packages/types/security.ts` and
 methods and CSRF headers. It preserves conflict status for the synchronization controller
 and requires an explicit allow response for output. The server state module decodes the
 envelope, leaving the organization graph unknown until complete or projection parsing.
-Administration retains its own command decoder. Shared tab eligibility controls both
+The server access module exposes the Administration service and its strict decoder. Directory
+reads, account operations and policy traversal are private to the module. Enrollment retains
+provider and registration decisions. The service checks the actor and active session, dispatches
+on the command type, then records the outcome and security revision on the same transaction
+client. Result credentials never enter the audit payload. Shared tab eligibility controls both
 navigation and UI fallback. Each server action still checks its own authorization.
 
 ## Authentication

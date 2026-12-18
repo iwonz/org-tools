@@ -8,7 +8,7 @@ import {
   writeAccountUi,
 } from "@/client/runtime/state";
 import { createBlankOrgToolsState } from "@/lib/org-file";
-import { parseAdminCommand } from "@/server/admin-service";
+import { parseAdminCommand } from "@/server/modules/access";
 import { parseCommand } from "@/server/modules/state";
 
 const { organization, ui } = createBlankOrgToolsState();

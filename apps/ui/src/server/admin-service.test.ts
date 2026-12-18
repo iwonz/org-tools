@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseAdminCommand } from "@/server/admin-service";
+import { parseAdminCommand } from "@/server/modules/access";
 
 const accountId = "00000000-0000-4000-8000-000000000010";
 const roleId = "00000000-0000-4000-8000-000000000020";

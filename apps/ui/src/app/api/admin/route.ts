@@ -1,5 +1,5 @@
-import { AdminService, parseAdminCommand } from "@/server/admin-service";
 import { authenticateRequest, json, withApi } from "@/server/http-api";
+import { AdminService, parseAdminCommand } from "@/server/modules/access";
 import { AuthorizationDeniedError } from "@/server/organization-authorization";
 import { readJson } from "@/server/request-security";
 

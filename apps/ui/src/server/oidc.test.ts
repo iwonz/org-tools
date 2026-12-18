@@ -1,6 +1,6 @@
 import { generateKeyPairSync, randomUUID, sign } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { parseAdminCommand } from "@/server/admin-service";
+import { parseAdminCommand } from "@/server/modules/access";
 import { authorizationUrl, exchangeCode } from "@/server/oidc";
 import { SUPER_ADMIN_ROLE_ID } from "@/server/permissions";
 import { parseProviderSettings, sealSecret } from "@/server/provider-settings";

@@ -1,5 +1,5 @@
-import { AdminService } from "@/server/admin-service";
 import { authenticateRequest, json, withApi } from "@/server/http-api";
+import { AdminService } from "@/server/modules/access";
 
 export const dynamic = "force-dynamic";
 

@@ -78,7 +78,6 @@ export const modules = {
       "components/administration-tab",
       "components/use-access",
       "lib/authorized-projection-client",
-      "server/admin-service",
       "server/authorized-projection",
       "server/authorized-ui",
       "server/organization-authorization",
