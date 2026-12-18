@@ -13,6 +13,9 @@ export const POST = (request: Request) =>
     const response = json({ pending: !session, connected: session === "connected" });
     response.headers.append("Set-Cookie", flowCookie(""));
     if (session && session !== "connected")
-      response.headers.append("Set-Cookie", sessionCookie(session.sessionToken));
+      response.headers.append(
+        "Set-Cookie",
+        sessionCookie(session.sessionToken, session.factorPending ? 300 : undefined),
+      );
     return response;
   }, request);

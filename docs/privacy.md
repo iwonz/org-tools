@@ -17,8 +17,15 @@ is sent. Verified email and subject identify the applicant, given and family nam
 card, and group claims are ignored. Raw tokens are discarded. Only Super
 Administrators can view pending requests. Rejection deletes the request and any stored password hash.
 The browser receives preset names and local logos. Only the owner sees their connection status.
-The profile API omits subjects, client IDs, configuration and secrets. Encrypted Backup retains
+The profile API omits provider subjects, client IDs, configuration and provider secrets. Encrypted Backup retains
 identity links and excludes provider credentials and transient login state.
+
+The authenticator setup key is shown locally only during enrollment. Existing keys are never
+returned. Authenticator seeds stay encrypted in the installation database. Audit omits the keys,
+codes and passwords. No remote service checks passwords or generates codes. Backups omit the
+seeds and the administrator factor policy. Restore retains the destination requirement, removes
+old registrations and requires fresh enrollment on sign-in when enforcement is active. On a new
+installation enable the requirement explicitly after Restore.
 
 ## Access boundary
 

@@ -48,6 +48,7 @@ RUN groupadd --gid 10001 orgtools && useradd --uid 10001 --gid 10001 --no-create
 COPY --from=build --chown=orgtools:orgtools /workspace/apps/ui/.next/standalone ./
 COPY --from=build --chown=orgtools:orgtools /workspace/apps/ui/.next/static ./apps/ui/.next/static
 COPY --from=build --chown=orgtools:orgtools /workspace/apps/ui/public ./apps/ui/public
+COPY --from=build --chown=orgtools:orgtools /workspace/apps/ui/scripts/credential-seal.mjs ./apps/ui/scripts/credential-seal.mjs
 COPY --from=build --chown=orgtools:orgtools /workspace/apps/ui/scripts/migrate-postgres.mjs ./apps/ui/scripts/migrate-postgres.mjs
 COPY --from=build --chown=orgtools:orgtools /workspace/apps/ui/migrations ./apps/ui/migrations
 USER 10001:10001

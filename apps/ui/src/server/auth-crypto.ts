@@ -27,14 +27,63 @@ export const isPlausibleAccountEmail = (input: string): boolean => {
   return separator > 0 && separator < value.length - 1;
 };
 
+const commonPasswords = new Set([
+  "password",
+  "password1",
+  "password!",
+  "password123",
+  "password123!",
+  "p@ssw0rd",
+  "passw0rd",
+  "12345678",
+  "123456789",
+  "1234567890",
+  "87654321",
+  "0987654321",
+  "00000000",
+  "11111111",
+  "qwertyui",
+  "qwertyuiop",
+  "qwerty123",
+  "qwerty12",
+  "1q2w3e4r",
+  "1qaz2wsx",
+  "qazwsxedc",
+  "iloveyou",
+  "abc12345",
+  "abcd1234",
+  "abcdefgh",
+  "football",
+  "baseball",
+  "letmein1",
+  "changeme",
+  "changeme123",
+  "welcome1",
+  "welcome123",
+  "administrator",
+  "admin123",
+  "admin1234",
+  "orgtools",
+  "org tools",
+  "org-tools",
+  "orgtools123",
+]);
+
 export const assertPasswordPolicy = (password: string): void => {
-  if (!hasValidPasswordLength(password)) throw new PasswordPolicyError();
+  if (
+    !hasValidPasswordLength(password) ||
+    commonPasswords.has(password.normalize("NFKC").trim().toLowerCase())
+  )
+    throw new PasswordPolicyError();
 };
 
 export const hashPassword = async (password: string): Promise<string> => {
   assertPasswordPolicy(password);
   return hash(password, ARGON2_OPTIONS);
 };
+
+// A successful login may upgrade cost parameters on an existing credential.
+export const rehashVerifiedPassword = (password: string) => hash(password, ARGON2_OPTIONS);
 
 export const verifyPassword = async (
   encodedHash: string,

@@ -31,6 +31,9 @@ ORG_TOOLS_IMAGE=ghcr.io/iwonz/org-tools:latest
 ORG_TOOLS_PORT=3000
 ORG_TOOLS_PUBLIC_ORIGIN=http://localhost:3000
 ORG_TOOLS_SETUP_TOKEN=$(random_secret)
+ORG_TOOLS_SESSION_DAYS=31
+ORG_TOOLS_SEALING_KEY=$(random_secret)
+ORG_TOOLS_PREVIOUS_SEALING_KEY=
 POSTGRES_DB=org_tools
 POSTGRES_USER=org_tools_owner
 POSTGRES_PASSWORD=$(random_secret)
@@ -54,6 +57,9 @@ invalid_environment() {
 load_and_validate_environment() {
   environment_mode=$(stat -c '%a' "$environment_file" 2>/dev/null || stat -f '%Lp' "$environment_file")
   [ "$environment_mode" = "600" ] || invalid_environment ".env permissions must be 0600."
+  ORG_TOOLS_SESSION_DAYS=31
+  ORG_TOOLS_SEALING_KEY=
+  ORG_TOOLS_PREVIOUS_SEALING_KEY=
   seen=""
   while IFS= read -r line || [ -n "$line" ]; do
     case "$line" in ""|'#'*) continue ;; esac
@@ -67,6 +73,9 @@ load_and_validate_environment() {
       ORG_TOOLS_PORT) ORG_TOOLS_PORT=$value ;;
       ORG_TOOLS_PUBLIC_ORIGIN) ORG_TOOLS_PUBLIC_ORIGIN=$value ;;
       ORG_TOOLS_SETUP_TOKEN) ORG_TOOLS_SETUP_TOKEN=$value ;;
+      ORG_TOOLS_SESSION_DAYS) ORG_TOOLS_SESSION_DAYS=$value ;;
+      ORG_TOOLS_SEALING_KEY) ORG_TOOLS_SEALING_KEY=$value ;;
+      ORG_TOOLS_PREVIOUS_SEALING_KEY) ORG_TOOLS_PREVIOUS_SEALING_KEY=$value ;;
       POSTGRES_DB) POSTGRES_DB=$value ;;
       POSTGRES_USER) POSTGRES_USER=$value ;;
       POSTGRES_PASSWORD) POSTGRES_PASSWORD=$value ;;
@@ -84,7 +93,8 @@ load_and_validate_environment() {
   for key in ORG_TOOLS_IMAGE ORG_TOOLS_PORT ORG_TOOLS_PUBLIC_ORIGIN ORG_TOOLS_SETUP_TOKEN POSTGRES_DB POSTGRES_USER POSTGRES_PASSWORD ORG_TOOLS_DB_USER ORG_TOOLS_DB_PASSWORD ORG_TOOLS_DB_HOST ORG_TOOLS_DB_PORT ORG_TOOLS_DB_SSLMODE ORG_TOOLS_POSTGRES_DATA_PATH ORG_TOOLS_BACKUP_PATH; do
     case " $seen " in *" $key "*) ;; *) invalid_environment "missing key $key." ;; esac
   done
-  for secret_value in "$ORG_TOOLS_SETUP_TOKEN" "$POSTGRES_PASSWORD" "$ORG_TOOLS_DB_PASSWORD"; do
+  case "$ORG_TOOLS_SESSION_DAYS" in [1-9]|[12][0-9]|3[01]) ;; *) invalid_environment "session lifetime must be 1 to 31 days." ;; esac
+  for secret_value in "${ORG_TOOLS_SEALING_KEY:-$ORG_TOOLS_DB_PASSWORD}" "${ORG_TOOLS_PREVIOUS_SEALING_KEY:-$ORG_TOOLS_DB_PASSWORD}" "$ORG_TOOLS_SETUP_TOKEN" "$POSTGRES_PASSWORD" "$ORG_TOOLS_DB_PASSWORD"; do
     [ "${#secret_value}" -ge 32 ] || invalid_environment "secrets must contain at least 32 characters."
     if printf '%s' "$secret_value" | LC_ALL=C grep -Eiq '(change|replace|example|placeholder|your[-_])'; then
       invalid_environment "replace placeholder secrets with generated values."
@@ -198,6 +208,8 @@ create_validation_environment() {
     -v port="$validation_port" \
     'BEGIN { FS = OFS = "=" }
      $1 == "ORG_TOOLS_PORT" { $2 = port }
+     $1 == "ORG_TOOLS_SESSION_DAYS" { $2 = 31 }
+     $1 == "ORG_TOOLS_PREVIOUS_SEALING_KEY" { $2 = "" }
      $1 == "ORG_TOOLS_IMAGE" { $2 = image }
      $1 == "ORG_TOOLS_PUBLIC_ORIGIN" { $2 = origin }
      $1 == "ORG_TOOLS_POSTGRES_DATA_PATH" { $2 = database_path }

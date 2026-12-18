@@ -259,6 +259,11 @@ export const signInFederated = async (provider: Provider, request: Application) 
       id = outcome;
     }
     const session = await issueFederatedSession(client, id);
-    await enrollmentAudit(client, "oidc.login", [provider.id], id);
+    await enrollmentAudit(
+      client,
+      session.factorPending ? "auth.factor.challenge" : "oidc.login",
+      [provider.id],
+      id,
+    );
     return session;
   });

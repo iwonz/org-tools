@@ -3,6 +3,7 @@
 import type { SignInMethod } from "@org-tools/types";
 import { useEffect, useId, useState } from "react";
 import { HiOutlineArrowTopRightOnSquare, HiOutlineKey, HiOutlineLink } from "react-icons/hi2";
+import { FactorSettings } from "@/client/features/identity";
 import { requestJson, useAuth } from "@/components/auth-context";
 import { ProviderLogo, ProviderName } from "@/components/provider-brand";
 import { Button } from "@/components/ui/button";
@@ -28,6 +29,7 @@ export function SignInMethods({ close, result }: { close: () => void; result: st
   const [methods, setMethods] = useState<SignInMethod[] | null>(null);
   const [selected, setSelected] = useState<SignInMethod | null>(null);
   const [password, setPassword] = useState("");
+  const [showFactor, setShowFactor] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<UiTextKey | null>(
     result === "#connect-failed"
@@ -92,7 +94,7 @@ export function SignInMethods({ close, result }: { close: () => void; result: st
       setPassword("");
       setError(
         problem instanceof Error && problem.message === "invalid_password"
-          ? "Choose a password of 8 to 128 characters."
+          ? "Choose a less common password of 8 to 128 characters."
           : problem instanceof Error && problem.message === "rate_limited"
             ? "Too many attempts. Try again later."
             : settingPassword
@@ -103,6 +105,32 @@ export function SignInMethods({ close, result }: { close: () => void; result: st
       setBusy(false);
     }
   };
+  if (showFactor)
+    return (
+      <Dialog
+        open
+        onOpenChange={(open) => {
+          if (!open) setShowFactor(false);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("Two-step verification")}</DialogTitle>
+            <DialogDescription>
+              <bdi>{account?.email}</bdi>
+            </DialogDescription>
+          </DialogHeader>
+          <DialogBody className="overflow-y-auto">
+            <FactorSettings />
+          </DialogBody>
+          <DialogFooter>
+            <Button type="button" variant="secondary" onClick={() => setShowFactor(false)}>
+              {t("Back")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    );
   return (
     <Dialog
       open
@@ -188,6 +216,12 @@ export function SignInMethods({ close, result }: { close: () => void; result: st
                     </div>
                   ))}
                 </div>
+                {auth.bootstrap?.access.isSuperAdmin && (
+                  <Button type="button" variant="secondary" onClick={() => setShowFactor(true)}>
+                    <HiOutlineKey />
+                    {t("Two-step verification")}
+                  </Button>
+                )}
                 {methods?.length === 0 && (
                   <p className="text-sm text-muted-foreground">
                     {t("No sign-in providers are available.")}

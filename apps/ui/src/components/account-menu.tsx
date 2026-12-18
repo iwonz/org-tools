@@ -196,7 +196,11 @@ export function AccountMenu({
               </div>
               {error && (
                 <p className="text-sm font-medium text-destructive" role="alert">
-                  {t("The current password is incorrect.")}
+                  {t(
+                    auth.error === "invalid_password"
+                      ? "Choose a less common password of 8 to 128 characters."
+                      : "The current password is incorrect.",
+                  )}
                 </p>
               )}
             </DialogBody>

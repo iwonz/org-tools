@@ -99,7 +99,7 @@ const contentRules = [
   {
     name: "embedded deployment secret",
     pattern:
-      /(?:ORG_TOOLS_SETUP_TOKEN|ORG_TOOLS_DB_PASSWORD|POSTGRES_PASSWORD)=[A-Fa-f0-9_-]{32,}/u,
+      /(?:ORG_TOOLS_SETUP_TOKEN|ORG_TOOLS_(?:PREVIOUS_)?SEALING_KEY|ORG_TOOLS_DB_PASSWORD|POSTGRES_PASSWORD)=[A-Fa-f0-9_-]{32,}/u,
   },
   {
     allowedPaths: new Set(["apps/ui/messages/ru.json"]),

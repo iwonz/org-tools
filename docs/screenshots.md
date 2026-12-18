@@ -30,7 +30,8 @@ delay.
 The example shows email and password alongside three enabled OIDC providers.
 The Registration tab in Administration controls password signup, pending requests and OIDC providers.
 Inspect the provider dialog, its copyable callback and per-product instructions, and the Sign-in
-methods dialog in the account menu. Named providers show local product logos on all three surfaces.
+methods dialog in the account menu. The administrator factor workflow runs separately on a
+disposable deployment without trace recording. Never capture its setup key or codes. Named providers show local product logos on all three surfaces.
 The login scenario checks that the Org Tools monogram matches the browser icon and decodes
 all four images before capture. Only the provider icons allow small antialiasing differences
 within their individual boxes.

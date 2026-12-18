@@ -36,6 +36,7 @@ export const recoverAccount = async (client, email) => {
       "UPDATE accounts SET password_hash = $1, must_change_password = TRUE, sole_provider_id = NULL, updated_at = clock_timestamp() WHERE id = $2",
       [encoded, accountId],
     );
+    await client.query("DELETE FROM administrator_factors WHERE account_id=$1", [accountId]);
     await client.query("UPDATE sessions SET revoked_at = clock_timestamp() WHERE account_id = $1", [
       accountId,
     ]);

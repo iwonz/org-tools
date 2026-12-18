@@ -67,7 +67,7 @@ export const errorResponse = (error: unknown): Response => {
     const status =
       error.code === "rate_limited"
         ? 429
-        : error.code === "unauthenticated"
+        : error.code === "unauthenticated" || error.code === "factor_required"
           ? 401
           : error.code === "password_change_required"
             ? 403
@@ -149,17 +149,21 @@ export const withApi = async (
 
 export const authenticateRequest = async (
   request: Request,
-  options: { allowPasswordChange?: boolean; mutation?: boolean } = {},
+  options: { allowPendingFactor?: boolean; allowPasswordChange?: boolean; mutation?: boolean } = {},
 ): Promise<AuthenticatedSession> => {
   const service = new AuthService();
   const token = parseCookie(request, sessionCookieName());
-  const session = await service.authenticate(token);
+  const session = await service.authenticate(token, options.allowPendingFactor);
   const context = requestContext.getStore();
   if (context) {
     context.actorAccountId = session.account.id;
     if (token) context.sessionCookie = remainingSessionCookie(token, session.absoluteExpiresAt);
   }
-  if (session.account.mustChangePassword && !options.allowPasswordChange) {
+  if (
+    session.account.mustChangePassword &&
+    !session.factorPending &&
+    !options.allowPasswordChange
+  ) {
     throw new AuthenticationError("password_change_required");
   }
   if (options.mutation) {

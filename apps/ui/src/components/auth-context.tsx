@@ -3,7 +3,7 @@
 import type { SessionBootstrap, SignInOptions } from "@org-tools/types";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
-type AuthMode = "authenticated" | "loading" | "login" | "setup";
+type AuthMode = "factor" | "authenticated" | "loading" | "login" | "setup";
 
 type Credentials = { email: string; password: string };
 
@@ -54,6 +54,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setError(null);
       return value;
     } catch (refreshError) {
+      if (refreshError instanceof Error && refreshError.message === "factor_required") {
+        setBootstrap(null);
+        setMode("factor");
+      }
       if (refreshError instanceof Error && refreshError.message === "unauthenticated") {
         setBootstrap(null);
         setMode("login");
@@ -77,8 +81,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let active = true;
-    void refresh().catch(async () => {
-      if (!active) return;
+    void refresh().catch(async (problem) => {
+      if (!active || (problem instanceof Error && problem.message === "factor_required")) return;
       try {
         await resolveAnonymousMode();
       } catch {
@@ -94,11 +98,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     async (url: string, input: object) => {
       setError(null);
       try {
-        await requestJson(url, {
+        const result = await requestJson(url, {
           body: JSON.stringify(input),
           headers: { "Content-Type": "application/json" },
           method: "POST",
         });
+        if (
+          result &&
+          typeof result === "object" &&
+          "factorRequired" in result &&
+          result.factorRequired
+        ) {
+          setBootstrap(null);
+          setMode("factor");
+          return;
+        }
         await refresh();
       } catch (authError) {
         setError(authError instanceof Error ? authError.message : "server_error");

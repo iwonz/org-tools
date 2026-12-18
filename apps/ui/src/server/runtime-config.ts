@@ -18,6 +18,8 @@ export type RuntimeConfig = {
   port: number;
   publicOrigin: string;
   setupToken: string;
+  sessionDays: number;
+  sealingKey: string;
 };
 
 export type MigrationConfig = RuntimeConfig & {
@@ -153,7 +155,14 @@ export const loadRuntimeConfig = (
       repositoryRoot,
     );
   }
+  const days = environment.ORG_TOOLS_SESSION_DAYS?.trim() || "31";
+  if (!/^(?:[1-9]|[12][0-9]|3[01])$/.test(days))
+    throw new RuntimeConfigurationError("Invalid session lifetime.");
   return {
+    sessionDays: Number(days),
+    sealingKey: environment.ORG_TOOLS_SEALING_KEY?.trim()
+      ? secret(environment, "ORG_TOOLS_SEALING_KEY")
+      : secret(environment, "ORG_TOOLS_DB_PASSWORD"),
     backupPath: externalPath(
       required(environment, "ORG_TOOLS_BACKUP_PATH"),
       "ORG_TOOLS_BACKUP_PATH",

@@ -1,6 +1,7 @@
+import type { PoolClient } from "pg";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { sessionCookie } from "@/server/auth-service";
+import { issueFederatedSession, sessionCookie } from "@/server/auth-service";
 
 const validEnvironment = (): NodeJS.ProcessEnv => ({
   NODE_ENV: "test",
@@ -25,6 +26,36 @@ describe("session cookie", () => {
 
   afterEach(() => {
     vi.unstubAllEnvs();
+  });
+
+  it("applies a shorter fixed session lifetime at issuance", () => {
+    vi.stubEnv("ORG_TOOLS_SESSION_DAYS", "2");
+    expect(sessionCookie("sample")).toContain("Max-Age=172800");
+    vi.stubEnv("ORG_TOOLS_SESSION_DAYS", "32");
+    expect(() => sessionCookie("sample")).toThrow();
+  });
+
+  it.each([
+    ["superAdmin", true, true],
+    ["superAdmin", false, false],
+    ["employee", true, false],
+  ] as const)("gates federated %s sign-in when policy is %s", async (role, required, pending) => {
+    const query = vi.fn(async (sql: string, params: unknown[]) => {
+      if (sql.includes("FROM accounts"))
+        return {
+          rows: [
+            { id: "sample", system_key: role, created_at: new Date(), updated_at: new Date() },
+          ],
+        };
+      if (sql.includes("administrator_policy")) return { rows: [{ require_factor: required }] };
+      expect(sql).toContain("factor_pending");
+      expect(params[6]).toBe(pending);
+      return { rows: [] };
+    });
+    const session = await issueFederatedSession({ query } as unknown as PoolClient, "sample");
+    expect(session.factorPending).toBe(pending);
+    if (pending)
+      expect(session.absoluteExpiresAt.getTime() - Date.now()).toBeLessThanOrEqual(300000);
   });
 
   it("retains a sign-in for 31 days", () => {

@@ -27,13 +27,17 @@ describe("local recovery", () => {
     expect((await verifyPassword(hash, password)).valid).toBe(true);
     expect(JSON.stringify(calls).includes(password)).toBe(false);
     expect(calls.some(([query]) => query.includes("UPDATE sessions SET revoked_at"))).toBe(true);
+    expect(calls.find(([sql]) => sql.startsWith("DELETE FROM administrator_factors"))?.[1]).toEqual(
+      [account],
+    );
+    expect(calls.some(([sql]) => sql.includes("UPDATE administrator_policy"))).toBe(false);
     const audit = calls.find(([query]) => query.includes("INSERT INTO installation_audit"));
     expect(audit[1][1]).toBe(JSON.stringify([account]));
     expect(calls.at(-2)[0]).toContain("INSERT INTO server_events");
     expect(calls.at(-1)).toEqual(["COMMIT"]);
   });
 
-  it.each(["INSERT INTO installation_audit", "COMMIT"])(
+  it.each(["DELETE FROM administrator_factors", "INSERT INTO installation_audit", "COMMIT"])(
     "rolls back on failure of %s",
     async (step) => {
       const client = database(step);

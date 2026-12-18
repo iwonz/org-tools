@@ -6,6 +6,9 @@ environment_file="$repository_root/.env"
 [ -f "$environment_file" ] || { echo "Missing .env. Run ./bin/org-tools env init first." >&2; exit 1; }
 "$repository_root/bin/org-tools" env validate >/dev/null
 
+ORG_TOOLS_SESSION_DAYS=31
+ORG_TOOLS_SEALING_KEY=
+ORG_TOOLS_PREVIOUS_SEALING_KEY=
 while IFS= read -r line || [ -n "$line" ]; do
   case "$line" in ""|'#'*) continue ;; esac
   key=${line%%=*}
@@ -15,6 +18,9 @@ while IFS= read -r line || [ -n "$line" ]; do
     ORG_TOOLS_PORT) ORG_TOOLS_PORT=$value ;;
     ORG_TOOLS_PUBLIC_ORIGIN) ORG_TOOLS_PUBLIC_ORIGIN=$value ;;
     ORG_TOOLS_SETUP_TOKEN) ORG_TOOLS_SETUP_TOKEN=$value ;;
+    ORG_TOOLS_SESSION_DAYS) ORG_TOOLS_SESSION_DAYS=$value ;;
+    ORG_TOOLS_SEALING_KEY) ORG_TOOLS_SEALING_KEY=$value ;;
+    ORG_TOOLS_PREVIOUS_SEALING_KEY) ORG_TOOLS_PREVIOUS_SEALING_KEY=$value ;;
     POSTGRES_DB) POSTGRES_DB=$value ;;
     POSTGRES_USER) POSTGRES_USER=$value ;;
     POSTGRES_PASSWORD) POSTGRES_PASSWORD=$value ;;
@@ -34,6 +40,7 @@ done <"$environment_file"
 : "${ORG_TOOLS_DB_USER:?}" "${ORG_TOOLS_DB_PASSWORD:?}" "${ORG_TOOLS_DB_HOST:?}" "${ORG_TOOLS_DB_PORT:?}" "${ORG_TOOLS_DB_SSLMODE:?}"
 : "${ORG_TOOLS_POSTGRES_DATA_PATH:?}" "${ORG_TOOLS_BACKUP_PATH:?}"
 
+export ORG_TOOLS_SESSION_DAYS ORG_TOOLS_SEALING_KEY ORG_TOOLS_PREVIOUS_SEALING_KEY
 export ORG_TOOLS_PORT ORG_TOOLS_PUBLIC_ORIGIN ORG_TOOLS_SETUP_TOKEN POSTGRES_DB POSTGRES_USER POSTGRES_PASSWORD
 export ORG_TOOLS_DB_USER ORG_TOOLS_DB_PASSWORD ORG_TOOLS_DB_HOST ORG_TOOLS_DB_PORT ORG_TOOLS_DB_SSLMODE
 mkdir -p "$ORG_TOOLS_POSTGRES_DATA_PATH" "$ORG_TOOLS_BACKUP_PATH"
@@ -60,9 +67,10 @@ done
 ORG_TOOLS_DB_HOST=org-tools-db
 export ORG_TOOLS_DB_HOST
 docker run --rm --network org-tools \
+  --env ORG_TOOLS_SEALING_KEY --env ORG_TOOLS_SESSION_DAYS \
   --env ORG_TOOLS_DB_HOST --env ORG_TOOLS_DB_PORT --env ORG_TOOLS_DB_SSLMODE \
   --env ORG_TOOLS_DB_USER --env ORG_TOOLS_DB_PASSWORD --env POSTGRES_DB \
-  --env POSTGRES_USER --env POSTGRES_PASSWORD --env ORG_TOOLS_PORT \
+  --env ORG_TOOLS_PREVIOUS_SEALING_KEY --env POSTGRES_USER --env POSTGRES_PASSWORD --env ORG_TOOLS_PORT \
   --env ORG_TOOLS_PUBLIC_ORIGIN --env ORG_TOOLS_SETUP_TOKEN \
   --env ORG_TOOLS_BACKUP_PATH=/backups \
   --mount "type=bind,source=$ORG_TOOLS_BACKUP_PATH,target=/backups" \
@@ -70,6 +78,7 @@ docker run --rm --network org-tools \
 
 docker run -d --name org-tools-app --network org-tools --user 10001:10001 \
   --read-only --cap-drop ALL --security-opt no-new-privileges --tmpfs /tmp:size=128m,mode=1777 \
+  --env ORG_TOOLS_SEALING_KEY --env ORG_TOOLS_SESSION_DAYS \
   --env ORG_TOOLS_DB_HOST --env ORG_TOOLS_DB_PORT --env ORG_TOOLS_DB_SSLMODE \
   --env ORG_TOOLS_DB_USER --env ORG_TOOLS_DB_PASSWORD --env POSTGRES_DB \
   --env ORG_TOOLS_PORT --env ORG_TOOLS_PUBLIC_ORIGIN --env ORG_TOOLS_SETUP_TOKEN \

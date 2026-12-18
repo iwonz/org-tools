@@ -79,7 +79,7 @@ export const assertActiveSession = async (
   const result = await client.query(
     `SELECT 1 FROM sessions s
      JOIN accounts a ON a.id = s.account_id
-     WHERE s.id = $1 AND s.account_id = $2 AND s.revoked_at IS NULL
+     WHERE s.id = $1 AND s.account_id = $2 AND s.revoked_at IS NULL AND NOT s.factor_pending
        AND s.idle_expires_at > clock_timestamp()
        AND s.absolute_expires_at > clock_timestamp()
        AND a.status = 'active'`,

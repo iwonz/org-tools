@@ -21,7 +21,16 @@ export const POST = (request: Request) =>
     validatePublicMutationRequest(request);
     const session = await new AuthService().login(parse(await readJson(request, 8 * 1024)));
     return json(
-      { csrfToken: session.csrfToken, mustChangePassword: session.account.mustChangePassword },
-      { headers: { "Set-Cookie": sessionCookie(session.sessionToken) } },
+      session.factorPending
+        ? { factorRequired: true }
+        : { csrfToken: session.csrfToken, mustChangePassword: session.account.mustChangePassword },
+      {
+        headers: {
+          "Set-Cookie": sessionCookie(
+            session.sessionToken,
+            session.factorPending ? 300 : undefined,
+          ),
+        },
+      },
     );
   }, request);

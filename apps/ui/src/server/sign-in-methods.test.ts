@@ -101,7 +101,13 @@ describe("linked sign-in methods", () => {
           },
         ],
       });
-      await signInFederated(provider, identity);
+      const factorPending = roleId === SUPER_ADMIN_ROLE_ID;
+      vi.mocked(issueFederatedSession, { partial: true }).mockResolvedValueOnce({ factorPending });
+      expect(await signInFederated(provider, identity)).toMatchObject({ factorPending });
+      expect(query).toHaveBeenCalledWith(
+        expect.stringContaining("INSERT INTO audit_events"),
+        expect.arrayContaining([factorPending ? "auth.factor.challenge" : "oidc.login"]),
+      );
       expect(issueFederatedSession).toHaveBeenCalledWith(expect.anything(), session.account.id);
       expect(query).not.toHaveBeenCalledWith(
         expect.stringContaining("UPDATE accounts"),

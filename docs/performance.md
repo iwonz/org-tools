@@ -58,6 +58,10 @@ transactions, with an eight-second timeout and 512 KiB response limit per reques
 a missing Employee requires parsing the organization. Administration presents the oldest 200 pending
 requests, advancing as each is resolved.
 
+An enforced administrator sign-in adds a short challenge and a local HMAC check. Policy changes
+serialize against issuance. Credential rotation scans only configured provider secrets and
+registered authenticator keys during migration. Ordinary product requests never decrypt seeds.
+
 PostgreSQL indexes normalized account/Employee email, session digests and expiry, audit time/actor/
 action, and server-event order. Login rate buckets are updated atomically. Migrations use one
 advisory lock and never race application startup.

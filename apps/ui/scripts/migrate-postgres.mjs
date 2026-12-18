@@ -3,6 +3,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { rotateCredentials } from "./credential-seal.mjs";
 
 const { Client } = createRequire(import.meta.url)("pg");
 const migrationsDirectory = resolve(dirname(fileURLToPath(import.meta.url)), "../migrations");
@@ -86,6 +87,11 @@ try {
       digest,
     ]);
   }
+  await rotateCredentials(
+    client,
+    process.env.ORG_TOOLS_SEALING_KEY?.trim() || required("ORG_TOOLS_DB_PASSWORD"),
+    process.env.ORG_TOOLS_PREVIOUS_SEALING_KEY?.trim(),
+  );
   await client.query(`GRANT USAGE ON SCHEMA public TO ${quoteIdentifier(applicationUser)}`);
   await client.query(
     `GRANT USAGE ON TYPE permission_name, permission_scope TO ${quoteIdentifier(applicationUser)}`,

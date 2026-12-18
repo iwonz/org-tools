@@ -6,7 +6,8 @@ Create `.env` and external storage with `./bin/org-tools env init`, then run
 `./bin/org-tools up`. Open the exact `ORG_TOOLS_PUBLIC_ORIGIN`. On an empty installation, enter the
 setup token from `.env`, an email, and a password of 8–128 Unicode code points. This one-time form
 creates the first Super Administrator. Later visits show email/password sign in. The same bounds
-apply to registration, setting a password after OIDC sign-in and password changes.
+apply to registration, setting a password after OIDC sign-in and password changes. New passwords
+are also checked against a short local list of common values. Existing passwords still work.
 
 On Linux, the PostgreSQL 18 image changes user before opening its nested cluster. The generated
 `~/.org-tools` parent is private (`0700`). Only the mount root `~/.org-tools/postgres` grants
@@ -16,13 +17,49 @@ Run `chmod 711 "$HOME/.org-tools/postgres"` on that directory alone and restart 
 Keep the cluster itself at `0700`. For custom storage, grant the database user search permission
 on the mount root according to the host's access policy. Initialization preserves existing storage.
 
-Sign-in remains valid for 31 days. Activity does not extend that fixed period. Sign-out, account
+Sign-in remains valid for 31 days by default. Set `ORG_TOOLS_SESSION_DAYS` in `.env` to a
+whole number from 1 to 31 to change the lifetime of newly issued sessions after restart.
+Activity does not extend that fixed period. Sign-out, account
 deactivation, an administrative password reset or session revocation, and Restore end affected
 sessions immediately. After an upgrade, the next successful authenticated request aligns an older
 browser cookie with the remaining fixed lifetime, so another sign-in is not required. A temporary
 password always opens a mandatory password-change form before organization data becomes available.
 The account menu opens sign-in methods, changes the current password or signs out. For a Super
 Administrator it also opens Administration.
+
+### Two-step verification
+
+1. As a Super Administrator open **Account menu → Sign-in methods → Two-step verification**.
+   Confirm your current password. In your authenticator choose manual setup with a time-based
+   key. Enter the displayed key and confirm a six-digit code within five minutes. Keep the key
+   private. Registering a device leaves the installation policy unchanged.
+2. To require a code after password or OIDC sign-in choose **Require codes for all Super
+   Administrators**. Enter your password and a fresh code. Wait for the next code if you have
+   just used one. This signs out all other administrator sessions. Other administrators will
+   need their current local password to register on their next sign-in. Employees are unaffected.
+3. To turn off the requirement choose **Stop requiring codes**, then confirm your password
+   and a fresh code. With enforcement off, you can remove your own authenticator.
+4. If a device is lost, use `just reset-super-admin-password` in a trusted terminal. Local
+   recovery also removes that account's factor. Sign in with the temporary password, enroll again
+   if required and change the temporary password. A normal password reset preserves the factor.
+
+Use synchronized clocks on the server and device. The challenge expires after five minutes.
+Eight failed attempts within 15 minutes trigger a 15-minute pause.
+
+### Sealing key rotation
+
+New installations generate `ORG_TOOLS_SEALING_KEY` independently of the database credential.
+Keep a protected copy with the deployment configuration. Deployments without this setting keep
+the existing application database password as their initial sealing key.
+
+To switch keys, stop application writers and keep a recoverable copy of the database and
+configuration. In `.env` put the previous sealing key in `ORG_TOOLS_PREVIOUS_SEALING_KEY`
+and a new independently generated random key of at least 32 characters in `ORG_TOOLS_SEALING_KEY`.
+Use the old application database password as the previous key on first adoption. Run
+`just migrate`. If verification fails, the migration rolls back. Correct the keys before
+retrying. After success clear the previous key before starting the app with the new configuration.
+When the application database password changes, update the existing database connection settings
+as well. Portable backups exclude both provider secrets and authenticator keys.
 
 ### Sign-in methods
 

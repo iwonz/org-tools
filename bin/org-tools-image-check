@@ -13,7 +13,7 @@ trap cleanup EXIT INT TERM
 [ "$(docker image inspect "$image" --format '{{.Config.User}}')" = "10001:10001" ]
 docker image inspect "$image" --format '{{json .Config.Env}}' >"$temporary_root/environment.json"
 docker history --no-trunc "$image" >"$temporary_root/history.txt"
-if grep -E 'ORG_TOOLS_SETUP_TOKEN=|POSTGRES_PASSWORD=|ORG_TOOLS_DB_PASSWORD=' \
+if grep -E 'ORG_TOOLS_SETUP_TOKEN=|ORG_TOOLS_(PREVIOUS_)?SEALING_KEY=|POSTGRES_PASSWORD=|ORG_TOOLS_DB_PASSWORD=' \
   "$temporary_root/environment.json" "$temporary_root/history.txt"; then
   echo "Production image metadata contains a deployment credential." >&2
   exit 1

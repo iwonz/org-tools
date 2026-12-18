@@ -96,8 +96,8 @@ The first account is created once using `ORG_TOOLS_SETUP_TOKEN`. The UI and serv
 enforce account password bounds of 8–128 Unicode code points. Local recovery generates a random
 temporary password, revokes sessions and requires a different password before product access. Passwords use Argon2id with an
 individual salt (`64 MiB`, `t=3`, `p=1`). Sessions use random 256-bit opaque tokens; PostgreSQL
-stores only SHA-256 digests. A session and its cookie expire 31 days after issuance regardless of
-activity. Successful authenticated responses reissue an existing cookie only for the session's
+stores only SHA-256 digests. A product session and its cookie expire together after the fixed lifetime set at
+issuance (1–31 days, default 31). Activity leaves the deadline unchanged. Successful authenticated responses reissue an existing cookie only for the session's
 remaining fixed lifetime, allowing cookies created before a lifetime migration to align without
 becoming sliding. Production uses `__Host-id` with Secure, HttpOnly, SameSite=Strict and Path=/;
 localhost development uses a non-Secure development cookie. Sign-out, account deactivation,
@@ -113,6 +113,31 @@ All routes receive a same-origin Content Security Policy, frame denial, no-refer
 capability restrictions, MIME sniffing protection, cross-origin opener/resource isolation, and no
 framework signature header. Development adds only the script evaluation required by the development compiler; the
 production policy omits it.
+
+### Administrator sign-in
+
+The identity module owns factor state. The installation policy starts disabled. Password and
+federated login lock the account and read this policy under a shared row lock before issuing a
+session. An administrator subject to enforcement receives a five-minute restricted cookie.
+Only the sign-in methods route accepts it. The route returns enrollment status and a CSRF token
+and restricts writes to enrollment, verification or cancellation. No product bootstrap is issued.
+The server checks the locked session, account, policy and enrollment again on each transition.
+A successful challenge revokes the restricted session and issues a different full-length cookie.
+The temporary password gate still applies.
+
+Each account has one random 160-bit authenticator seed. Enrollment requires the current password,
+is bound to the initiating session and expires in five minutes. Verification implements
+[RFC 6238](https://www.rfc-editor.org/rfc/rfc6238) with six digits, HMAC-SHA1 and a 30-second
+step. The server accepts adjacent steps for clock drift and only consumes counters above the
+last accepted value. Eight failed attempts within 15 minutes block the account's factor actions
+for 15 minutes. Changing enforcement requires a fresh code and password, locks the policy for
+update and revokes other administrator sessions. Failed attempts record action and actor only.
+New password choices are compared to a small local list of common passwords. The list is
+independent of Argon2 verification and rehashing.
+
+Provider secrets and factor seeds use AES-256-GCM with random nonces and HKDF-derived keys
+bound to their purpose and owner. The migration transaction verifies existing ciphertext and
+rewraps values encrypted with a previous key. The previous key is only supplied to the migrator.
 
 ### Admission and federation
 

@@ -6,6 +6,7 @@ import {
   createSessionCsrfToken,
   hashPassword,
   normalizeAccountEmail,
+  rehashVerifiedPassword,
   safeTokenEqual,
   verifyPassword,
 } from "@/server/auth-crypto";
@@ -22,6 +23,14 @@ describe("authentication crypto", () => {
       expect(() => assertPasswordPolicy(character.repeat(128))).not.toThrow();
       expect(() => assertPasswordPolicy(character.repeat(129))).toThrow();
     }
+  });
+
+  it("screens only new credentials using the normalized local list", async () => {
+    expect(() => assertPasswordPolicy("Password123")).toThrow();
+    expect(() => assertPasswordPolicy("12345678")).toThrow();
+    expect(() => assertPasswordPolicy("Rivers-8")).not.toThrow();
+    const stored = await rehashVerifiedPassword("Password123");
+    expect((await verifyPassword(stored, "Password123")).valid).toBe(true);
   });
 
   it("hashes and verifies Argon2id credentials", async () => {

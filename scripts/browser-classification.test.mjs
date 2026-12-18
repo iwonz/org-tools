@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 const browserFiles = [
   "packages/screenshots/tests/auth-access.spec.ts",
+  "packages/screenshots/tests/auth-factor.spec.ts",
   "packages/screenshots/tests/localization.spec.ts",
   "packages/screenshots/tests/smoke.spec.ts",
   "packages/screenshots/tests/state.spec.ts",

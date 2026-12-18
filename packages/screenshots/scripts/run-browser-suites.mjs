@@ -6,6 +6,7 @@ import { createBrowserSuiteBatches } from "./browser-suite-plan.mjs";
 
 const suites = [
   "tests/auth-access.spec.ts",
+  "tests/auth-factor.spec.ts",
   "tests/localization.spec.ts",
   "tests/smoke.spec.ts",
   "tests/state.spec.ts",

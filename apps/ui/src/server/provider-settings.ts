@@ -1,8 +1,8 @@
-import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "node:crypto";
 import type { ProviderPreset, ProviderSettings } from "@org-tools/types";
 import { PROVIDER_PRESETS } from "@org-tools/types/security";
 import { exactRecord } from "@/server/request-security";
 import { loadRuntimeConfig } from "@/server/runtime-config";
+import { seal, unseal } from "../../scripts/credential-seal.mjs";
 
 export type Provider = ProviderSettings & {
   id: string;
@@ -63,24 +63,14 @@ export const parseProviderSettings = (value: unknown): ProviderSettings => {
 };
 
 // The immutable issuer and provider ID bind an encrypted credential to one configuration.
-const secretKey = (id: string, issuer: string) =>
-  Buffer.from(
-    hkdfSync("sha256", loadRuntimeConfig().database.password, id, `org-tools:oidc:${issuer}`, 32),
-  );
-export const sealSecret = (id: string, issuer: string, secret: string) => {
-  const nonce = randomBytes(12);
-  const cipher = createCipheriv("aes-256-gcm", secretKey(id, issuer), nonce);
-  const body = Buffer.concat([cipher.update(secret, "utf8"), cipher.final()]);
-  return Buffer.concat([nonce, cipher.getAuthTag(), body]).toString("base64url");
-};
+export const sealSecret = (id: string, issuer: string, secret: string) =>
+  seal(loadRuntimeConfig().sealingKey, id, `org-tools:oidc:${issuer}`, secret);
 export const openSecret = (provider: Provider) => {
   if (!provider.client_secret) throw new SyntaxError();
-  const data = Buffer.from(provider.client_secret, "base64url");
-  const decipher = createDecipheriv(
-    "aes-256-gcm",
-    secretKey(provider.id, provider.issuer),
-    data.subarray(0, 12),
+  return unseal(
+    loadRuntimeConfig().sealingKey,
+    provider.id,
+    `org-tools:oidc:${provider.issuer}`,
+    provider.client_secret,
   );
-  decipher.setAuthTag(data.subarray(12, 28));
-  return Buffer.concat([decipher.update(data.subarray(28)), decipher.final()]).toString("utf8");
 };

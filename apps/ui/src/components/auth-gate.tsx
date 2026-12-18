@@ -2,6 +2,7 @@
 
 import { type FormEvent, useEffect, useState } from "react";
 import { HiOutlineArrowPath } from "react-icons/hi2";
+import { FactorChallenge } from "@/client/features/identity";
 import { requestJson, useAuth } from "@/components/auth-context";
 import { ProviderLogo } from "@/components/provider-brand";
 import { Button } from "@/components/ui/button";
@@ -58,6 +59,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
         setPending(false);
       });
   };
+  if (auth.mode === "factor") return <FactorChallenge />;
   if (auth.mode === "loading") {
     return (
       <main
@@ -138,7 +140,11 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
             <p className="mt-4 text-sm font-medium text-destructive" role="alert">
               {reused
                 ? t("Choose a password different from the temporary password.")
-                : t("The current password is incorrect.")}
+                : t(
+                    auth.error === "invalid_password"
+                      ? "Choose a less common password of 8 to 128 characters."
+                      : "The current password is incorrect.",
+                  )}
             </p>
           )}
           <Button className="mt-6 w-full" disabled={pending || reused} type="submit">
@@ -167,9 +173,11 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
         })
         .catch((error) =>
           setFailure(
-            error.message === "rate_limited"
-              ? "Too many attempts. Try again later."
-              : "Registration failed. Check your details and try again.",
+            error.message === "invalid_password"
+              ? "Choose a less common password of 8 to 128 characters."
+              : error.message === "rate_limited"
+                ? "Too many attempts. Try again later."
+                : "Registration failed. Check your details and try again.",
           ),
         )
         .finally(() => setPending(false));
@@ -286,13 +294,15 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
         {!registering && !notice && !failure && auth.error && (
           <p className="mt-4 text-sm font-medium text-destructive" role="alert">
             {t(
-              auth.error === "invalid_credentials"
-                ? "The email or password is incorrect."
-                : auth.error === "rate_limited"
-                  ? "Too many attempts. Try again later."
-                  : auth.error === "invalid_setup_token"
-                    ? "The setup token is incorrect."
-                    : "The server is unavailable.",
+              auth.error === "invalid_password"
+                ? "Choose a less common password of 8 to 128 characters."
+                : auth.error === "invalid_credentials"
+                  ? "The email or password is incorrect."
+                  : auth.error === "rate_limited"
+                    ? "Too many attempts. Try again later."
+                    : auth.error === "invalid_setup_token"
+                      ? "The setup token is incorrect."
+                      : "The server is unavailable.",
             )}
           </p>
         )}

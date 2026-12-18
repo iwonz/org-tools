@@ -17,17 +17,23 @@ import {
   isPlausibleAccountEmail,
   normalizeAccountEmail,
   PasswordPolicyError,
+  rehashVerifiedPassword,
   safeTokenEqual,
   verifyPassword,
 } from "@/server/auth-crypto";
 import { assertActiveSession, getDatabasePool, withDatabaseTransaction } from "@/server/database";
+import {
+  applyFactor,
+  type FactorCommand,
+  lockFactorPolicy,
+  readFactor,
+} from "@/server/modules/identity";
 import { lockIdentityDirectory } from "@/server/modules/state";
 import { appendAuditEvent, OrganizationRepository } from "@/server/organization-repository";
 import { SUPER_ADMIN_ROLE_ID } from "@/server/permissions";
 import { loadRuntimeConfig } from "@/server/runtime-config";
 
-const SESSION_LIFETIME_SECONDS = 31 * 24 * 60 * 60;
-const SESSION_LIFETIME_MILLISECONDS = SESSION_LIFETIME_SECONDS * 1_000;
+const sessionLifetime = () => loadRuntimeConfig().sessionDays * 86400;
 const RATE_LIMIT_WINDOW_MILLISECONDS = 15 * 60 * 1_000;
 const RATE_LIMIT_BLOCK_MILLISECONDS = 15 * 60 * 1_000;
 const EMAIL_FAILURE_LIMIT = 8;
@@ -57,9 +63,11 @@ type SessionRow = AccountRow & {
   previous_csrf_hash: Buffer | null;
   idle_expires_at: Date | string;
   session_id: string;
+  factor_pending: boolean;
 };
 
 export type AuthenticatedSession = {
+  factorPending?: boolean;
   absoluteExpiresAt: Date;
   account: Account;
   accountSummary: AccountSummary;
@@ -79,6 +87,7 @@ export class AuthenticationError extends Error {
     readonly code:
       | "account_disabled"
       | "invalid_credentials"
+      | "factor_required"
       | "invalid_setup_token"
       | "password_change_required"
       | "rate_limited"
@@ -226,21 +235,36 @@ const rateLimitBlocked = async (
   return result.rowCount !== 0;
 };
 
-const issueSession = async (client: PoolClient, row: AccountRow): Promise<IssuedSession> => {
+const issueSession = async (
+  client: PoolClient,
+  row: AccountRow,
+  verified = false,
+): Promise<IssuedSession> => {
+  const factorPending =
+    !verified && row.system_key === "superAdmin" && (await lockFactorPolicy(client));
   const sessionToken = createOpaqueToken();
   const sessionId = randomUUID();
   const csrfToken = createSessionCsrfToken(sessionId, loadRuntimeConfig().database.password);
   const now = Date.now();
-  const expiresAt = new Date(now + SESSION_LIFETIME_MILLISECONDS);
+  const expiresAt = new Date(now + (factorPending ? 300 : sessionLifetime()) * 1000);
   await client.query(
     `INSERT INTO sessions
-       (id, account_id, token_hash, csrf_hash, idle_expires_at, absolute_expires_at)
-     VALUES ($1, $2, $3, $4, $5, $6)`,
-    [sessionId, row.id, digestToken(sessionToken), digestToken(csrfToken), expiresAt, expiresAt],
+       (id, account_id, token_hash, csrf_hash, idle_expires_at, absolute_expires_at, factor_pending)
+     VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+    [
+      sessionId,
+      row.id,
+      digestToken(sessionToken),
+      digestToken(csrfToken),
+      expiresAt,
+      expiresAt,
+      factorPending,
+    ],
   );
   const parsed = parseAccount(row);
   return {
     absoluteExpiresAt: expiresAt,
+    factorPending,
     account: parsed.account,
     accountSummary: parsed.summary,
     csrfHash: digestToken(csrfToken),
@@ -254,7 +278,7 @@ const issueSession = async (client: PoolClient, row: AccountRow): Promise<Issued
 
 export const issueFederatedSession = async (client: PoolClient, accountId: string) => {
   const { rows } = await client.query<AccountRow>(
-    `${ACCOUNT_SELECT} WHERE a.id = $1 AND a.status = 'active' AND NOT a.must_change_password`,
+    `${ACCOUNT_SELECT} WHERE a.id = $1 AND a.status = 'active' AND NOT a.must_change_password FOR UPDATE OF a`,
     [accountId],
   );
   if (!rows[0]) throw new AuthenticationError("invalid_credentials");
@@ -362,7 +386,7 @@ export class AuthService {
         return { error: "rate_limited" };
       }
       const row = await client.query<AccountRow>(
-        `${ACCOUNT_SELECT} WHERE a.normalized_email = $1`,
+        `${ACCOUNT_SELECT} WHERE a.normalized_email = $1 FOR UPDATE OF a`,
         [normalizedEmail],
       );
       const account = row.rows[0];
@@ -408,12 +432,12 @@ export class AuthService {
       if (verification.needsRehash) {
         await client.query(
           "UPDATE accounts SET password_hash = $1, updated_at = clock_timestamp() WHERE id = $2",
-          [await hashPassword(input.password), account.id],
+          [await rehashVerifiedPassword(input.password), account.id],
         );
       }
       const session = await issueSession(client, account);
       await audit(client, {
-        action: "auth.login",
+        action: session.factorPending ? "auth.factor.challenge" : "auth.login",
         actorAccountId: account.id,
         correlationId,
         result: "succeeded",
@@ -425,12 +449,82 @@ export class AuthService {
     return outcome.session;
   }
 
-  async authenticate(sessionToken: string | null): Promise<AuthenticatedSession> {
+  async changeFactor(session: AuthenticatedSession, command: FactorCommand) {
+    const id = session.account.id;
+    const sessionId = session.sessionId;
+    if (session.role.systemKey !== "superAdmin") throw new AuthenticationError("unauthenticated");
+    const outcome = await withDatabaseTransaction(async (client) => {
+      const { rows } = await client.query<AccountRow>(
+        `${ACCOUNT_SELECT} WHERE a.id=$1 AND a.status='active' AND r.system_key='superAdmin' FOR UPDATE OF a`,
+        [id],
+      );
+      const account = rows[0];
+      if (!account?.password_hash) throw new AuthenticationError("unauthenticated");
+      const policyChange =
+        command.action === "factor.enable" || command.action === "factor.disable";
+      const required = await lockFactorPolicy(client, policyChange);
+      const pending = !!session.factorPending;
+      const active = await client.query(
+        `SELECT 1 FROM sessions WHERE id=$1 AND account_id=$2 AND revoked_at IS NULL
+        AND factor_pending=$3 AND absolute_expires_at>clock_timestamp() AND idle_expires_at>clock_timestamp() FOR UPDATE`,
+        [sessionId, id, pending],
+      );
+      if (!active.rowCount) throw new AuthenticationError("unauthenticated");
+      const bucket = "factor:" + id;
+      const cancel = command.action === "factor.cancel";
+      const blocked = !cancel && (await rateLimitBlocked(client, [bucket]));
+      const result = blocked
+        ? null
+        : await applyFactor(
+            client,
+            {
+              id,
+              sessionId,
+              pending,
+              roleId: account.role_id,
+              passwordHash: account.password_hash,
+            },
+            command,
+            required,
+          );
+      let limited = blocked;
+      if (!blocked && !cancel && (!result || command.action !== "factor.start"))
+        limited = !(await rateLimitBucket(client, bucket, EMAIL_FAILURE_LIMIT, !result));
+      const action = policyChange ? "policy." + command.action : "auth." + command.action;
+      await audit(client, {
+        action,
+        actorAccountId: id,
+        correlationId: randomUUID(),
+        result: result ? "succeeded" : "denied",
+        targetIds: [id],
+      });
+      if (!result)
+        return { error: limited ? ("rate_limited" as const) : ("invalid_credentials" as const) };
+      const complete =
+        pending && (command.action === "factor.verify" || command.action === "factor.confirm");
+      if (pending && (complete || cancel))
+        await client.query("UPDATE sessions SET revoked_at=clock_timestamp() WHERE id=$1", [
+          sessionId,
+        ]);
+      return {
+        issued: complete ? await issueSession(client, account, true) : null,
+        cancelled: pending && cancel,
+        value: { ...result, ...(await readFactor(client, id)) },
+      };
+    }, this.pool);
+    if (outcome.error) throw new AuthenticationError(outcome.error);
+    return outcome;
+  }
+
+  async authenticate(
+    sessionToken: string | null,
+    allowPending = false,
+  ): Promise<AuthenticatedSession> {
     if (!sessionToken) throw new AuthenticationError("unauthenticated");
     return withDatabaseTransaction(async (client) => {
       const sessionSelect = ACCOUNT_SELECT.replace(
         "SELECT a.id::text",
-        "SELECT s.id::text AS session_id, s.csrf_hash, s.previous_csrf_hash, s.idle_expires_at, s.absolute_expires_at, a.id::text",
+        "SELECT s.id::text AS session_id, s.factor_pending, s.csrf_hash, s.previous_csrf_hash, s.idle_expires_at, s.absolute_expires_at, a.id::text",
       );
       const result = await client.query<SessionRow>(
         `${sessionSelect}, sessions s
@@ -440,6 +534,7 @@ export class AuthService {
       );
       const row = result.rows[0];
       if (row?.status !== "active") throw new AuthenticationError("unauthenticated");
+      if (row.factor_pending && !allowPending) throw new AuthenticationError("factor_required");
       await client.query("UPDATE sessions SET last_seen_at = clock_timestamp() WHERE id = $1", [
         row.session_id,
       ]);
@@ -452,6 +547,7 @@ export class AuthService {
         previousCsrfHash: row.previous_csrf_hash,
         role: parsed.role,
         sessionId: row.session_id,
+        factorPending: row.factor_pending,
       };
     }, this.pool);
   }
@@ -544,7 +640,7 @@ export class AuthService {
 export const sessionCookieName = (): string =>
   loadRuntimeConfig().publicOrigin.startsWith("https://") ? "__Host-id" : "org-tools-id";
 
-export const sessionCookie = (token: string, maxAge = SESSION_LIFETIME_SECONDS): string => {
+export const sessionCookie = (token: string, maxAge = sessionLifetime()): string => {
   const secure = loadRuntimeConfig().publicOrigin.startsWith("https://") ? "; Secure" : "";
   return `${sessionCookieName()}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${secure}`;
 };
