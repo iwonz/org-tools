@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.1.0](https://github.com/iwonz/org-tools/compare/v3.0.9...v3.1.0) (2026-12-18)
+
+
+### Features
+
+* **auth:** add opt-in two-step verification for super administrators ([99b8b7d](https://github.com/iwonz/org-tools/commit/99b8b7d859837ae760e97a9052c16b695b4f2628))
+
 ## [3.0.9](https://github.com/iwonz/org-tools/compare/v3.0.8...v3.0.9) (2026-12-18)
 
 
