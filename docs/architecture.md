@@ -169,6 +169,13 @@ checks policy references, ancestors and descendants before committing changes. T
 transaction groups changes by action and records stable IDs under one correlation ID. Explicit
 copy and save requests pass through the CSRF-protected commands endpoint before local output.
 
+The Editor tab coordinates selection, View state and indexes. Its client feature owns pointer
+subscriptions, previews, scene nodes, menus, controls and dialogs. Only release of a gesture
+commits its preview to history. The foundational Editor module computes hierarchy curves and
+external anchors from supplied geometry. Hover and attachment use the same row surface as PNG.
+The image renderer supplies only filtered rows and its own heights and offsets. A missing row
+has no attachment point, even on a collapsed Unit.
+
 Editor image export has a separate Super-Administrator-only access-subject boundary. Its subject
 list exposes only active account identity summaries, and its CSRF-protected projection endpoint
 builds at most one requested View with the selected account's exact role, direct grants, Employee

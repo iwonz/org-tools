@@ -44,6 +44,7 @@ import {
   exportEmployeeFieldByKey,
   getExportEmployeeFieldValue,
 } from "@/lib/export-format";
+import { hierarchyPath, sceneAnchor } from "@/lib/modules/editor";
 import type { OrgEditorSourceIndex } from "@/lib/org-editor";
 import {
   buildOrgEditorUnitSummaryById,
@@ -57,12 +58,12 @@ import {
   getOrgEditorEmployeeTextMaxWidth,
   getOrgEditorEmployeeVisualGeometry,
   getOrgEditorTagChipWidth,
-  getOrgEditorUnitBounds,
   getOrgEditorUnitDescendantIds,
   getOrgEditorUnitDisplayName,
   getOrgEditorUnitHeightForEmployeeRows,
   getOrgEditorUnitSummaryLineTops,
   getOrgEditorUnitTagFooterHeight,
+  getOrgEditorUnitWidth,
   getOrgEditorVisibleUnitRows,
   ORG_EDITOR_EMPLOYEE_AVATAR_SIZE,
   ORG_EDITOR_EMPLOYEE_NAME_FONT_SIZE,
@@ -90,12 +91,9 @@ import {
   getOrgEditorCanvasElementsBounds,
   getOrgEditorCanvasFont,
   getOrgEditorCanvasImagePlaceholderPoints,
-  getOrgEditorRectAnchorPoint,
   getOrgEditorRichTextLayout,
   getOrgEditorScopedCanvasElementIds,
   getOrgEditorTextFillRects,
-  ORG_EDITOR_EMPLOYEE_ANCHOR_IDS,
-  ORG_EDITOR_RECT_ANCHOR_IDS,
   resolveOrgEditorCanvasElements,
 } from "@/lib/org-editor-canvas";
 import {
@@ -995,7 +993,7 @@ export const getOrgEditorExportEmployeeGeometry = (
     employeeRowOffset,
     tagBlockHeight,
     tagRowCount: 0,
-    unitWidth: getOrgEditorUnitBounds(unit).width,
+    unitWidth: getOrgEditorUnitWidth(unit),
     unitX: unit.x,
     unitY: unit.y,
   });
@@ -1406,26 +1404,21 @@ export const getOrgEditorExportConnectionPath = ({
   unit: OrgEditorUnit;
   unitHeight?: number;
 }) => {
-  const parentHeight = parentUnitHeight ?? getOrgEditorExportUnitHeight(parentUnit, employeeById);
-  const resolvedUnitHeight = unitHeight ?? getOrgEditorExportUnitHeight(unit, employeeById);
-
-  if (layoutMode === "topDown") {
-    const parentX = parentUnit.x + getOrgEditorUnitBounds(parentUnit).width / 2;
-    const parentY = parentUnit.y + parentHeight;
-    const unitX = unit.x + getOrgEditorUnitBounds(unit).width / 2;
-    const unitY = unit.y;
-    const middleY = parentY + (unitY - parentY) / 2;
-
-    return `M ${parentX} ${parentY} C ${parentX} ${middleY}, ${unitX} ${middleY}, ${unitX} ${unitY}`;
-  }
-
-  const parentX = parentUnit.x + getOrgEditorUnitBounds(parentUnit).width;
-  const parentY = parentUnit.y + parentHeight / 2;
-  const unitX = unit.x;
-  const unitY = unit.y + resolvedUnitHeight / 2;
-  const middleX = parentX + (unitX - parentX) / 2;
-
-  return `M ${parentX} ${parentY} C ${middleX} ${parentY}, ${middleX} ${unitY}, ${unitX} ${unitY}`;
+  return hierarchyPath(
+    layoutMode,
+    {
+      x: parentUnit.x,
+      y: parentUnit.y,
+      width: getOrgEditorUnitWidth(parentUnit),
+      height: parentUnitHeight ?? getOrgEditorExportUnitHeight(parentUnit, employeeById),
+    },
+    {
+      x: unit.x,
+      y: unit.y,
+      width: getOrgEditorUnitWidth(unit),
+      height: unitHeight ?? getOrgEditorExportUnitHeight(unit, employeeById),
+    },
+  );
 };
 
 const paintImageBackground = (
@@ -1620,7 +1613,7 @@ export const createOrgEditorImageExportResult = async ({
           })
         : null,
     );
-    const width = getOrgEditorUnitBounds(unit).width;
+    const width = getOrgEditorUnitWidth(unit);
     const availableTagWidth = getOrgEditorEmployeeTextMaxWidth(width);
     const employeeDisplayLines = rows.map((row) => {
       if (row.type !== "employee") return [];
@@ -1742,41 +1735,11 @@ export const createOrgEditorImageExportResult = async ({
       if (ref.owner.type === "element") return null;
       const unitData = imageUnitRenderDataById.get(ref.owner.unitId);
       if (!unitData) return null;
-      const bounds = {
-        height: unitData.height,
-        rotation: 0,
-        width: unitData.width,
-        x: unitData.unit.x,
-        y: unitData.unit.y,
-      };
-      if (ref.owner.type === "unit") {
-        if (!ORG_EDITOR_RECT_ANCHOR_IDS.includes(ref.anchorId as never)) return null;
-        return getOrgEditorRectAnchorPoint(bounds, ref.anchorId as never);
-      }
-      if (!ORG_EDITOR_EMPLOYEE_ANCHOR_IDS.includes(ref.anchorId as never)) return null;
-      const owner = ref.owner;
-      const employeeIndex = unitData.rows.findIndex((row) =>
-        owner.type === "employee"
-          ? row.type === "employee" && row.employeeId === owner.employeeId
-          : row.type === "staffingSlot" && row.staffingSlot.id === owner.staffingSlotId,
-      );
-      if (employeeIndex < 0) return null;
-      if (unitData.unit.collapsed) {
-        return {
-          x: ref.anchorId === "leftCenter" ? bounds.x : bounds.x + bounds.width,
-          y: bounds.y + bounds.height / 2,
-        };
-      }
-      const rowBounds = getOrgEditorEmployeeRowSurfaceBounds({
-        employeeRowHeight:
-          unitData.employeeRowHeights[employeeIndex] ?? ORG_EDITOR_EMPLOYEE_ROW_HEIGHT,
-        employeeRowOffset: unitData.employeeRowOffsets[employeeIndex] ?? 0,
-        unit: unitData.unit,
-      });
-      return {
-        x: ref.anchorId === "leftCenter" ? rowBounds.x : rowBounds.x + rowBounds.width,
-        y: rowBounds.y + rowBounds.height / 2,
-      };
+      return sceneAnchor(ref, unitData.unit, unitData.height, () => ({
+        rows: unitData.rows,
+        heights: unitData.employeeRowHeights,
+        offsets: unitData.employeeRowOffsets,
+      }));
     },
   });
   const resolvedCanvasElements = sceneCanvasElements.flatMap((element) => {
