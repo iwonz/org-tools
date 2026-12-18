@@ -3,7 +3,6 @@
 ## Purpose
 Define persisted Employee fields, Unit-scoped roles, and safe profile and avatar values.
 ## Requirements
-
 ### Requirement: Employees use generic persisted fields
 The system SHALL persist a stable UUID, Employee identity, contact, profile, embedded avatar,
 birthday, normalized gender, Tag assignments by catalog UUID, and typed custom values without
@@ -23,8 +22,7 @@ source-specific origins or remote photo fields. Gender SHALL be exactly `male`, 
 - **THEN** validation rejects the complete operation without changing organization state
 
 ### Requirement: Employee identity uses a stable UUID and a separate duplicate key
-Every newly created Employee SHALL receive UUID v4. Imported new Employees SHALL retain a canonical
-UUID. Duplicate detection SHALL use normalized first name, last name, and email with Unicode NFKC,
+Every newly created Employee SHALL receive UUID v4. Restore SHALL preserve each validated Employee UUID. Duplicate detection SHALL use normalized first name, last name, and email with Unicode NFKC,
 trimmed and collapsed whitespace, and locale-independent case-folding. Editing identity fields MUST
 NOT change the UUID or relationship references.
 
@@ -89,7 +87,7 @@ The system SHALL store position and boss status on Employee-to-Unit assignments 
 The system SHALL allow only HTTP(S) profile links and bounded PNG, JPEG, or WebP data URLs for avatars.
 
 #### Scenario: Unsafe values
-- **WHEN** imported or opened data contains an executable profile scheme or unsupported avatar data URL
+- **WHEN** an Employee edit or a Restore candidate contains an executable profile scheme or unsupported avatar data URL
 - **THEN** validation rejects the affected operation without rendering or requesting the value
 
 ### Requirement: Employee avatars can be selected and cropped locally

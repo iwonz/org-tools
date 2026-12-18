@@ -223,6 +223,11 @@ PostgreSQL-backed server through its same-origin interface.
 
 ## Validation architecture
 
+Current capability checks flag obsolete workflow instructions in maintained specifications and
+documentation. Explicit exclusions remain part of the transfer contract. Review changes to
+creation and recovery alongside `state-transfer` and `employee-model`. Archived decisions retain
+their original context and are outside this check.
+
 The TypeScript import graph enforces a directed production architecture. `packages/types` is the
 application-independent contract owner. `i18n` and `lib` may depend on shared types; server and
 stores are separate peers above foundational logic; components may use stores and foundational

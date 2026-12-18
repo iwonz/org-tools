@@ -198,7 +198,7 @@ appear identically across two generations.
 
 ### Requirement: Large-model validation remains bounded
 Automated checks SHALL exercise 20,000 Employees and 4,000 Units with identity, Tag, custom field,
-Import, filter, and output indexes, and SHALL fail on organization serialization or complete-list
+filter, and output indexes, and SHALL fail on organization serialization or complete-list
 rendering caused only by UI interaction.
 
 #### Scenario: Filter the large fixture
@@ -419,7 +419,7 @@ Unit and browser validation SHALL cover first, middle, and last Employee/Staffin
 - **THEN** affected Editor and Image-export frames show matching spacing and both SHA-256 manifests match
 
 ### Requirement: Advanced fields and paste arbitration are regression tested
-Automated checks SHALL cover exact state parsing, definition and value validation, filters, Template and JSON output, mapped Import, Calendar indexing, accessible switches, custom-option commits, and keyboard paste event ordering while retaining the 20,000 Employee and 4,000 Unit target.
+Automated checks SHALL cover exact state parsing, definition and value validation, filters, Template and JSON output, Calendar indexing, accessible switches, custom-option commits, and keyboard paste event ordering while retaining the 20,000 Employee and 4,000 Unit target.
 
 #### Scenario: Run the publication checks
 - **WHEN** the full repository validation lifecycle runs
@@ -805,3 +805,10 @@ and default to Turbopack with a webpack fallback. The launcher MUST preserve val
 - **THEN** validation waits for the selected tab and canvas before measuring interactions
 - **AND** setup and measurement failures both trigger bounded baseline restoration
 - **AND** the structural checks and interaction timing limits remain in force
+
+### Requirement: Current transfer scenarios agree across capabilities
+Fast validation SHALL identify current specifications that call for removed Employee transfer forms, mappings or review steps. Explicit absence requirements and historical change records MUST remain valid.
+
+#### Scenario: Review a conflicting workflow
+- **WHEN** a current scenario requires a mapped upload or its review screen
+- **THEN** the contract check reports the source path and the conflicting text without modifying any files

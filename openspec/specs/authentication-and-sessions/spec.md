@@ -30,7 +30,7 @@ and linked Employees SHALL NOT be deleted.
 - **THEN** the account stores the stable Employee link and receives a generated temporary password
 
 #### Scenario: Prevent identity divergence
-- **WHEN** an ordinary Employee edit, import, or delete would change a linked identity
+- **WHEN** an ordinary Employee edit or deletion would change a linked identity
 - **THEN** the operation is rejected without changing the Employee or account
 
 ### Requirement: Password lifecycle uses bounded Argon2id credentials

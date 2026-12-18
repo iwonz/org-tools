@@ -9,8 +9,8 @@ The application SHALL provide complete English, Simplified Chinese, Russian, Spa
 Modern Standard Arabic translations for every runtime label, status, empty state, dialog,
 validation and persistence error, accessibility name, tooltip, plural, number, date, destructive
 warning, and Calendar surface while leaving user-authored content unchanged. Product copy SHALL use
-neutral Import, Export, and state language and SHALL NOT expose project, workspace, working-area,
-Save, Autosave, or agent-access terminology. Russian UI copy SHALL present Unit as Team with
+consistent Data Download, Backup and Restore terminology and SHALL NOT expose project, workspace, working-area,
+manual document save, autosave, or agent-access terminology. Russian UI copy SHALL present Unit as Team with
 grammatical declension and Live Unit as Dynamic Team while machine contracts and supported public
 format tokens remain English.
 
@@ -116,7 +116,7 @@ All six bundled locales SHALL translate model dialogs, Employee and Unit-context
 headings, display-only token help, line-spacing number controls, per-format Reset actions, field
 kinds, value types, hashing, requiredness, option lifecycle, the Tag edit dialog, full-spectrum
 palette label, exact color input types and validation, custom-color value, named Tag colors, counts,
-duplicate review columns, validation, accessible names, and custom filter controls without raw keys
+validation, accessible names, and custom filter controls without raw keys
 or fallback English in another locale. Standard HTML color keywords, canonical color values,
 template tokens, and numeric pixel values SHALL remain technical input.
 
@@ -137,7 +137,7 @@ default `isBoss` ternary without later locale-driven rewriting.
 - **THEN** its Editor-export ternary contains that catalog's Manager translation and no boss-label control appears in either image dialog
 
 #### Scenario: Audit Russian management surfaces
-- **WHEN** localization validation opens Employee model, Tags, Tag editing, Employee form, Import review, filters, output settings, and Calendar
+- **WHEN** localization validation opens Employee model, Tags, Tag editing, Employee form, filters, output settings, and Calendar
 - **THEN** every owned visible and accessible string uses the Russian catalog except allowed data and technical names
 
 ### Requirement: Calendar navigation and weekdays are localized

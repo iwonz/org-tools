@@ -7,7 +7,7 @@ Define the current organization Editor, its retained interactions, and birthday-
 The Org Editor SHALL use one 24-unit document-space base grid for visible grid lines and every
 coordinate produced by an explicit Unit movement or arrangement. The visible grid SHALL use
 power-of-two multiples of that base step as needed to keep line density legible while zooming, and
-its origin SHALL follow the transformed document origin. Drag, add, import, paste, overlap
+its origin SHALL follow the transformed document origin. Drag, add, paste, overlap
 avoidance, hierarchy relayout, and full arrangement SHALL finish with every affected Unit origin on
 the base step. Opening an existing workspace SHALL NOT mutate legacy coordinates until an explicit
 editor operation affects them. Grid rendering SHALL remain a constant-cost background operation and
@@ -33,7 +33,7 @@ than scanning every Unit on each interaction frame.
 - **THEN** every moved Unit origin is an exact multiple of 24 document units on both axes
 
 #### Scenario: Created and arranged geometry snaps
-- **WHEN** the user adds, imports, pastes, reconnects, expands, collapses, or arranges Units
+- **WHEN** the user adds, pastes, reconnects, expands, collapses, or arranges Units
 - **THEN** every Unit whose coordinates are produced or changed by that operation finishes on the
   shared 24-unit base grid without overlapping a stationary Unit
 
