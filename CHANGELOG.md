@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.0.5](https://github.com/iwonz/org-tools/compare/v3.0.4...v3.0.5) (2026-12-18)
+
+
+### Bug Fixes
+
+* **state:** coordinate preference writes and wake event streams on commit ([ea81876](https://github.com/iwonz/org-tools/commit/ea818763b1ac11ed336358384132fded87e0c2d4))
+
 ## [3.0.4](https://github.com/iwonz/org-tools/compare/v3.0.3...v3.0.4) (2026-12-18)
 
 
