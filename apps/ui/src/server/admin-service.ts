@@ -15,6 +15,7 @@ import type {
 } from "@org-tools/types";
 import { audienceIsWithin, defaultAudience, PERMISSIONS } from "@org-tools/types/security";
 import type { Pool, PoolClient } from "pg";
+import { parseOrganizationDocument } from "@/lib/org-file";
 import { readAuditPage } from "@/server/audit-query";
 import {
   createTemporaryPassword,
@@ -32,11 +33,7 @@ import {
 } from "@/server/enrollment-admin";
 import { lockIdentityDirectory } from "@/server/modules/state";
 import { AuthorizationDeniedError } from "@/server/organization-authorization";
-import {
-  appendAuditEvent,
-  OrganizationRepository,
-  parseOrganizationDocument,
-} from "@/server/organization-repository";
+import { appendAuditEvent, OrganizationRepository } from "@/server/organization-repository";
 import { isValidPermissionGrant, SUPER_ADMIN_ROLE_ID } from "@/server/permissions";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;

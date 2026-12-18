@@ -10,6 +10,7 @@ import {
   HiOutlineUserPlus,
   HiOutlineUsers,
 } from "react-icons/hi2";
+import { copyTextToClipboard, downloadText } from "@/client/features/output";
 import { ActionIconButton } from "@/components/action-icon-button";
 import { useContextHeaderAction } from "@/components/context-header-action";
 import { EmployeeSourcePicker } from "@/components/employee-source-picker";
@@ -53,7 +54,6 @@ import {
   type ExportRow,
   validateExportFieldNames,
 } from "@/lib/export-format";
-import { copyTextToClipboard, downloadText } from "@/lib/org-file";
 import { normalizeSearchValue } from "@/lib/search-index";
 import { getVisibleUnitIdsForNameSearch } from "@/lib/unit-search";
 import { useUnitEmployeeSummary } from "@/lib/unit-summary";

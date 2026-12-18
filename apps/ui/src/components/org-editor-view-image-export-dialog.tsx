@@ -5,6 +5,7 @@ import { observer } from "mobx-react-lite";
 import { useLocale } from "next-intl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { HiOutlineArrowDownTray, HiOutlineClipboardDocument } from "react-icons/hi2";
+import { downloadBlob } from "@/client/features/output";
 import { createEmployeeDisplayFormatTokens } from "@/components/employee-display-format-tokens";
 import { OrgEditorImageExportContentControls } from "@/components/org-editor-image-export-content-controls";
 import {
@@ -38,7 +39,6 @@ import {
   ORG_EDITOR_EXPORT_PREVIEW_MAX_CANVAS_PIXELS,
 } from "@/lib/org-editor-export";
 import type { OrgEditorImageExportSource } from "@/lib/org-editor-image-export-source";
-import { downloadBlob } from "@/lib/org-file";
 import { useOrgStore } from "@/stores/org-store-context";
 
 const sanitizeViewImageName = (name: string) =>

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { ProviderLabel, SignInOptions } from "@org-tools/types";
 import type { PoolClient } from "pg";
+import { parseOrganizationDocument } from "@/lib/org-file";
 import {
   digestToken,
   hashPassword,
@@ -10,11 +11,7 @@ import {
 import { AuthenticationError, issueFederatedSession, rateLimitBucket } from "@/server/auth-service";
 import { getDatabasePool, withDatabaseTransaction } from "@/server/database";
 import { lockIdentityDirectory } from "@/server/modules/state";
-import {
-  appendAuditEvent,
-  OrganizationRepository,
-  parseOrganizationDocument,
-} from "@/server/organization-repository";
+import { appendAuditEvent, OrganizationRepository } from "@/server/organization-repository";
 import { EMPLOYEE_ROLE_ID } from "@/server/permissions";
 import { boundedText, type Provider } from "@/server/provider-settings";
 import { exactRecord } from "@/server/request-security";

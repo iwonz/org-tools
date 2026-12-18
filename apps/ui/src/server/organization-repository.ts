@@ -5,11 +5,14 @@ import type {
   AccountUiState,
   AuditEvent,
   OrganizationDocument,
-  OrgToolsState,
   UiWriteResult,
 } from "@org-tools/types";
 import type { Pool, PoolClient } from "pg";
-import { createBlankOrgToolsState, parseOrgToolsState, parseOrgToolsUiState } from "@/lib/org-file";
+import {
+  createBlankOrgToolsState,
+  parseOrganizationDocument,
+  parseOrgToolsUiState,
+} from "@/lib/org-file";
 import {
   organizationBusinessHash,
   organizationWithoutUpdateTimestamps,
@@ -65,59 +68,6 @@ export class OrganizationConflictError extends Error {
 }
 
 const asNumber = (value: string | number): number => Number(value);
-
-const parseOrganizationState = (
-  value: unknown,
-  scope: "complete" | "projection" = "complete",
-): OrgToolsState => {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) throw new SyntaxError();
-  const input = value as { employeeFieldDefinitions?: unknown; views?: unknown };
-  if (!Array.isArray(input.views) || !Array.isArray(input.employeeFieldDefinitions))
-    throw new SyntaxError();
-  const viewIds = input.views
-    .filter(
-      (view): view is { id: string; kind: string } =>
-        typeof view === "object" &&
-        view !== null &&
-        !Array.isArray(view) &&
-        typeof (view as { id?: unknown }).id === "string" &&
-        typeof (view as { kind?: unknown }).kind === "string",
-    )
-    .map((view) => ({ id: view.id, kind: view.kind }));
-  const systemViewId = viewIds.find((view) => view.kind === "system")?.id;
-  if (!systemViewId) throw new SyntaxError();
-  const customFields = input.employeeFieldDefinitions.map((field) => {
-    if (
-      typeof field !== "object" ||
-      field === null ||
-      Array.isArray(field) ||
-      typeof (field as { id?: unknown }).id !== "string" ||
-      typeof (field as { key?: unknown }).key !== "string"
-    ) {
-      throw new SyntaxError();
-    }
-    return field as { id: string; key: string };
-  });
-  const blank = createBlankOrgToolsState();
-  const defaultViewUi = blank.ui.editor.views[0];
-  if (!defaultViewUi) throw new Error("Blank UI state is invalid.");
-  const customFieldKeys = customFields.map((field) => `custom:${field.id}` as const);
-  const unitsIndex = blank.ui.download.jsonTopLevelFieldOrder.indexOf("units");
-  blank.ui.download.jsonTopLevelFieldOrder.splice(unitsIndex, 0, ...customFieldKeys);
-  blank.ui.download.jsonFieldNames.custom = Object.fromEntries(
-    customFields.map((field) => [field.id, field.key]),
-  );
-  blank.ui.download.sourceViewId = systemViewId;
-  blank.ui.editor.activeViewId = systemViewId;
-  blank.ui.editor.views = viewIds.map((view) => ({
-    ...structuredClone(defaultViewUi),
-    viewId: view.id,
-  }));
-  return parseOrgToolsState({ organization: value, ui: blank.ui }, scope);
-};
-
-export const parseOrganizationDocument = (value: unknown): OrganizationDocument =>
-  parseOrganizationState(value).organization;
 
 const parseDocumentRow = (row: DocumentRow): OrganizationSnapshot => {
   const organization = parseOrganizationDocument(row.organization_json);
@@ -222,7 +172,7 @@ export class OrganizationRepository {
     value: unknown,
     scope: "complete" | "projection" = "complete",
   ): OrganizationDocument {
-    return parseOrganizationState(value, scope).organization;
+    return parseOrganizationDocument(value, scope);
   }
 
   async readUi(accountId: AccountId): Promise<AccountUiState> {
@@ -397,20 +347,5 @@ export class OrganizationRepository {
     );
     await pruneServerEvents(client);
     return { revision: Number(row.revision), securityRevision: Number(row.security_revision) };
-  }
-
-  async createStateForTests(): Promise<OrgToolsState> {
-    const snapshot = await this.read();
-    const result = await this.pool.query<{ bootstrap_ui_json: unknown }>(
-      "SELECT bootstrap_ui_json FROM organization_documents WHERE singleton = TRUE",
-    );
-    try {
-      return parseOrgToolsState({
-        organization: snapshot.organization,
-        ui: result.rows[0]?.bootstrap_ui_json,
-      });
-    } catch {
-      return parseOrganizationState(snapshot.organization);
-    }
   }
 }

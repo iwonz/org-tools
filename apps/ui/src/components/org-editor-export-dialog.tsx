@@ -13,6 +13,7 @@ import {
   HiOutlineQueueList,
   HiOutlineRectangleGroup,
 } from "react-icons/hi2";
+import { copyTextToClipboard, downloadBlob, downloadText } from "@/client/features/output";
 import { createEmployeeDisplayFormatTokens } from "@/components/employee-display-format-tokens";
 import { ExportTemplateSettings } from "@/components/export-template-settings";
 import { OrgEditorImageExportContentControls } from "@/components/org-editor-image-export-content-controls";
@@ -73,7 +74,6 @@ import {
   ORG_EDITOR_EXPORT_PREVIEW_MAX_CANVAS_PIXELS,
 } from "@/lib/org-editor-export";
 import type { OrgEditorImageExportSource } from "@/lib/org-editor-image-export-source";
-import { copyTextToClipboard, downloadBlob, downloadText } from "@/lib/org-file";
 import { normalizeSearchValue } from "@/lib/search-index";
 import { cn } from "@/lib/utils";
 import {

@@ -16,7 +16,11 @@ import {
   createOrgEditorStickerElement,
   createOrgEditorTextElement,
 } from "@/lib/org-editor-canvas";
-import { createBlankOrgToolsState, parseOrgFileJson, parseOrgToolsState } from "@/lib/org-file";
+import {
+  createBlankOrgToolsState,
+  parseOrganizationDocument,
+  parseOrgToolsState,
+} from "@/lib/org-file";
 import type { OrgEditorUnitConfiguration } from "@/stores/org-editor-store";
 import { OrgStore } from "@/stores/org-store";
 
@@ -63,6 +67,8 @@ describe("OrgToolsState", () => {
     Object.assign(employee, { firstName: "", lastName: "", username: null, email: null });
     state.organization.employees.push({ ...employee, id: uuid(739) });
     expect(() => parseOrgToolsState(state)).toThrow("invalid Employee");
+    expect(() => parseOrganizationDocument(state.organization)).toThrow("invalid Employee");
+    expect(parseOrganizationDocument(state.organization, "projection").employees).toHaveLength(2);
     store.loadOrgToolsState(state, null, null, "projection");
     expect(store.createOrgToolsState().organization.employees).toHaveLength(2);
     state.organization.employees[1] = { ...employee };
@@ -400,11 +406,16 @@ describe("OrgToolsState", () => {
       selectedTags: [tag.id],
     };
     expect(parseOrgToolsState(live)).toEqual(live);
+    expect(parseOrganizationDocument(live.organization)).toEqual(live.organization);
+    liveUnit.liveFilter.selectedTags = [uuid(997)];
+    expect(() => parseOrganizationDocument(live.organization)).toThrow("missing Tag");
+    expect(() => parseOrgToolsState(live)).toThrow("missing Tag");
 
     const danglingSelection = structuredClone(state);
     const viewUi = danglingSelection.ui.editor.views[0];
     if (!viewUi) throw new Error("Expected View UI.");
     viewUi.selectedItems = [{ staffingSlotId: uuid(998), type: "staffingSlot", unitId }];
+    expect(parseOrganizationDocument(danglingSelection.organization)).toEqual(state.organization);
     expect(() => parseOrgToolsState(danglingSelection)).toThrow("selects a missing Staffing Slot");
 
     const danglingAnchor = structuredClone(state);
@@ -519,7 +530,7 @@ describe("OrgToolsState", () => {
     const state = store.createOrgToolsState();
     const restored = new OrgStore();
     restored.loadOrgToolsState(
-      parseOrgFileJson(JSON.parse(JSON.stringify(state))).state,
+      parseOrgToolsState(JSON.parse(JSON.stringify(state))),
       "state.json",
       null,
     );

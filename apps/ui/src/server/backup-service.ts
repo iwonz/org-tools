@@ -15,7 +15,7 @@ import { audienceIsWithin } from "@org-tools/types/security";
 import { argon2id, hash } from "argon2";
 import type { Pool, PoolClient } from "pg";
 import { MAX_BACKUP_BYTES } from "@/lib/modules/backup";
-import { parseOrgToolsUiState } from "@/lib/org-file";
+import { parseOrganizationDocument, parseOrgToolsUiState } from "@/lib/org-file";
 import { isPlausibleAccountEmail, normalizeAccountEmail } from "@/server/auth-crypto";
 import type { AuthenticatedSession } from "@/server/auth-service";
 import { AuthService } from "@/server/auth-service";
@@ -23,7 +23,7 @@ import { parseAccessAudience } from "@/server/authorized-projection";
 import { assertActiveSession, getDatabasePool, withDatabaseTransaction } from "@/server/database";
 import { registrationEmail } from "@/server/enrollment";
 import { AuthorizationDeniedError } from "@/server/organization-authorization";
-import { appendAuditEvent, parseOrganizationDocument } from "@/server/organization-repository";
+import { appendAuditEvent } from "@/server/organization-repository";
 import {
   EMPLOYEE_ROLE_ID,
   isValidPermissionGrant,

@@ -55,6 +55,14 @@ checks schema readiness but never migrates. Organization commands lock the singl
 server event after commit. Revision conflicts return the current revisions and make the client
 refetch. Per-account UI writes never serialize organization data.
 
+## Document validation
+
+`parseOrganizationDocument` normalizes a complete organization or an authorized projection.
+The shared state module validates graph references, including live filters, independently of UI
+defaults. Combined state parsing reuses those indexes to check editor selections, account filters
+and Download references. Projection mode allows redacted identities while retaining UUID and
+relationship checks. Browser clipboard and file actions belong to the client output feature.
+
 ## Client and server contracts
 
 Shared command and result types live in `packages/types/security.ts` and

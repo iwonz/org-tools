@@ -41,10 +41,7 @@ import type {
   UnitId,
   ViewId,
 } from "@org-tools/types";
-import {
-  normalizeCustomEmployeeFieldValue,
-  validateCustomEmployeeFieldDefinitions,
-} from "@/lib/custom-employee-fields";
+import { validateCustomEmployeeFieldDefinitions } from "@/lib/custom-employee-fields";
 import {
   createUuid,
   isEmployeeGender,
@@ -57,35 +54,34 @@ import {
   createDefaultEmployeeDisplayFormats,
   DEFAULT_EMPLOYEE_DISPLAY_LINE_GAPS,
 } from "@/lib/employee-display-defaults";
-import { createEmployeeIdentityKey, isEmployeeId } from "@/lib/employee-id";
+import { isEmployeeId } from "@/lib/employee-id";
 import { isValidEmployeeTagDate } from "@/lib/employee-tags";
-import { getLiveUnitTopologicalOrder, hasEmployeeLiveFilterCriteria } from "@/lib/live-unit-filter";
+import {
+  type StateScope,
+  validateOrganizationGraph,
+  validateUiReferences,
+} from "@/lib/modules/state";
 import {
   createDefaultOrgEditorState,
   normalizeOrgEditorStaffingSlotName,
   normalizeOrgEditorUnitNoteMarkdown,
 } from "@/lib/org-editor";
 import {
-  hasOrgEditorCanvasElementDependencyCycle,
   isFiniteOrgEditorCanvasNumber,
   isOrgEditorCanvasColor,
   isOrgEditorCanvasFont,
   isOrgEditorTextFormatRunSequence,
   normalizeOrgEditorRotation,
   normalizeOrgEditorTextFormatRuns,
-  ORG_EDITOR_ARROW_ANCHOR_IDS,
   ORG_EDITOR_CANVAS_MAX_FONT_SIZE,
   ORG_EDITOR_CANVAS_MAX_RECT_SIZE,
   ORG_EDITOR_CANVAS_MAX_STROKE_WIDTH,
   ORG_EDITOR_CANVAS_MIN_FONT_SIZE,
   ORG_EDITOR_CANVAS_MIN_RECT_SIZE,
   ORG_EDITOR_CANVAS_TEXT_MAX_UTF8_BYTES,
-  ORG_EDITOR_EMPLOYEE_ANCHOR_IDS,
   ORG_EDITOR_RECT_ANCHOR_IDS,
 } from "@/lib/org-editor-canvas";
 import { parseOrgEditorCanvasImageDataUrl } from "@/lib/org-editor-canvas-image";
-
-export type LoadedOrgFile = { kind: "orgToolsState"; state: OrgToolsState };
 
 const EMPLOYEE_FIELD_KEYS = [
   "avatarBase64Url",
@@ -246,8 +242,6 @@ const normalizeCustomFieldValues = (
   }
   return result;
 };
-
-type StateScope = "complete" | "projection";
 
 const normalizeEmployeeFields = (value: Record<string, unknown>, scope: StateScope) => {
   const tags = normalizeTagAssignments(value.tags);
@@ -1026,10 +1020,6 @@ const normalizeDownloadState = (value: unknown): OrgToolsDownloadState | null =>
   };
 };
 
-const assertUniqueIds = (ids: readonly string[], message: string): void => {
-  if (new Set(ids).size !== ids.length) throw new Error(message);
-};
-
 const normalizeViewName = (value: string) => value.normalize("NFKC").trim().replace(/\s+/gu, " ");
 
 const isSettingsColor = (value: unknown): value is EmployeeTagColor =>
@@ -1490,284 +1480,6 @@ const normalizeViewDocument = (value: unknown): OrgToolsViewDocument | null => {
   } as OrgToolsViewDocument;
 };
 
-const validateStateGraph = (state: OrgToolsState, scope: StateScope): void => {
-  const employees = state.organization.employees;
-  const fieldDefinitions = state.organization.employeeFieldDefinitions;
-  const fieldDefinitionById = new Map(
-    fieldDefinitions.map((definition) => [definition.id, definition]),
-  );
-  const tagIds = new Set(state.organization.tags.map((tag) => tag.id));
-  const employeeIds = new Set(employees.map((employee) => employee.id));
-  assertUniqueIds(
-    employees.map((employee) => employee.id),
-    "State has duplicate Employee IDs.",
-  );
-  // Projections can hide the only fields distinguishing two real Employees.
-  if (scope === "complete") {
-    assertUniqueIds(
-      employees.map(createEmployeeIdentityKey),
-      "State has duplicate Employee identities.",
-    );
-  }
-  for (const employee of employees) {
-    if (employee.tags.some((assignment) => !tagIds.has(assignment.tagId))) {
-      throw new Error("Employee references a missing Tag.");
-    }
-    for (const [fieldId, value] of Object.entries(employee.customFieldValues)) {
-      const definition = fieldDefinitionById.get(fieldId);
-      if (!definition || definition.kind === "template") {
-        throw new Error("Employee references a missing stored custom field.");
-      }
-      try {
-        normalizeCustomEmployeeFieldValue(definition, value);
-      } catch {
-        throw new Error("Employee custom field value is invalid.");
-      }
-    }
-  }
-  const views = state.organization.views;
-  assertUniqueIds(
-    views.map((view) => view.id),
-    "State has duplicate View IDs.",
-  );
-  const systemViews = views.filter((view) => view.kind === "system");
-  if (systemViews.length !== 1) throw new Error("State must contain exactly one system View.");
-  const customNameKeys = views.flatMap((view) =>
-    view.kind === "custom" ? [normalizeViewName(view.name).toLocaleLowerCase("en-US")] : [],
-  );
-  assertUniqueIds(customNameKeys, "State has duplicate custom View names.");
-  const allUnitIds: UnitId[] = [];
-  const unitIdsByViewId = new Map<ViewId, Set<UnitId>>();
-  const unitsByViewId = new Map<ViewId, Map<UnitId, OrgEditorUnit>>();
-  const elementIdsByViewId = new Map<ViewId, Set<string>>();
-  const systemFilters = [state.ui.employees.filters, state.ui.units.employeeFilters];
-  const downloadFilters = [state.ui.download.employeeFilters, state.ui.download.selectedFilters];
-  const allFilters = [...systemFilters, ...downloadFilters];
-  for (const view of views) {
-    if (view.structure.settings.excludedEmployeeTagIds?.some((id) => !tagIds.has(id))) {
-      throw new Error("View settings reference a missing Tag.");
-    }
-    const units = view.structure.units;
-    const unitIds = new Set(units.map((unit) => unit.id));
-    const unitById = new Map(units.map((unit) => [unit.id, unit] as const));
-    const staffingSlotIds = units.flatMap((unit) =>
-      unit.staffingSlots.map((position) => position.id),
-    );
-    const canvasElements = view.structure.canvasElements;
-    const elementById = new Map(canvasElements.map((element) => [element.id, element] as const));
-    const elementIds = new Set(elementById.keys());
-    unitIdsByViewId.set(view.id, unitIds);
-    unitsByViewId.set(view.id, unitById);
-    elementIdsByViewId.set(view.id, elementIds);
-    allUnitIds.push(...unitIds);
-    assertUniqueIds(
-      canvasElements.map((element) => element.id),
-      "State has duplicate canvas element IDs inside a View.",
-    );
-    assertUniqueIds(staffingSlotIds, "State has duplicate Staffing Slot IDs inside a View.");
-    const validateAnchorRef = (ref: OrgEditorAnchorRef) => {
-      if (ref.owner.type === "unit") {
-        if (!unitIds.has(ref.owner.unitId))
-          throw new Error("Canvas anchor references a missing Unit.");
-        if (!(ORG_EDITOR_RECT_ANCHOR_IDS as readonly string[]).includes(ref.anchorId)) {
-          throw new Error("Canvas Unit anchor is invalid.");
-        }
-        return;
-      }
-      if (ref.owner.type === "employee") {
-        const ownerUnit = unitById.get(ref.owner.unitId);
-        if (!ownerUnit || !employeeIds.has(ref.owner.employeeId)) {
-          throw new Error("Canvas anchor references a missing Employee occurrence.");
-        }
-        if (
-          ownerUnit.liveFilter === null &&
-          !ownerUnit.employeeIds.includes(ref.owner.employeeId)
-        ) {
-          throw new Error("Canvas anchor references a missing Employee occurrence.");
-        }
-        if (!(ORG_EDITOR_EMPLOYEE_ANCHOR_IDS as readonly string[]).includes(ref.anchorId)) {
-          throw new Error("Canvas Employee anchor is invalid.");
-        }
-        return;
-      }
-      if (ref.owner.type === "staffingSlot") {
-        const owner = ref.owner;
-        const ownerUnit = unitById.get(owner.unitId);
-        if (!ownerUnit?.staffingSlots.some((position) => position.id === owner.staffingSlotId)) {
-          throw new Error("Canvas anchor references a missing Staffing Slot.");
-        }
-        if (!(ORG_EDITOR_EMPLOYEE_ANCHOR_IDS as readonly string[]).includes(ref.anchorId)) {
-          throw new Error("Canvas Staffing Slot anchor is invalid.");
-        }
-        return;
-      }
-      const target = elementById.get(ref.owner.elementId);
-      if (!target) throw new Error("Canvas anchor references a missing element.");
-      const validAnchors =
-        target.type === "arrow" ? ORG_EDITOR_ARROW_ANCHOR_IDS : ORG_EDITOR_RECT_ANCHOR_IDS;
-      if (!(validAnchors as readonly string[]).includes(ref.anchorId)) {
-        throw new Error("Canvas element anchor is invalid.");
-      }
-    };
-    for (const element of canvasElements) {
-      const refs =
-        element.type === "arrow"
-          ? [element.start.attachment?.target, element.end.attachment?.target]
-          : [element.attachment?.target];
-      for (const ref of refs) if (ref) validateAnchorRef(ref);
-    }
-    if (hasOrgEditorCanvasElementDependencyCycle(canvasElements)) {
-      throw new Error("State has a cyclic canvas attachment graph.");
-    }
-    for (const unit of units) {
-      if (unit.parentId !== null && !unitIds.has(unit.parentId)) {
-        throw new Error(`Unit "${unit.name}" references a missing parent Unit.`);
-      }
-      assertUniqueIds(unit.employeeIds, `Unit "${unit.name}" has duplicate Employee assignments.`);
-      const positionIds = unit.employeePositions.map((position) => position.employeeId);
-      assertUniqueIds(positionIds, `Unit "${unit.name}" has duplicate position assignments.`);
-      const referenced = [
-        ...unit.employeeIds,
-        ...positionIds,
-        ...(unit.bossEmployeeId ? [unit.bossEmployeeId] : []),
-      ];
-      if (referenced.some((employeeId) => !employeeIds.has(employeeId))) {
-        throw new Error(`Unit "${unit.name}" references a missing Employee.`);
-      }
-      for (const staffingSlot of unit.staffingSlots) {
-        if (staffingSlot.tags.some((tag) => !tagIds.has(tag.tagId))) {
-          throw new Error(`Unit "${unit.name}" Staffing Slot references a missing Tag.`);
-        }
-      }
-      if (!unit.liveFilter) {
-        if (positionIds.some((employeeId) => !unit.employeeIds.includes(employeeId))) {
-          throw new Error(`Unit "${unit.name}" has a position without an Employee assignment.`);
-        }
-        if (unit.bossEmployeeId !== null && !unit.employeeIds.includes(unit.bossEmployeeId)) {
-          throw new Error(`Unit "${unit.name}" has an unassigned boss.`);
-        }
-      } else {
-        allFilters.push(unit.liveFilter);
-        if (!hasEmployeeLiveFilterCriteria(unit.liveFilter)) {
-          throw new Error(`Live Unit "${unit.name}" has an empty filter rule.`);
-        }
-        if (unit.liveFilter.selectedUnitIds.some((unitId) => !unitIds.has(unitId))) {
-          throw new Error(`Live Unit "${unit.name}" references a missing Unit in its View.`);
-        }
-        if (unit.liveFilter.selectedUnitIds.includes(unit.id)) {
-          throw new Error(`Live Unit "${unit.name}" cannot reference itself.`);
-        }
-      }
-    }
-    const visited = new Set<UnitId>();
-    const visiting = new Set<UnitId>();
-    const localUnitById = new Map(units.map((unit) => [unit.id, unit]));
-    const visitParent = (unitId: UnitId): void => {
-      if (visited.has(unitId)) return;
-      if (visiting.has(unitId)) throw new Error("State has a cyclic Unit hierarchy.");
-      visiting.add(unitId);
-      const parentId = localUnitById.get(unitId)?.parentId;
-      if (parentId) visitParent(parentId);
-      visiting.delete(unitId);
-      visited.add(unitId);
-    };
-    for (const unitId of unitIds) visitParent(unitId);
-    getLiveUnitTopologicalOrder(units);
-  }
-  assertUniqueIds(allUnitIds, "State has duplicate Unit IDs across Views.");
-  const systemView = systemViews[0] as OrgToolsViewDocument;
-  const systemUnitIds = unitIdsByViewId.get(systemView.id) ?? new Set<UnitId>();
-  if (state.ui.selectedUnitId !== null && !systemUnitIds.has(state.ui.selectedUnitId)) {
-    throw new Error("Selected Unit does not exist.");
-  }
-  if (state.ui.expandedUnitIds.some((unitId) => !systemUnitIds.has(unitId))) {
-    throw new Error("Expanded Units do not exist.");
-  }
-  for (const filters of allFilters) {
-    if (filters.selectedTags.some((tagId) => !tagIds.has(tagId)))
-      throw new Error("Filter references a missing Tag.");
-    if (filters.customFields.some((filter) => !fieldDefinitionById.has(filter.fieldId)))
-      throw new Error("Filter references a missing custom field.");
-  }
-  const customOrderIds = state.ui.download.jsonTopLevelFieldOrder.flatMap((key) =>
-    key.startsWith("custom:") ? [key.slice(7)] : [],
-  );
-  if (
-    customOrderIds.length !== fieldDefinitions.length ||
-    customOrderIds.some((id) => !fieldDefinitionById.has(id))
-  )
-    throw new Error("Download custom field order is invalid.");
-  if (state.ui.download.selectedCustomEmployeeFieldIds.some((id) => !fieldDefinitionById.has(id)))
-    throw new Error("Download selects a missing custom field.");
-  if (
-    Object.keys(state.ui.download.jsonFieldNames.custom).some((id) => !fieldDefinitionById.has(id))
-  )
-    throw new Error("Download names a missing custom field.");
-  const viewIds = new Set(views.map((view) => view.id));
-  if (!viewIds.has(state.ui.editor.activeViewId)) throw new Error("Active View does not exist.");
-  if (!viewIds.has(state.ui.download.sourceViewId))
-    throw new Error("Download View does not exist.");
-  assertUniqueIds(
-    state.ui.editor.views.map((viewUi) => viewUi.viewId),
-    "Editor View UI entries must be unique.",
-  );
-  if (
-    state.ui.editor.views.length !== views.length ||
-    state.ui.editor.views.some((viewUi) => !viewIds.has(viewUi.viewId))
-  ) {
-    throw new Error("Editor View UI must match organization Views.");
-  }
-  for (const viewUi of state.ui.editor.views) {
-    const viewUnitIds = unitIdsByViewId.get(viewUi.viewId) ?? new Set<UnitId>();
-    const viewElementIds = elementIdsByViewId.get(viewUi.viewId) ?? new Set<string>();
-    assertUniqueIds(viewUi.distributionModeUnitIds, "Distribution mode Unit IDs must be unique.");
-    if (viewUi.distributionModeUnitIds.some((unitId) => !viewUnitIds.has(unitId))) {
-      throw new Error("Distribution mode references a Unit outside its View.");
-    }
-    for (const item of viewUi.selectedItems) {
-      if (item.type === "element") {
-        if (!viewElementIds.has(item.elementId))
-          throw new Error("Editor selects a missing element.");
-        continue;
-      }
-      if (!viewUnitIds.has(item.unitId)) throw new Error("Editor selects a missing Unit.");
-      if (item.type === "employee" && !employeeIds.has(item.employeeId)) {
-        throw new Error("Editor selects a missing Employee.");
-      }
-      if (item.type === "staffingSlot") {
-        const unit = unitsByViewId.get(viewUi.viewId)?.get(item.unitId);
-        if (!unit?.staffingSlots.some((position) => position.id === item.staffingSlotId)) {
-          throw new Error("Editor selects a missing Staffing Slot.");
-        }
-      }
-    }
-  }
-  const downloadUnitIds = unitIdsByViewId.get(state.ui.download.sourceViewId) ?? new Set<UnitId>();
-  if (
-    systemFilters.some((filters) =>
-      filters.selectedUnitIds.some((unitId) => !systemUnitIds.has(unitId)),
-    )
-  ) {
-    throw new Error("System filters reference a Unit outside the system View.");
-  }
-  if (
-    downloadFilters.some((filters) =>
-      filters.selectedUnitIds.some((unitId) => !downloadUnitIds.has(unitId)),
-    )
-  ) {
-    throw new Error("Download filters reference a Unit outside its source View.");
-  }
-  if (
-    state.ui.download.selections.some(
-      (selection) => selection.type === "unit" && !downloadUnitIds.has(selection.unitId),
-    ) ||
-    state.ui.download.excludedJsonUnitIds.some((unitId) => !downloadUnitIds.has(unitId))
-  ) {
-    throw new Error("Download references a Unit outside its source View.");
-  }
-  assertUniqueIds(state.ui.expandedUnitIds, "Expanded Unit IDs must be unique.");
-};
-
 const normalizeViewUiState = (value: unknown): OrgToolsViewUiState | null => {
   if (
     !isRecord(value) ||
@@ -1892,15 +1604,13 @@ export const parseOrgToolsUiState = (input: unknown): OrgToolsUiState => {
 const isEmployeeDisplayLineGap = (value: unknown): value is number =>
   typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 24;
 
-export const parseOrgToolsState = (
+const normalizeOrganization = (
   input: unknown,
-  scope: StateScope = "complete",
-): OrgToolsState => {
-  if (!isRecord(input)) throw new Error("State must be a JSON object.");
+  scope: StateScope,
+): OrgToolsState["organization"] => {
   if (
-    !hasExactKeys(input, ["organization", "ui"]) ||
-    !isRecord(input.organization) ||
-    !hasExactKeys(input.organization, [
+    !isRecord(input) ||
+    !hasExactKeys(input, [
       "employeeDisplayFormats",
       "employeeDisplayLineGaps",
       "employeeFieldDefinitions",
@@ -1908,80 +1618,74 @@ export const parseOrgToolsState = (
       "tags",
       "views",
     ]) ||
-    !isRecord(input.organization.employeeDisplayFormats) ||
-    !hasExactKeys(input.organization.employeeDisplayFormats, [
+    !isRecord(input.employeeDisplayFormats) ||
+    !hasExactKeys(input.employeeDisplayFormats, ["editor", "editorExport", "employees", "units"]) ||
+    !isString(input.employeeDisplayFormats.editor) ||
+    !isString(input.employeeDisplayFormats.editorExport) ||
+    !isString(input.employeeDisplayFormats.employees) ||
+    !isString(input.employeeDisplayFormats.units) ||
+    !isRecord(input.employeeDisplayLineGaps) ||
+    !hasExactKeys(input.employeeDisplayLineGaps, [
       "editor",
       "editorExport",
       "employees",
       "units",
     ]) ||
-    !isString(input.organization.employeeDisplayFormats.editor) ||
-    !isString(input.organization.employeeDisplayFormats.editorExport) ||
-    !isString(input.organization.employeeDisplayFormats.employees) ||
-    !isString(input.organization.employeeDisplayFormats.units) ||
-    !isRecord(input.organization.employeeDisplayLineGaps) ||
-    !hasExactKeys(input.organization.employeeDisplayLineGaps, [
-      "editor",
-      "editorExport",
-      "employees",
-      "units",
-    ]) ||
-    !isEmployeeDisplayLineGap(input.organization.employeeDisplayLineGaps.editor) ||
-    !isEmployeeDisplayLineGap(input.organization.employeeDisplayLineGaps.editorExport) ||
-    !isEmployeeDisplayLineGap(input.organization.employeeDisplayLineGaps.employees) ||
-    !isEmployeeDisplayLineGap(input.organization.employeeDisplayLineGaps.units) ||
-    !Array.isArray(input.organization.employeeFieldDefinitions) ||
-    !Array.isArray(input.organization.employees) ||
-    !Array.isArray(input.organization.tags) ||
-    !Array.isArray(input.organization.views)
+    !isEmployeeDisplayLineGap(input.employeeDisplayLineGaps.editor) ||
+    !isEmployeeDisplayLineGap(input.employeeDisplayLineGaps.editorExport) ||
+    !isEmployeeDisplayLineGap(input.employeeDisplayLineGaps.employees) ||
+    !isEmployeeDisplayLineGap(input.employeeDisplayLineGaps.units) ||
+    !Array.isArray(input.employeeFieldDefinitions) ||
+    !Array.isArray(input.employees) ||
+    !Array.isArray(input.tags) ||
+    !Array.isArray(input.views)
   ) {
     throw new Error("State has an invalid top-level structure.");
   }
-  const employeeFieldDefinitions = normalizeCustomFieldDefinitions(
-    input.organization.employeeFieldDefinitions,
-  );
-  const tags = normalizeTagDefinitions(input.organization.tags);
+  const employeeFieldDefinitions = normalizeCustomFieldDefinitions(input.employeeFieldDefinitions);
+  const tags = normalizeTagDefinitions(input.tags);
   if (!employeeFieldDefinitions) throw new Error("State contains invalid custom Employee fields.");
   if (!tags) throw new Error("State contains invalid Tags.");
-  const employees = input.organization.employees.map((row) =>
-    normalizeOrganizationEmployee(row, scope),
-  );
+  const employees = input.employees.map((row) => normalizeOrganizationEmployee(row, scope));
   if (employees.some((employee) => !employee))
     throw new Error("State contains an invalid Employee.");
-  const views = input.organization.views.map(normalizeViewDocument);
+  const views = input.views.map(normalizeViewDocument);
   if (views.some((view) => !view)) throw new Error("State contains an invalid View structure.");
-  const state: OrgToolsState = {
-    organization: {
-      employeeDisplayFormats: {
-        editor: input.organization.employeeDisplayFormats.editor,
-        editorExport: input.organization.employeeDisplayFormats.editorExport,
-        employees: input.organization.employeeDisplayFormats.employees,
-        units: input.organization.employeeDisplayFormats.units,
-      } satisfies EmployeeDisplayFormats,
-      employeeDisplayLineGaps: {
-        editor: input.organization.employeeDisplayLineGaps.editor,
-        editorExport: input.organization.employeeDisplayLineGaps.editorExport,
-        employees: input.organization.employeeDisplayLineGaps.employees,
-        units: input.organization.employeeDisplayLineGaps.units,
-      } satisfies EmployeeDisplayLineGaps,
-      employeeFieldDefinitions,
-      employees: employees as OrganizationEmployee[],
-      tags,
-      views: views as OrgToolsViewDocument[],
-    },
-    ui: parseOrgToolsUiState(input.ui),
+  return {
+    employeeDisplayFormats: {
+      editor: input.employeeDisplayFormats.editor,
+      editorExport: input.employeeDisplayFormats.editorExport,
+      employees: input.employeeDisplayFormats.employees,
+      units: input.employeeDisplayFormats.units,
+    } satisfies EmployeeDisplayFormats,
+    employeeDisplayLineGaps: {
+      editor: input.employeeDisplayLineGaps.editor,
+      editorExport: input.employeeDisplayLineGaps.editorExport,
+      employees: input.employeeDisplayLineGaps.employees,
+      units: input.employeeDisplayLineGaps.units,
+    } satisfies EmployeeDisplayLineGaps,
+    employeeFieldDefinitions,
+    employees: employees as OrganizationEmployee[],
+    tags,
+    views: views as OrgToolsViewDocument[],
   };
-  validateStateGraph(state, scope);
-  return state;
 };
 
-export const isOrgToolsStateDocument = (value: unknown): value is Record<string, unknown> =>
-  isRecord(value) && hasExactKeys(value, ["organization", "ui"]);
+export function parseOrganizationDocument(input: unknown, scope: StateScope = "complete") {
+  const organization = normalizeOrganization(input, scope);
+  validateOrganizationGraph(organization, scope);
+  return organization;
+}
 
-export const parseOrgFileJson = (value: unknown): LoadedOrgFile => ({
-  kind: "orgToolsState",
-  state: parseOrgToolsState(value),
-});
+export function parseOrgToolsState(input: unknown, scope: StateScope = "complete"): OrgToolsState {
+  if (!isRecord(input)) throw new Error("State must be a JSON object.");
+  if (!hasExactKeys(input, ["organization", "ui"]))
+    throw new Error("State has an invalid top-level structure.");
+  const organization = normalizeOrganization(input.organization, scope);
+  const ui = parseOrgToolsUiState(input.ui);
+  validateUiReferences(ui, validateOrganizationGraph(organization, scope));
+  return { organization, ui };
+}
 
 export const createEmptyEmployeeFiltersState = (): OrgToolsEmployeeFilters => ({
   birthday: null,
@@ -2119,42 +1823,4 @@ export const createBlankOrgToolsState = (
       },
     },
   };
-};
-
-export const downloadJson = (value: unknown, fileName: string): void => {
-  downloadText(JSON.stringify(value), fileName, "application/json;charset=utf-8");
-};
-
-export const downloadText = (
-  value: string,
-  fileName: string,
-  type = "text/plain;charset=utf-8",
-): void => {
-  downloadBlob(new Blob([value], { type }), fileName);
-};
-
-export const copyTextToClipboard = async (value: string): Promise<void> => {
-  try {
-    await navigator.clipboard.writeText(value);
-  } catch {
-    const textarea = document.createElement("textarea");
-    textarea.value = value;
-    textarea.style.position = "fixed";
-    textarea.style.opacity = "0";
-    document.body.appendChild(textarea);
-    textarea.select();
-    document.execCommand("copy");
-    textarea.remove();
-  }
-};
-
-export const downloadBlob = (blob: Blob, fileName: string): void => {
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = fileName;
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-  URL.revokeObjectURL(url);
 };
