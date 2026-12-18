@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.0.7](https://github.com/iwonz/org-tools/compare/v3.0.6...v3.0.7) (2026-12-18)
+
+
+### Bug Fixes
+
+* **admin:** isolate directory requests and keep rejected edits open ([4bca1d6](https://github.com/iwonz/org-tools/commit/4bca1d64b9e0e738f0675da0a44dae0204e65b31))
+
 ## [3.0.6](https://github.com/iwonz/org-tools/compare/v3.0.5...v3.0.6) (2026-12-18)
 
 
