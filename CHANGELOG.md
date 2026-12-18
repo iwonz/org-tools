@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.4](https://github.com/iwonz/org-tools/compare/v2.0.3...v2.0.4) (2026-12-18)
+
+
+### Bug Fixes
+
+* **specs:** align current workflows with supported data transfers ([0bb997e](https://github.com/iwonz/org-tools/commit/0bb997e3ffbe953954c4fc53d9c896f157ed1126))
+
 ## [2.0.3](https://github.com/iwonz/org-tools/compare/v2.0.2...v2.0.3) (2026-12-17)
 
 
