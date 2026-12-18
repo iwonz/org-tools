@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.0.9](https://github.com/iwonz/org-tools/compare/v3.0.8...v3.0.9) (2026-12-18)
+
+
+### Bug Fixes
+
+* **state:** avoid rewriting and retransmitting unchanged employee avatars ([543a482](https://github.com/iwonz/org-tools/commit/543a482441ef0419250fdb7d23674dc3416bf945))
+
 ## [3.0.8](https://github.com/iwonz/org-tools/compare/v3.0.7...v3.0.8) (2026-12-18)
 
 
