@@ -26,6 +26,7 @@ import {
   parseEnrollmentCommand,
   readEnrollment,
 } from "@/server/enrollment-admin";
+import { lockIdentityDirectory } from "@/server/modules/state";
 import { AuthorizationDeniedError } from "@/server/organization-authorization";
 import {
   appendAuditEvent,
@@ -494,6 +495,7 @@ export class AdminService {
         if (role.rows[0].system_key !== "superAdmin" && !command.employeeId)
           throw new SyntaxError();
         if (command.employeeId) {
+          await lockIdentityDirectory(client);
           const identity = await client.query<{ normalized_email: string | null }>(
             "SELECT normalized_email FROM employee_identities WHERE employee_id = $1",
             [command.employeeId],

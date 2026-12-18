@@ -9,6 +9,7 @@ import {
 } from "@/server/auth-crypto";
 import { AuthenticationError, issueFederatedSession, rateLimitBucket } from "@/server/auth-service";
 import { getDatabasePool, withDatabaseTransaction } from "@/server/database";
+import { lockIdentityDirectory } from "@/server/modules/state";
 import {
   appendAuditEvent,
   OrganizationRepository,
@@ -82,7 +83,7 @@ export const enrollmentAudit = async (
 
 const activate = async (client: PoolClient, request: Application, reviewed: boolean) => {
   const { email, first_name, last_name, provider_id, subject, password_hash } = request;
-  await client.query("SELECT singleton FROM organization_documents WHERE singleton FOR UPDATE");
+  await lockIdentityDirectory(client);
   const identity = await client.query<{ employee_id: string }>(
     "SELECT employee_id FROM employee_identities WHERE normalized_email=$1",
     [email],

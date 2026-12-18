@@ -9,7 +9,6 @@ import type {
   SessionId,
 } from "@org-tools/types";
 import type { Pool, PoolClient } from "pg";
-
 import {
   createOpaqueToken,
   createSessionCsrfToken,
@@ -22,6 +21,7 @@ import {
   verifyPassword,
 } from "@/server/auth-crypto";
 import { assertActiveSession, getDatabasePool, withDatabaseTransaction } from "@/server/database";
+import { lockIdentityDirectory } from "@/server/modules/state";
 import { appendAuditEvent, OrganizationRepository } from "@/server/organization-repository";
 import { SUPER_ADMIN_ROLE_ID } from "@/server/permissions";
 import { loadRuntimeConfig } from "@/server/runtime-config";
@@ -303,6 +303,7 @@ export class AuthService {
       await client.query("SELECT pg_advisory_xact_lock(hashtext('org-tools:first-account'))");
       const count = await client.query("SELECT 1 FROM accounts LIMIT 1");
       if (count.rowCount !== 0) throw new AuthenticationError("setup_complete");
+      await lockIdentityDirectory(client);
       const identity = await client.query<{ employee_id: string }>(
         "SELECT employee_id::text FROM employee_identities WHERE normalized_email = $1",
         [normalizedEmail],

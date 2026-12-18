@@ -14,10 +14,10 @@ import {
   organizationWithoutUpdateTimestamps,
 } from "@/lib/organization-equality";
 import { assertActiveSession, getDatabasePool, withDatabaseTransaction } from "@/server/database";
+import { syncEmployeeIdentities } from "@/server/modules/state";
 import { organizationEvents } from "@/server/organization-audit";
 
 type DocumentRow = {
-  bootstrap_ui_json: unknown;
   organization_json: unknown;
   revision: string | number;
   security_revision: string | number;
@@ -62,11 +62,6 @@ export class OrganizationConflictError extends Error {
     this.name = "OrganizationConflictError";
   }
 }
-
-const normalizedEmail = (value: string | null): string | null => {
-  const normalized = value?.trim().normalize("NFKC").toLocaleLowerCase("en-US") ?? "";
-  return normalized === "" ? null : normalized;
-};
 
 const asNumber = (value: string | number): number => Number(value);
 
@@ -134,7 +129,7 @@ const parseDocumentRow = (row: DocumentRow): OrganizationSnapshot => {
 
 const readRow = async (client: PoolClient, lock = false): Promise<DocumentRow> => {
   const result = await client.query<DocumentRow>(
-    `SELECT organization_json, bootstrap_ui_json, revision, security_revision
+    `SELECT organization_json, revision, security_revision
      FROM organization_documents WHERE singleton = TRUE${lock ? " FOR UPDATE" : ""}`,
   );
   const row = result.rows[0];
@@ -146,63 +141,12 @@ export const readOrganizationSnapshot = async (
   database: Pool | PoolClient,
 ): Promise<OrganizationSnapshot> => {
   const result = await database.query<DocumentRow>(
-    `SELECT organization_json, bootstrap_ui_json, revision, security_revision
+    `SELECT organization_json, revision, security_revision
      FROM organization_documents WHERE singleton = TRUE`,
   );
   const row = result.rows[0];
   if (!row) throw new Error("Organization document is missing.");
   return parseDocumentRow(row);
-};
-
-const syncEmployeeIdentities = async (
-  client: PoolClient,
-  organization: OrganizationDocument,
-): Promise<void> => {
-  const seenEmails = new Set<string>();
-  for (const employee of organization.employees) {
-    const email = normalizedEmail(employee.email);
-    if (email && seenEmails.has(email))
-      throw new Error("Employee emails must be unique for access control.");
-    if (email) seenEmails.add(email);
-  }
-
-  const linked = await client.query<{ employee_id: string; normalized_email: string }>(
-    "SELECT employee_id::text, normalized_email FROM accounts WHERE employee_id IS NOT NULL",
-  );
-  const employeeEmails = new Map(
-    organization.employees.map((employee) => [employee.id, normalizedEmail(employee.email)]),
-  );
-  for (const account of linked.rows) {
-    if (!employeeEmails.has(account.employee_id))
-      throw new Error("A linked Employee cannot be deleted.");
-    if (employeeEmails.get(account.employee_id) !== account.normalized_email) {
-      throw new Error("A linked Employee email can change only through Administration.");
-    }
-  }
-
-  for (const employee of organization.employees) {
-    await client.query(
-      `INSERT INTO employee_identities (employee_id, normalized_email, updated_at)
-       VALUES ($1, $2, clock_timestamp())
-       ON CONFLICT (employee_id) DO UPDATE SET
-         normalized_email = EXCLUDED.normalized_email,
-         updated_at = EXCLUDED.updated_at`,
-      [employee.id, normalizedEmail(employee.email)],
-    );
-  }
-  const ids = organization.employees.map((employee) => employee.id);
-  if (ids.length === 0) {
-    await client.query(
-      "DELETE FROM employee_identities WHERE NOT EXISTS (SELECT 1 FROM accounts WHERE accounts.employee_id = employee_identities.employee_id)",
-    );
-  } else {
-    await client.query(
-      `DELETE FROM employee_identities
-       WHERE NOT (employee_id = ANY($1::uuid[]))
-         AND NOT EXISTS (SELECT 1 FROM accounts WHERE accounts.employee_id = employee_identities.employee_id)`,
-      [ids],
-    );
-  }
 };
 
 export const appendAuditEvent = async (
@@ -257,7 +201,7 @@ export class OrganizationRepository {
            VALUES (TRUE, $1::jsonb, $2::jsonb, 1, 1)`,
           [JSON.stringify(blank.organization), JSON.stringify(blank.ui)],
         );
-        await syncEmployeeIdentities(client, blank.organization);
+        await syncEmployeeIdentities(client, [], blank.organization.employees);
       }
       return parseDocumentRow(await readRow(client));
     }, this.pool);
@@ -265,7 +209,7 @@ export class OrganizationRepository {
 
   async read(): Promise<OrganizationSnapshot> {
     const result = await this.pool.query<DocumentRow>(
-      `SELECT organization_json, bootstrap_ui_json, revision, security_revision
+      `SELECT organization_json, revision, security_revision
        FROM organization_documents WHERE singleton = TRUE`,
     );
     const row = result.rows[0];
@@ -309,13 +253,13 @@ export class OrganizationRepository {
            updated_at = EXCLUDED.updated_at`,
         [accountId, JSON.stringify(parsed)],
       );
-      const document = await readRow(client);
       const event = await client.query<{ id: string }>(
         `INSERT INTO server_events
            (organization_revision, security_revision, event_kind, account_id)
-         VALUES ($1, $2, 'ui', $3)
+         SELECT revision, security_revision, 'ui', $1
+         FROM organization_documents WHERE singleton = TRUE
          RETURNING id::text`,
-        [document.revision, document.security_revision, accountId],
+        [accountId],
       );
       await pruneServerEvents(client);
       const id = event.rows[0]?.id;
@@ -363,7 +307,7 @@ export class OrganizationRepository {
           throw new OrganizationConflictError(current.revision, current.securityRevision);
         }
       }
-      await syncEmployeeIdentities(client, candidate);
+      await syncEmployeeIdentities(client, current.organization.employees, candidate.employees);
       const currentViewIds = new Set(current.organization.views.map((view) => view.id));
       const creatorAudience = {
         subjects: [],

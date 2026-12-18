@@ -31,6 +31,13 @@ Organization mutations lock and parse one JSONB document once, update the Employ
 in the same transaction, and use optimistic revisions to avoid lost updates. Security mutations use
 a separate revision. SSE sends revision markers instead of documents.
 
+The identity pass compares normalized emails by UUID in linear time. On a roster of 20,000
+unchanged Employees it issues zero synchronization statements. An additions-only batch uses
+one insert. A mixed update uses at most three statements to check affected links, free changed
+emails and insert current pairs. These counts cover only identity maintenance. Organization
+validation and the document write still process the full graph. UI event insertion reads
+revisions directly in PostgreSQL after the authorized UI projection.
+
 Authorized projections build normalized membership and hierarchy indexes once per cache entry. A
 bounded LRU keys entries by organization revision, security revision, and account ID; security,
 role, ACL, relationship, and organization changes invalidate affected results. Filtering remains

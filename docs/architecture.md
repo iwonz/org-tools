@@ -43,7 +43,11 @@ temporary initialization server accepts Unix socket connections only.
 The organization document remains JSONB because Editor operations replace connected structures
 atomically. Accounts, roles, grants, sessions, policies, Employee identity, audit, rate limits, UI
 state, and server events are normalized tables. Employee identities are updated in the same
-transaction as the organization document.
+transaction as the organization document. The state module compares previous and candidate
+Employees by UUID and normalized email under the document lock. Setup, enrollment and
+Administration acquire that same lock before resolving new account links. Changed and removed
+identities are checked for linked accounts before a bulk replacement of affected rows.
+Unchanged identities keep their original timestamps.
 
 Numbered SQL migrations carry checksums and run under a PostgreSQL advisory lock. The web process
 checks schema readiness but never migrates. Organization commands lock the singleton document with
