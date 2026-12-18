@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.0.8](https://github.com/iwonz/org-tools/compare/v3.0.7...v3.0.8) (2026-12-18)
+
+
+### Bug Fixes
+
+* **editor:** share connection geometry and align row anchors with PNG ([f237b3c](https://github.com/iwonz/org-tools/commit/f237b3cad139addef329a7980ce4b34b2c51e053))
+
 ## [3.0.7](https://github.com/iwonz/org-tools/compare/v3.0.6...v3.0.7) (2026-12-18)
 
 
