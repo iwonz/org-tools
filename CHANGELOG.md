@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.0.2](https://github.com/iwonz/org-tools/compare/v3.0.1...v3.0.2) (2026-12-18)
+
+
+### Bug Fixes
+
+* **state:** batch employee identity updates and avoid redundant document reads ([06ec636](https://github.com/iwonz/org-tools/commit/06ec6367417a2d8b78a53e74ae25ab59527b87ff))
+
 ## [3.0.1](https://github.com/iwonz/org-tools/compare/v3.0.0...v3.0.1) (2026-12-18)
 
 
