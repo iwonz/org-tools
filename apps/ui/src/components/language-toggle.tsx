@@ -2,9 +2,8 @@
 
 import { useState } from "react";
 import { HiMiniCheck, HiOutlineLanguage } from "react-icons/hi2";
-
-import { useAuth } from "@/components/auth-context";
 import { useAppLocale } from "@/components/locale-provider";
+import { useStateRuntime } from "@/components/state-runtime-context";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -18,7 +17,6 @@ import {
 import { APP_LOCALE_CONFIG, type AppLocale } from "@/i18n/locale";
 import { type UiTextKey, useUiText } from "@/i18n/use-ui-text";
 import { cn } from "@/lib/utils";
-import { useOrgStore } from "@/stores/org-store-context";
 
 const LANGUAGE_OPTIONS: Array<{ labelKey: UiTextKey; value: AppLocale }> = [
   { labelKey: "English", value: "en" },
@@ -105,8 +103,7 @@ export function LanguageToggle({
   triggerClassName?: string;
 }) {
   const { locale, setLocale } = useAppLocale();
-  const auth = useAuth();
-  const store = useOrgStore();
+  const runtime = useStateRuntime();
   const t = useUiText();
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -157,25 +154,13 @@ export function LanguageToggle({
                   disabled={saving}
                   name="org-tools-language"
                   onChange={async () => {
-                    const csrfToken = auth.bootstrap?.csrfToken;
-                    if (!csrfToken || saving) return;
-                    const previousLocale = store.locale;
-                    store.setLocale(option.value);
+                    if (saving) return;
                     setSaving(true);
                     try {
-                      const response = await fetch("/api/ui", {
-                        body: JSON.stringify(store.createDurableUiState()),
-                        headers: {
-                          "Content-Type": "application/json",
-                          "X-Org-Tools-CSRF": csrfToken,
-                        },
-                        method: "PUT",
-                      });
-                      if (!response.ok) throw new Error("ui_write_failed");
-                      setLocale(option.value);
-                      setOpen(false);
-                    } catch {
-                      store.setLocale(previousLocale);
+                      if (await runtime.changeLocale(option.value)) {
+                        setLocale(option.value);
+                        setOpen(false);
+                      }
                     } finally {
                       setSaving(false);
                     }

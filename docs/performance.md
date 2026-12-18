@@ -31,6 +31,12 @@ Organization mutations lock and parse one JSONB document once, update the Employ
 in the same transaction, and use optimistic revisions to avoid lost updates. Security mutations use
 a separate revision. SSE sends revision markers instead of documents.
 
+While streams are active, one PostgreSQL connection per pool listens for committed changes.
+A wakeup issues one combined session and event query per stream in pages of 100. Simultaneous
+wakeups during a read coalesce. A shared 15-second fallback reconciles missed notifications
+and checks expiry even on an idle installation. The last subscriber releases the listener.
+Opening or reconnecting an event stream costs one authorized session fetch.
+
 The identity pass compares normalized emails by UUID in linear time. On a roster of 20,000
 unchanged Employees it issues zero synchronization statements. An additions-only batch uses
 one insert. A mixed update uses at most three statements to check affected links, free changed

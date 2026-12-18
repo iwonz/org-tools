@@ -1,5 +1,6 @@
 "use client";
 
+import type { AppLocale } from "@org-tools/types";
 import { createContext, useContext } from "react";
 
 export type StateRuntimeMode = "server";
@@ -9,6 +10,7 @@ export type StateRuntimeContextValue = {
   mode: StateRuntimeMode;
   pending: boolean;
   retry: () => void;
+  changeLocale: (locale: AppLocale) => Promise<boolean>;
 };
 
 export const StateRuntimeContext = createContext<StateRuntimeContextValue | null>(null);

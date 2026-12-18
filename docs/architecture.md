@@ -183,7 +183,14 @@ revision transaction.
 `GET /api/session` returns account, effective grants, authorized projection, per-account UI, CSRF,
 and revisions. `/api/commands` handles typed document commands, `/api/ui` handles UI state, and
 `/api/events` sends revision-only SSE notifications. The browser refetches the authorized
-projection after organization or security events. If the UI debounce expires during a local
+projection after organization or security events. A PostgreSQL listener shared by the pool
+wakes streams after committed events and session revocation. Notifications carry no data. Each
+stream serializes durable reads, checks the session and selects only its account's UI events.
+Connection and reconnection trigger client reconciliation. Cancellation releases the subscription.
+
+One state session per mounted store binds MobX reactions to a synchronization coordinator.
+React manages the lifetime and presentation. Language changes flush the same queue as other
+preferences and revert locally on failure. If the UI debounce expires during a local
 organization save, the controller queues one write of the latest preferences until the commands
 commit. This allows the server to project a new View selection against the saved document.
 A failed command cancels the dependent write. On other tabs, a subsequent UI notification waits

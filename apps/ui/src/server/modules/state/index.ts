@@ -3,6 +3,7 @@ import type { PoolClient } from "pg";
 import { normalizeAccountEmail } from "@/server/auth-crypto";
 
 export { parseCommand } from "./command";
+export { stateEvents } from "./events";
 
 type Identity = Pick<OrganizationDocument["employees"][number], "id" | "email">;
 
