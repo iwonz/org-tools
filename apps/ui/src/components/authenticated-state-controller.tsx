@@ -10,6 +10,11 @@ import { observer } from "mobx-react-lite";
 import { useTheme } from "next-themes";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  readSessionBootstrap,
+  sendOrganizationCommand,
+  writeAccountUi,
+} from "@/client/runtime/state";
 import { useAuth } from "@/components/auth-context";
 import { useAppLocale } from "@/components/locale-provider";
 import { StateRuntimeContext } from "@/components/state-runtime-context";
@@ -43,17 +48,6 @@ const hydrateState = (bootstrap: SessionBootstrap): OrgToolsState => {
     };
     return parseOrgToolsState({ organization, ui }, "projection");
   }
-};
-
-const commandHeaders = (csrfToken: string): HeadersInit => ({
-  "Content-Type": "application/json",
-  "X-Org-Tools-CSRF": csrfToken,
-});
-
-const readSessionBootstrap = async (): Promise<SessionBootstrap> => {
-  const response = await fetch("/api/session", { cache: "no-store" });
-  if (!response.ok) throw new Error("session_read_failed");
-  return (await response.json()) as SessionBootstrap;
 };
 
 const committedOrganizationJsonByStore = new WeakMap<object, string>();
@@ -245,19 +239,12 @@ export const AuthenticatedStateController = observer(function AuthenticatedState
         const bootstrap = latestBootstrapRef.current;
         if (!bootstrap) return;
         const ui = store.createDurableUiState();
-        const response = await fetch("/api/ui", {
-          body: JSON.stringify(ui),
-          headers: commandHeaders(bootstrap.csrfToken),
-          method: "PUT",
-        });
+        const response = await writeAccountUi(bootstrap.csrfToken, ui);
         if (!response.ok) {
           uiWriteQueuedRef.current = false;
           throw new Error("write_failed");
         }
-        const result = (await response.json()) as {
-          eventId: string;
-          ui: SessionBootstrap["ui"];
-        };
+        const result = response.value;
         ownUiEventIdsRef.current.add(result.eventId);
         while (ownUiEventIdsRef.current.size > 100) {
           const oldest = ownUiEventIdsRef.current.values().next().value;
@@ -313,16 +300,12 @@ export const AuthenticatedStateController = observer(function AuthenticatedState
                 JSON.parse(committedOrganizationJson) as OrgToolsState["organization"],
               )
             : undefined;
-        const response = await fetch("/api/commands", {
-          body: JSON.stringify({
-            expectedOrganizationHash,
-            expectedOrganizationRevision: revisionRef.current,
-            expectedSecurityRevision: securityRevisionRef.current,
-            organization,
-            type: bootstrap.access.isSuperAdmin ? "organization.replace" : "organization.patch",
-          }),
-          headers: commandHeaders(bootstrap.csrfToken),
-          method: "POST",
+        const response = await sendOrganizationCommand(bootstrap.csrfToken, {
+          ...(expectedOrganizationHash ? { expectedOrganizationHash } : {}),
+          expectedOrganizationRevision: revisionRef.current,
+          expectedSecurityRevision: securityRevisionRef.current,
+          organization,
+          type: bootstrap.access.isSuperAdmin ? "organization.replace" : "organization.patch",
         });
         if (!response.ok) {
           if (response.status === 409 && conflictRetryCount < 2) {
@@ -356,10 +339,7 @@ export const AuthenticatedStateController = observer(function AuthenticatedState
           await refreshOrganization();
           throw new Error("write_failed");
         }
-        const result = (await response.json()) as Pick<
-          SessionBootstrap,
-          "access" | "organizationRevision" | "projection" | "securityRevision"
-        >;
+        const result = response.value;
         revisionRef.current = result.organizationRevision;
         securityRevisionRef.current = result.securityRevision;
         committedOrganizationJsonByStore.set(store, organizationJson);

@@ -2,6 +2,8 @@ import type { OrganizationDocument } from "@org-tools/types";
 import type { PoolClient } from "pg";
 import { normalizeAccountEmail } from "@/server/auth-crypto";
 
+export { parseCommand } from "./command";
+
 type Identity = Pick<OrganizationDocument["employees"][number], "id" | "email">;
 
 const normalizedEmail = (value: string | null) =>

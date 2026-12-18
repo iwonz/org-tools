@@ -1,7 +1,8 @@
-import type { OrganizationDocument, SessionBootstrap } from "@org-tools/types";
+import type { CommandResult, OutputResult } from "@org-tools/types";
 import { AuthorizedProjectionService } from "@/server/authorized-projection";
 import { assertActiveSession, withDatabaseTransaction } from "@/server/database";
 import { authenticateRequest, json, withApi } from "@/server/http-api";
+import { parseCommand } from "@/server/modules/state";
 import {
   AuthorizationDeniedError,
   authorizeOrganizationReplacement,
@@ -12,55 +13,12 @@ import { readJson } from "@/server/request-security";
 
 export const dynamic = "force-dynamic";
 
-type ReplaceCommand = {
-  expectedOrganizationHash?: string;
-  expectedOrganizationRevision: number;
-  expectedSecurityRevision: number;
-  organization: OrganizationDocument;
-  type: "organization.patch" | "organization.replace";
-};
-
-const parse = (value: unknown): ReplaceCommand => {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) throw new SyntaxError();
-  const input = value as Record<string, unknown>;
-  const requiredKeys = [
-    "expectedOrganizationRevision",
-    "expectedSecurityRevision",
-    "organization",
-    "type",
-  ];
-  const keys = Object.keys(input).sort().join("\0");
-  if (
-    (keys !== requiredKeys.sort().join("\0") &&
-      keys !== [...requiredKeys, "expectedOrganizationHash"].sort().join("\0")) ||
-    !(
-      input.expectedOrganizationHash === undefined ||
-      (typeof input.expectedOrganizationHash === "string" &&
-        /^[0-9a-f]{64}$/u.test(input.expectedOrganizationHash))
-    ) ||
-    (input.type !== "organization.replace" && input.type !== "organization.patch") ||
-    !Number.isSafeInteger(input.expectedOrganizationRevision) ||
-    !Number.isSafeInteger(input.expectedSecurityRevision) ||
-    typeof input.organization !== "object" ||
-    input.organization === null
-  ) {
-    throw new SyntaxError();
-  }
-  return input as ReplaceCommand;
-};
-
 export const POST = (request: Request) =>
   withApi(async () => {
     const session = await authenticateRequest(request, { mutation: true });
-    const value = await readJson(request);
-    if (
-      value &&
-      typeof value === "object" &&
-      Object.keys(value).length === 1 &&
-      "type" in value &&
-      (value.type === "image.request" || value.type === "download.request")
-    ) {
-      const action = value.type;
+    const command = parseCommand(await readJson(request));
+    if (!("organization" in command)) {
+      const action = command.type;
       const permission =
         action === "image.request" ? "editorImageExport.create" : "dataDownload.create";
       const allowed =
@@ -79,9 +37,8 @@ export const POST = (request: Request) =>
           targetIds: [],
         });
       });
-      return json({ allowed: true });
+      return json({ allowed: true } satisfies OutputResult);
     }
-    const command = parse(value);
     const repository = new OrganizationRepository();
     const current = await repository.read();
     const candidate = repository.parseOrganization(
@@ -136,10 +93,7 @@ export const POST = (request: Request) =>
       role: session.role,
       securityRevision: snapshot.securityRevision,
     });
-    const body: Pick<
-      SessionBootstrap,
-      "access" | "organizationRevision" | "projection" | "securityRevision"
-    > = {
+    const body: CommandResult = {
       access: nextAccess,
       organizationRevision: snapshot.revision,
       projection,

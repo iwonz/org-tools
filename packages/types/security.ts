@@ -15,6 +15,7 @@ import type {
   OrgToolsState,
   OrgToolsUiState,
   OrgToolsViewDocument,
+  UiActiveTab,
 } from "./org-tools-state.js";
 import type { OrganizationEmployee } from "./organization.js";
 
@@ -325,25 +326,35 @@ export type BootstrapStatus =
   | { kind: "login"; locale: AppLocale }
   | { kind: "setup"; locale: AppLocale };
 
-export type OrganizationCommand =
-  | {
-      expectedOrganizationRevision: number;
-      expectedSecurityRevision: number;
-      organization: OrganizationDocument;
-      type: "organization.patch";
-    }
-  | {
-      expectedOrganizationRevision: number;
-      expectedSecurityRevision: number;
-      organization: OrganizationDocument;
-      type: "organization.replace";
-    };
+const has = (access: EffectiveAccess, permission: Permission): boolean =>
+  access.isSuperAdmin || access.grants.some((grant) => grant.permission === permission);
 
-export type CommandResult = {
-  organizationRevision: number;
-  projection: AuthorizedOrganizationProjection;
-  securityRevision: number;
+export const allowedTabs = (access: EffectiveAccess): UiActiveTab[] => {
+  const tabs: UiActiveTab[] = [];
+  if (has(access, "employee.read")) tabs.push("employees");
+  if (has(access, "unit.read")) tabs.push("units");
+  if (has(access, "editor.system.read") || has(access, "view.read")) tabs.push("orgEditor");
+  if (has(access, "calendar.read")) tabs.push("calendar");
+  if (has(access, "dataDownload.create")) tabs.push("export");
+  if (access.isSuperAdmin) tabs.push("administration");
+  return tabs;
 };
+
+export type OrganizationCommand<Document = OrganizationDocument> = {
+  expectedOrganizationHash?: string;
+  expectedOrganizationRevision: number;
+  expectedSecurityRevision: number;
+  organization: Document;
+  type: "organization.patch" | "organization.replace";
+};
+
+export type UiWriteResult = { eventId: string; ui: AccountUiState };
+export type OutputCommand = { type: "image.request" | "download.request" };
+export type OutputResult = { allowed: true };
+export type CommandResult = Pick<
+  SessionBootstrap,
+  "access" | "organizationRevision" | "projection" | "securityRevision"
+>;
 
 export type AccessPolicyReferences = {
   employeeFieldIds: EmployeeFieldId[];

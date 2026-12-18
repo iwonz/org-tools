@@ -1,5 +1,7 @@
 "use client";
 
+import type { UiActiveTab } from "@org-tools/types";
+import { allowedTabs } from "@org-tools/types/security";
 import { observer } from "mobx-react-lite";
 import dynamic from "next/dynamic";
 import type { ComponentType, ReactNode } from "react";
@@ -68,18 +70,10 @@ const UnitsTab = dynamic(() => import("@/components/units-tab").then((module) =>
   loading: TabLoading,
 });
 
-type ProductTabValue =
-  | "administration"
-  | "calendar"
-  | "employees"
-  | "export"
-  | "orgEditor"
-  | "units";
-
 const PRODUCT_NAVIGATION_ITEMS: Array<{
   icon: ComponentType<{ className?: string }>;
   label: UiTextKey;
-  value: ProductTabValue;
+  value: UiActiveTab;
 }> = [
   { icon: HiOutlineUsers, label: "Employees", value: "employees" },
   { icon: HiOutlineFolder, label: "Units", value: "units" },
@@ -95,7 +89,7 @@ const ADMINISTRATION_NAVIGATION_ITEM = {
 } satisfies {
   icon: ComponentType<{ className?: string }>;
   label: UiTextKey;
-  value: ProductTabValue;
+  value: UiActiveTab;
 };
 
 const SIDEBAR_CONTROL_CLASS_NAME =
@@ -123,23 +117,10 @@ export const OrgToolsShell = observer(function OrgToolsShell() {
   const { locale } = useAppLocale();
   const [contextHeaderActions, setContextHeaderActions] = useState<ContextHeaderAction[]>([]);
   const sidebarCollapsed = store.sidebarCollapsed;
-  const can = useCallback(
-    (permission: string) =>
-      Boolean(
-        auth.bootstrap?.access.isSuperAdmin ||
-          auth.bootstrap?.access.grants.some((grant) => grant.permission === permission),
-      ),
-    [auth.bootstrap],
-  );
-  const navigationItems = PRODUCT_NAVIGATION_ITEMS.filter((item) => {
-    if (item.value === "employees") return can("employee.read");
-    if (item.value === "units") return can("unit.read");
-    if (item.value === "orgEditor") return can("editor.system.read") || can("view.read");
-    if (item.value === "calendar") return can("calendar.read");
-    return can("dataDownload.create");
-  });
+  const tabs = auth.bootstrap ? allowedTabs(auth.bootstrap.access) : [];
+  const navigationItems = PRODUCT_NAVIGATION_ITEMS.filter((item) => tabs.includes(item.value));
   const accountEmployeeId = auth.bootstrap?.account.employeeId;
-  const isSuperAdmin = auth.bootstrap?.account.roleSystemKey === "superAdmin";
+  const isSuperAdmin = tabs.includes("administration");
   const availableItems = isSuperAdmin
     ? [...navigationItems, ADMINISTRATION_NAVIGATION_ITEM]
     : navigationItems;
@@ -188,16 +169,8 @@ export const OrgToolsShell = observer(function OrgToolsShell() {
           className="min-h-0 min-w-0 flex-1 flex-row"
           dir={locale === "ar" ? "rtl" : "ltr"}
           onValueChange={(value) => {
-            if (
-              value === "units" ||
-              value === "employees" ||
-              value === "orgEditor" ||
-              value === "export" ||
-              value === "calendar" ||
-              value === "administration"
-            ) {
-              store.setActiveTab(value);
-            }
+            const selected = availableItems.find((item) => item.value === value);
+            if (selected) store.setActiveTab(selected.value);
           }}
           orientation="vertical"
           value={effectiveActiveTab ?? ""}

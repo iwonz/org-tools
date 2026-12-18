@@ -1,4 +1,4 @@
-import type { EnrollmentSettings, ProviderSettings } from "@org-tools/types";
+import type { EnrollmentCommand, EnrollmentSettings } from "@org-tools/types";
 import type { Pool, PoolClient } from "pg";
 import { decideRegistration, lockPolicy } from "@/server/enrollment";
 import {
@@ -9,19 +9,6 @@ import {
   sealSecret,
 } from "@/server/provider-settings";
 import { exactRecord } from "@/server/request-security";
-
-export type EnrollmentCommand =
-  | { type: "registration.policy"; manual: boolean; approval: boolean }
-  | { type: "registration.decide"; id: string; approve: boolean }
-  | {
-      type: "provider.save";
-      id: string;
-      create: boolean;
-      enabled: boolean;
-      settings: ProviderSettings;
-      secret: string;
-    }
-  | { type: "provider.delete"; id: string };
 
 export const parseEnrollmentCommand = (input: Record<string, unknown>): EnrollmentCommand => {
   const type = input.type;

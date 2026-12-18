@@ -55,6 +55,16 @@ checks schema readiness but never migrates. Organization commands lock the singl
 server event after commit. Revision conflicts return the current revisions and make the client
 refetch. Per-account UI writes never serialize organization data.
 
+## Client and server contracts
+
+Shared command and result types live in `packages/types/security.ts` and
+`packages/types/administration.ts`. The client state transport binds routes, JSON bodies,
+methods and CSRF headers. It preserves conflict status for the synchronization controller
+and requires an explicit allow response for output. The server state module decodes the
+envelope, leaving the organization graph unknown until complete or projection parsing.
+Administration retains its own command decoder. Shared tab eligibility controls both
+navigation and UI fallback. Each server action still checks its own authorization.
+
 ## Authentication
 
 The first account is created once using `ORG_TOOLS_SETUP_TOKEN`. The UI and server

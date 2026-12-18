@@ -1,6 +1,13 @@
 "use client";
 
-import type { AccessAudience, ResourcePolicyKind } from "@org-tools/types";
+import type {
+  AccessAudience,
+  AdminCommand,
+  AdminCommandResult,
+  AdminData,
+  AdminResource,
+  ResourcePolicyKind,
+} from "@org-tools/types";
 import { audienceIsWithin, defaultAudience, RESOURCE_SUBJECTS } from "@org-tools/types/security";
 import { useMemo, useState } from "react";
 import {
@@ -12,7 +19,7 @@ import {
   HiOutlineTag,
   HiOutlineUserPlus,
 } from "react-icons/hi2";
-import { type AdminData, type AdminResource, resourceLabel } from "@/components/admin-data";
+import { resourceLabel } from "@/components/admin-data";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -30,7 +37,9 @@ const keyOf = (r: AdminResource) => r.kind + ":" + r.id;
 type EditorProps = {
   data: AdminData;
   busy: boolean;
-  command: (value: object) => Promise<object | null>;
+  command: (
+    value: Extract<AdminCommand, { type: "policy.update" }>,
+  ) => Promise<AdminCommandResult | null>;
 };
 type Row = { id: string; label: string; subject: AccessAudience };
 const subjectNames = {

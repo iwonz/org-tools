@@ -1,6 +1,6 @@
 "use client";
 
-import type { AuditEvent, AuditPage } from "@org-tools/types";
+import type { AdminData, AuditEvent, AuditPage } from "@org-tools/types";
 import { useEffect, useMemo, useState } from "react";
 import {
   HiOutlineArrowPath,
@@ -11,7 +11,7 @@ import {
   HiOutlineNoSymbol,
   HiOutlineUser,
 } from "react-icons/hi2";
-import { type AdminData, resourceLabel } from "@/components/admin-data";
+import { resourceLabel } from "@/components/admin-data";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {

@@ -94,7 +94,7 @@ export const readJson = async (
 export const exactRecord = (value: unknown, keys: readonly string[]): Record<string, unknown> => {
   if (typeof value !== "object" || value === null || Array.isArray(value)) throw new SyntaxError();
   const input = value as Record<string, unknown>;
-  if (Object.keys(input).sort().join("\0") !== [...keys].sort().join("\0")) {
+  if (Object.keys(input).length !== keys.length || keys.some((key) => !Object.hasOwn(input, key))) {
     throw new SyntaxError();
   }
   return input;

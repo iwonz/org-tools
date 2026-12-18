@@ -1,6 +1,12 @@
 "use client";
 
-import type { EnrollmentSettings, ProviderPreset, ProviderSettings } from "@org-tools/types";
+import type {
+  AdminCommandResult,
+  EnrollmentCommand,
+  EnrollmentSettings,
+  ProviderPreset,
+  ProviderSettings,
+} from "@org-tools/types";
 import { PROVIDER_PRESETS } from "@org-tools/types/security";
 import { useId, useState } from "react";
 import { HiOutlineCheck, HiOutlineClipboardDocument, HiOutlinePlus } from "react-icons/hi2";
@@ -21,7 +27,10 @@ import { Label } from "@/components/ui/label";
 import { useUiText } from "@/i18n/use-ui-text";
 
 type Provider = EnrollmentSettings["providers"][number];
-type Controls = { busy: boolean; command: (data: object) => Promise<object | null> };
+type Controls = {
+  busy: boolean;
+  command: (data: EnrollmentCommand) => Promise<AdminCommandResult | null>;
+};
 
 function ProviderForm({
   provider,
@@ -59,7 +68,7 @@ function ProviderForm({
           : settings.name,
     });
   };
-  const save = async (value: object) => {
+  const save = async (value: EnrollmentCommand) => {
     setFailed(false);
     if (await command(value)) {
       setSecret("");

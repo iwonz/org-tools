@@ -1,6 +1,13 @@
 "use client";
 
-import type { PermissionGrant } from "@org-tools/types";
+import type {
+  AdminAccount,
+  AdminCommand,
+  AdminCommandResult,
+  AdminData,
+  AdminRole,
+  PermissionGrant,
+} from "@org-tools/types";
 import { ASSIGNABLE_PERMISSIONS } from "@org-tools/types/security";
 import { useCallback, useEffect, useId, useState } from "react";
 import {
@@ -14,8 +21,8 @@ import {
   HiOutlineShieldCheck,
   HiOutlineUsers,
 } from "react-icons/hi2";
+import { readAdministration, sendAdminCommand } from "@/client/runtime/state";
 import { AccessEditor } from "@/components/access-editor";
-import type { AdminAccount, AdminData, AdminRole } from "@/components/admin-data";
 import { AuditLog } from "@/components/audit-log";
 import { useAuth } from "@/components/auth-context";
 import { BackupRestorePanel } from "@/components/backup-restore-panel";
@@ -91,7 +98,7 @@ function UserEditor({
   roles,
 }: {
   account: AdminAccount;
-  command: (value: object) => Promise<{ temporaryPassword?: string } | null>;
+  command: (value: AdminCommand) => Promise<AdminCommandResult | null>;
   roles: AdminRole[];
 }) {
   const t = useUiText();
@@ -317,9 +324,9 @@ export function AdministrationTab() {
 
   const load = useCallback(async () => {
     try {
-      const response = await fetch("/api/admin", { cache: "no-store" });
+      const response = await readAdministration();
       if (!response.ok) throw new Error();
-      const value = (await response.json()) as AdminData;
+      const value = response.value;
       setData(value);
       setRoleId(
         (current) =>
@@ -337,21 +344,14 @@ export function AdministrationTab() {
   useEffect(() => void load(), [load]);
 
   const command = useCallback(
-    async (value: object) => {
+    async (value: AdminCommand) => {
       if (!auth.csrfToken) return null;
       setBusy(true);
       setCommandError(false);
       try {
-        const response = await fetch("/api/admin", {
-          body: JSON.stringify(value),
-          headers: {
-            "Content-Type": "application/json",
-            "X-Org-Tools-CSRF": auth.csrfToken,
-          },
-          method: "POST",
-        });
+        const response = await sendAdminCommand(auth.csrfToken, value);
         if (!response.ok) throw new Error();
-        const result = (await response.json()) as { temporaryPassword?: string };
+        const result = response.value;
         await load();
         return result;
       } catch {

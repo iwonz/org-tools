@@ -2,24 +2,9 @@ import type {
   AccountUiState,
   AuthorizedOrganizationProjection,
   EffectiveAccess,
-  Permission,
-  UiActiveTab,
 } from "@org-tools/types";
+import { allowedTabs } from "@org-tools/types/security";
 import { createBlankOrgToolsState } from "@/lib/org-file";
-
-const has = (access: EffectiveAccess, permission: Permission): boolean =>
-  access.isSuperAdmin || access.grants.some((grant) => grant.permission === permission);
-
-const allowedTabs = (access: EffectiveAccess): UiActiveTab[] => {
-  const tabs: UiActiveTab[] = [];
-  if (has(access, "employee.read")) tabs.push("employees");
-  if (has(access, "unit.read")) tabs.push("units");
-  if (has(access, "editor.system.read") || has(access, "view.read")) tabs.push("orgEditor");
-  if (has(access, "calendar.read")) tabs.push("calendar");
-  if (has(access, "dataDownload.create")) tabs.push("export");
-  if (access.isSuperAdmin) tabs.push("administration");
-  return tabs;
-};
 
 export const projectAccountUi = (input: {
   access: EffectiveAccess;

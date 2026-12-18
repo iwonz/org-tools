@@ -1,0 +1,119 @@
+import type { EffectiveAccess, OrganizationCommand, OutputCommand } from "@org-tools/types";
+import { allowedTabs } from "@org-tools/types/security";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  authorizeOutput,
+  sendAdminCommand,
+  sendOrganizationCommand,
+  writeAccountUi,
+} from "@/client/runtime/state";
+import { createBlankOrgToolsState } from "@/lib/org-file";
+import { parseAdminCommand } from "@/server/admin-service";
+import { parseCommand } from "@/server/modules/state";
+
+const { organization, ui } = createBlankOrgToolsState();
+const edit = {
+  type: "organization.replace",
+  organization,
+  expectedOrganizationRevision: 2,
+  expectedSecurityRevision: 1,
+  expectedOrganizationHash: "1a".repeat(32),
+} satisfies OrganizationCommand;
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe("command envelopes", () => {
+  it("accepts a complete document or projected patch for subsequent validation", () => {
+    expect(parseCommand(edit)).toEqual(edit);
+    const patch = {
+      type: "organization.patch",
+      organization,
+      expectedOrganizationRevision: 3,
+      expectedSecurityRevision: 1,
+    } satisfies OrganizationCommand;
+    expect(parseCommand(patch)).toEqual(patch);
+  });
+  it.each([
+    null,
+    {},
+    { type: "unknown" },
+    { ...edit, extra: true },
+    { ...edit, organization: [] },
+    { ...edit, expectedOrganizationHash: "short" },
+    { ...edit, expectedSecurityRevision: 0 },
+    { ...edit, expectedOrganizationRevision: 1.25 },
+    { ...edit, expectedOrganizationRevision: Number.MAX_SAFE_INTEGER + 1 },
+    { type: "download.request", organization },
+  ])("rejects invalid command %#", (command) => {
+    expect(() => parseCommand(command)).toThrow(SyntaxError);
+  });
+  it("preserves conflict status and routes administrative and UI writes", async () => {
+    const post = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(null, { status: 409 }))
+      .mockResolvedValueOnce(Response.json({}))
+      .mockResolvedValueOnce(Response.json({ eventId: "3", ui }));
+    vi.stubGlobal("fetch", post);
+    expect(await sendOrganizationCommand("sample", edit)).toEqual({ ok: false, status: 409 });
+    const policy = { type: "registration.policy", manual: false, approval: true } as const;
+    await sendAdminCommand("sample", policy);
+    await writeAccountUi("sample", ui);
+    expect(
+      post.mock.calls.map(([path, options]) => [
+        path,
+        options.method,
+        options.headers["X-Org-Tools-CSRF"],
+      ]),
+    ).toEqual([
+      ["/api/commands", "POST", "sample"],
+      ["/api/admin", "POST", "sample"],
+      ["/api/ui", "PUT", "sample"],
+    ]);
+    expect(parseCommand(JSON.parse(post.mock.calls[0]?.[1].body))).toEqual(edit);
+    expect(parseAdminCommand(JSON.parse(post.mock.calls[1]?.[1].body))).toEqual(policy);
+  });
+  it.each<OutputCommand["type"]>(["download.request", "image.request"])(
+    "requires explicit permission for %s",
+    async (type) => {
+      const post = vi
+        .fn()
+        .mockResolvedValueOnce(Response.json({ allowed: true }))
+        .mockResolvedValueOnce(Response.json({}))
+        .mockResolvedValueOnce(new Response(null, { status: 403 }));
+      vi.stubGlobal("fetch", post);
+      await authorizeOutput("sample", type);
+      expect(parseCommand(JSON.parse(post.mock.calls[0]?.[1].body))).toEqual({ type });
+      await expect(authorizeOutput("sample", type)).rejects.toThrow();
+      await expect(authorizeOutput("sample", type)).rejects.toThrow();
+      await expect(authorizeOutput("", type)).rejects.toThrow();
+      expect(post).toHaveBeenCalledTimes(3);
+    },
+  );
+});
+
+it("orders eligible tabs independently of grant order", () => {
+  const access: EffectiveAccess = {
+    grants: [],
+    isSuperAdmin: false,
+    managedDirectUnitIds: [],
+    managedSubtreeUnitIds: [],
+  };
+  expect(allowedTabs(access)).toEqual([]);
+  expect(
+    allowedTabs({
+      ...access,
+      grants: [
+        { permission: "calendar.read", scope: "all" },
+        { permission: "view.read", scope: "all" },
+      ],
+    }),
+  ).toEqual(["orgEditor", "calendar"]);
+  expect(allowedTabs({ ...access, isSuperAdmin: true })).toEqual([
+    "employees",
+    "units",
+    "orgEditor",
+    "calendar",
+    "export",
+    "administration",
+  ]);
+});

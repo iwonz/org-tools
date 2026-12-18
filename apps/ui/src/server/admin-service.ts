@@ -1,11 +1,16 @@
 import { randomUUID } from "node:crypto";
 import type {
   AccessAudience,
-  AccountId,
+  AdminAccount,
+  AdminCommand,
+  AdminCommandResult,
+  AdminData,
+  AdminPolicy,
+  AdminResource,
+  AdminRole,
   OrganizationDocument,
   PermissionGrant,
   ResourcePolicyKind,
-  RoleId,
   StoredResourcePolicy,
 } from "@org-tools/types";
 import { audienceIsWithin, defaultAudience, PERMISSIONS } from "@org-tools/types/security";
@@ -21,7 +26,6 @@ import { type AuthenticatedSession, AuthService } from "@/server/auth-service";
 import { parseAccessAudience } from "@/server/authorized-projection";
 import { assertActiveSession, getDatabasePool, withDatabaseTransaction } from "@/server/database";
 import {
-  type EnrollmentCommand,
   manageEnrollment,
   parseEnrollmentCommand,
   readEnrollment,
@@ -34,28 +38,6 @@ import {
   parseOrganizationDocument,
 } from "@/server/organization-repository";
 import { isValidPermissionGrant, SUPER_ADMIN_ROLE_ID } from "@/server/permissions";
-
-type AdminCommand =
-  | EnrollmentCommand
-  | { employeeId: string | null; email: string; roleId: RoleId; type: "user.create" }
-  | {
-      accountId: AccountId;
-      directGrants: PermissionGrant[];
-      roleId: RoleId;
-      type: "user.access.update";
-    }
-  | { accountId: AccountId; active: boolean; type: "user.active.update" }
-  | { accountId: AccountId; type: "user.password.reset" }
-  | { accountId: AccountId; type: "user.sessions.revoke" }
-  | { accountId: AccountId; currentPassword: string; email: string; type: "user.email.update" }
-  | {
-      hideEmployeesWhenUnread: boolean;
-      read: AccessAudience;
-      resourceId: string;
-      resourceKind: ResourcePolicyKind;
-      type: "policy.update";
-      write: AccessAudience;
-    };
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const RESOURCE_POLICY_KINDS = new Set<ResourcePolicyKind>([
@@ -344,11 +326,11 @@ export class AdminService {
     return readAuditPage(this.pool, params);
   }
 
-  async read(session: AuthenticatedSession) {
+  async read(session: AuthenticatedSession): Promise<AdminData> {
     assertSuperAdmin(session);
     const snapshot = await new OrganizationRepository(this.pool).read();
     const [accounts, roles, policies, employees] = await Promise.all([
-      this.pool.query(
+      this.pool.query<AdminAccount>(
         `SELECT a.id::text, a.email, a.employee_id::text, a.role_id::text, a.must_change_password,
                 a.password_hash IS NOT NULL AS "hasPassword", a.status, a.created_at, a.updated_at,
                 COALESCE((SELECT jsonb_agg(jsonb_build_object('permission', permission, 'scope', scope)
@@ -356,7 +338,7 @@ export class AdminService {
                           FROM account_grants WHERE account_id = a.id), '[]'::jsonb) AS direct_grants
          FROM accounts a ORDER BY lower(a.email), a.id`,
       ),
-      this.pool.query(
+      this.pool.query<AdminRole>(
         `SELECT r.id::text, r.name, r.system_key,
                 COALESCE((SELECT jsonb_agg(jsonb_build_object('permission', permission, 'scope', scope)
                                            ORDER BY permission, scope)
@@ -364,23 +346,24 @@ export class AdminService {
                 (SELECT count(*)::int FROM accounts WHERE role_id = r.id) AS account_count
          FROM roles r ORDER BY system_key IS NULL, lower(name), id`,
       ),
-      this.pool.query(
+      this.pool.query<AdminPolicy>(
         `SELECT resource_kind, resource_id, read_audience, write_audience,
                 hide_employees_when_unread, updated_at
          FROM resource_policies ORDER BY resource_kind, resource_id`,
       ),
-      this.pool.query(
+      this.pool.query<Pick<AdminData["employees"][number], "id" | "normalized_email">>(
         `SELECT employee_id::text AS id, normalized_email
          FROM employee_identities ORDER BY normalized_email NULLS LAST, employee_id`,
       ),
     ]);
+    const employeesById = new Map(
+      snapshot.organization.employees.map((employee) => [employee.id, employee]),
+    );
     return {
       accounts: accounts.rows,
       enrollment: await readEnrollment(this.pool),
       employees: employees.rows.map((identity) => {
-        const employee = snapshot.organization.employees.find(
-          (candidate) => candidate.id === identity.id,
-        );
+        const employee = employeesById.get(identity.id);
         return {
           ...identity,
           label: employee
@@ -401,32 +384,32 @@ export class AdminService {
           "profileUrl",
           "tags",
           "username",
-        ].map((field) => ({
+        ].map<AdminResource>((field) => ({
           defaultAudience: "authenticated",
           id: `builtin:${field}`,
           kind: "employeeField",
           label: field,
         })),
-        ...snapshot.organization.employeeFieldDefinitions.map((field) => ({
+        ...snapshot.organization.employeeFieldDefinitions.map<AdminResource>((field) => ({
           defaultAudience: "closed",
           id: field.id,
           kind: "employeeField",
           label: field.name,
         })),
-        ...snapshot.organization.tags.map((tag) => ({
+        ...snapshot.organization.tags.map<AdminResource>((tag) => ({
           defaultAudience: "authenticated",
           id: tag.id,
           kind: "tag",
           label: tag.label,
         })),
-        ...snapshot.organization.views.flatMap((view) => [
+        ...snapshot.organization.views.flatMap<AdminResource>((view) => [
           {
             defaultAudience: view.kind === "system" ? "authenticated" : "closed",
             id: view.id,
             kind: "view",
             label: view.kind === "system" ? "System View" : view.name,
           },
-          ...view.structure.units.flatMap((unit) => [
+          ...view.structure.units.flatMap<AdminResource>((unit) => [
             {
               defaultAudience: "authenticated",
               id: unit.id,
@@ -435,7 +418,7 @@ export class AdminService {
               parentId: unit.parentId,
               viewId: view.id,
             },
-            ...unit.staffingSlots.map((slot) => ({
+            ...unit.staffingSlots.map<AdminResource>((slot) => ({
               defaultAudience: "authenticated",
               id: slot.id,
               kind: "staffingSlot",
@@ -450,10 +433,7 @@ export class AdminService {
     };
   }
 
-  async execute(
-    session: AuthenticatedSession,
-    command: AdminCommand,
-  ): Promise<{ temporaryPassword?: string }> {
+  async execute(session: AuthenticatedSession, command: AdminCommand): Promise<AdminCommandResult> {
     assertSuperAdmin(session);
     if (command.type === "user.email.update") {
       await new AuthService(this.pool).verifyCurrentPassword(session, command.currentPassword);
@@ -707,5 +687,3 @@ export class AdminService {
     }, this.pool);
   }
 }
-
-export type { AdminCommand };

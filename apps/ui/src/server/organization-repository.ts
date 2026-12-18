@@ -6,6 +6,7 @@ import type {
   AuditEvent,
   OrganizationDocument,
   OrgToolsState,
+  UiWriteResult,
 } from "@org-tools/types";
 import type { Pool, PoolClient } from "pg";
 import { createBlankOrgToolsState, parseOrgToolsState, parseOrgToolsUiState } from "@/lib/org-file";
@@ -237,11 +238,7 @@ export class OrganizationRepository {
     return parseOrgToolsUiState(value);
   }
 
-  async writeUi(
-    accountId: AccountId,
-    sessionId: string,
-    ui: unknown,
-  ): Promise<{ eventId: string; ui: AccountUiState }> {
+  async writeUi(accountId: AccountId, sessionId: string, ui: unknown): Promise<UiWriteResult> {
     const parsed = parseOrgToolsUiState(ui);
     const eventId = await withDatabaseTransaction(async (client) => {
       await assertActiveSession(client, accountId, sessionId);
