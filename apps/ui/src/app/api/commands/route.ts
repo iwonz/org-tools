@@ -1,4 +1,5 @@
 import type { CommandResult, OutputResult } from "@org-tools/types";
+import { omitUnchangedAvatars, restoreRetainedAvatars } from "@/lib/modules/state";
 import { AuthorizedProjectionService } from "@/server/authorized-projection";
 import { assertActiveSession, withDatabaseTransaction } from "@/server/database";
 import { authenticateRequest, json, withApi } from "@/server/http-api";
@@ -7,7 +8,11 @@ import {
   AuthorizationDeniedError,
   authorizeOrganizationReplacement,
 } from "@/server/organization-authorization";
-import { appendAuditEvent, OrganizationRepository } from "@/server/organization-repository";
+import {
+  appendAuditEvent,
+  OrganizationConflictError,
+  OrganizationRepository,
+} from "@/server/organization-repository";
 import { mergeAuthorizedProjection } from "@/server/projection-merge";
 import { readJson } from "@/server/request-security";
 
@@ -41,6 +46,12 @@ export const POST = (request: Request) =>
     }
     const repository = new OrganizationRepository();
     const current = await repository.read();
+    if (
+      command.retainedAvatarIds &&
+      (command.expectedOrganizationRevision !== current.revision ||
+        command.expectedSecurityRevision !== current.securityRevision)
+    )
+      throw new OrganizationConflictError(current.revision, current.securityRevision);
     const candidate = repository.parseOrganization(
       command.organization,
       command.type === "organization.patch" ? "projection" : "complete",
@@ -59,6 +70,11 @@ export const POST = (request: Request) =>
     if (command.type === "organization.replace" && !access.isSuperAdmin) {
       throw new AuthorizationDeniedError();
     }
+    candidate.employees = restoreRetainedAvatars(
+      candidate.employees,
+      baseline.employees,
+      command.retainedAvatarIds,
+    );
     const organization =
       command.type === "organization.patch"
         ? mergeAuthorizedProjection({
@@ -93,10 +109,14 @@ export const POST = (request: Request) =>
       role: session.role,
       securityRevision: snapshot.securityRevision,
     });
+    const compact = command.retainedAvatarIds
+      ? omitUnchangedAvatars(projection.employees, baseline.employees, command.retainedAvatarIds)
+      : null;
     const body: CommandResult = {
       access: nextAccess,
       organizationRevision: snapshot.revision,
-      projection,
+      projection: compact ? { ...projection, employees: compact.employees } : projection,
+      ...(compact?.retainedAvatarIds ? { retainedAvatarIds: compact.retainedAvatarIds } : {}),
       securityRevision: snapshot.securityRevision,
     };
     return json(body);

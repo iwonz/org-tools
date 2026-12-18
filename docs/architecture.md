@@ -49,6 +49,13 @@ Administration acquire that same lock before resolving new account links. Change
 identities are checked for linked accounts before a bulk replacement of affected rows.
 Unchanged identities keep their original timestamps.
 
+Migration 0012 extracts embedded photos into `employee_avatars` by Employee UUID. The foreign
+key checks at commit so an email swap can reinsert an identity. The stored JSONB keeps null
+photo fields. A single statement reads both parts from the same snapshot. Writers first lock
+the singleton, then read, validate, and batch changed photos and deletions in that transaction.
+Enrollment and linked email changes can update the stripped document without touching photos.
+Backup reassembles the validated document before encryption. Restore separates the photos again.
+
 Numbered SQL migrations carry checksums and run under a PostgreSQL advisory lock. The web process
 checks schema readiness but never migrates. Organization commands lock the singleton document with
 `SELECT … FOR UPDATE`, require expected organization and security revisions, and publish a bounded

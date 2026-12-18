@@ -69,6 +69,14 @@ pagination. The last event ID resolves to a timestamp and ID cursor in PostgreSQ
 use a UTC interval. Free-text matching can scan history, so the client debounces typing, cancels
 superseded requests and supports narrowing searches by action, actor and date.
 
+A save may send `retainedAvatarIds` and null placeholders for unchanged visible photos.
+The response can use the same representation. The server still validates the complete graph.
+In the deterministic test 1,024 photo fields with 16 KiB each take less than 128 KiB combined
+on the wire including IDs. Unchanged photos cause zero writes to the avatar table. Data URLs
+can occupy up to 64 MiB in aggregate on ordinary writes. A larger restored set can shrink or
+stay unchanged. Initial reads, revision refreshes, backups and business hashes still process
+the full authorized or server-side document. Canvas images remain in JSONB.
+
 ## Browser
 
 Employee and Unit catalogs retain derived maps, virtualized rows, bounded search values, and

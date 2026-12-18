@@ -2,6 +2,7 @@ import type { OrganizationDocument } from "@org-tools/types";
 import type { PoolClient } from "pg";
 import { normalizeAccountEmail } from "@/server/auth-crypto";
 
+export { avatarColumn, readStoredDocument, storedDocument, syncAvatars } from "./avatars";
 export { parseCommand } from "./command";
 export { stateEvents } from "./events";
 

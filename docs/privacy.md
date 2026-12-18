@@ -51,7 +51,12 @@ explicit local file output.
 
 ## Local files
 
-Employee avatars remain bounded embedded PNG, JPEG, or WebP data URLs. Markdown does not execute
+Employee avatars remain bounded embedded PNG, JPEG, or WebP data URLs. A compact save may
+reuse a photo only on the same visible Employee at matching organization and security revisions.
+The response checks the new projection before confirming reuse. A missing or unreadable field
+cannot be filled from a previous snapshot. There is no public photo endpoint.
+
+Markdown does not execute
 HTML or load images. Safe explicit links require user action and use referrer protections.
 
 PostgreSQL data and encrypted recovery backups live at absolute external paths configured by

@@ -22,6 +22,12 @@ import { AuthService } from "@/server/auth-service";
 import { parseAccessAudience } from "@/server/authorized-projection";
 import { assertActiveSession, getDatabasePool, withDatabaseTransaction } from "@/server/database";
 import { registrationEmail } from "@/server/enrollment";
+import {
+  avatarColumn,
+  readStoredDocument,
+  storedDocument,
+  syncAvatars,
+} from "@/server/modules/state";
 import { AuthorizationDeniedError } from "@/server/organization-authorization";
 import { appendAuditEvent } from "@/server/organization-repository";
 import {
@@ -131,7 +137,7 @@ const schemaVersion = async (client: PoolClient | Pool): Promise<number> => {
 
 const readPayload = async (client: PoolClient | Pool): Promise<BackupPayload> => {
   const document = await client.query(
-    `SELECT organization_json AS document, bootstrap_ui_json AS "bootstrapUi",
+    `SELECT organization_json AS document, ${avatarColumn}, bootstrap_ui_json AS "bootstrapUi",
               revision, security_revision AS "securityRevision", created_at AS "createdAt",
               updated_at AS "updatedAt" FROM organization_documents WHERE singleton = TRUE`,
   );
@@ -160,8 +166,10 @@ const readPayload = async (client: PoolClient | Pool): Promise<BackupPayload> =>
     "SELECT id::text, actor_account_id::text, action, target_ids, result, correlation_id::text, created_at FROM audit_events ORDER BY created_at, id LIMIT $1",
     [MAX_AUDIT_EVENTS + 1],
   );
-  const organization = document.rows[0];
-  if (!organization) throw new Error("organization_missing");
+  const row = document.rows[0];
+  if (!row) throw new Error("organization_missing");
+  const { avatars, ...organization } = row;
+  organization.document = readStoredDocument(row.document, avatars);
   return {
     accountGrants: accountGrants.rows,
     accounts: accounts.rows,
@@ -861,6 +869,7 @@ export class BackupService {
           "account_identities",
           "accounts",
           "oidc_providers",
+          "employee_avatars",
           "employee_identities",
           "role_grants",
           "roles",
@@ -874,7 +883,7 @@ export class BackupService {
            (singleton, organization_json, bootstrap_ui_json, revision, security_revision, created_at, updated_at)
          VALUES (TRUE, $1::jsonb, $2::jsonb, $3, $4, $5, clock_timestamp())`,
           [
-            JSON.stringify(validated.organization),
+            JSON.stringify(storedDocument(validated.organization)),
             JSON.stringify(payload.organization.bootstrapUi),
             organization.revision,
             Number(organization.securityRevision) + 1,
@@ -884,6 +893,7 @@ export class BackupService {
         await insertRows(client, "roles", payload.roles);
         await insertRows(client, "role_grants", payload.roleGrants);
         await insertRows(client, "employee_identities", payload.employeeIdentities);
+        await syncAvatars(client, [], validated.organization.employees, true);
         await insertRows(client, "registration_policy", payload.registrationPolicy);
         await insertRows(client, "oidc_providers", payload.providers);
         await insertRows(client, "registrations", payload.registrations);

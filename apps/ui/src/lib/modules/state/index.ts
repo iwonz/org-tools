@@ -18,6 +18,8 @@ import {
   ORG_EDITOR_RECT_ANCHOR_IDS,
 } from "@/lib/org-editor-canvas";
 
+export { omitUnchangedAvatars, restoreRetainedAvatars } from "./avatar-transfer";
+
 export type StateScope = "complete" | "projection";
 
 const assertUniqueIds = (ids: readonly string[], message: string): void => {

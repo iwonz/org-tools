@@ -345,6 +345,7 @@ export type OrganizationCommand<Document = OrganizationDocument> = {
   expectedOrganizationRevision: number;
   expectedSecurityRevision: number;
   organization: Document;
+  retainedAvatarIds?: EmployeeId[];
   type: "organization.patch" | "organization.replace";
 };
 
@@ -354,7 +355,7 @@ export type OutputResult = { allowed: true };
 export type CommandResult = Pick<
   SessionBootstrap,
   "access" | "organizationRevision" | "projection" | "securityRevision"
->;
+> & { retainedAvatarIds?: EmployeeId[] };
 
 export type AccessPolicyReferences = {
   employeeFieldIds: EmployeeFieldId[];

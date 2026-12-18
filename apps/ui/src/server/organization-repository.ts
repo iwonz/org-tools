@@ -18,11 +18,19 @@ import {
   organizationWithoutUpdateTimestamps,
 } from "@/lib/organization-equality";
 import { assertActiveSession, getDatabasePool, withDatabaseTransaction } from "@/server/database";
-import { syncEmployeeIdentities } from "@/server/modules/state";
+import {
+  avatarColumn,
+  lockIdentityDirectory,
+  readStoredDocument,
+  storedDocument,
+  syncAvatars,
+  syncEmployeeIdentities,
+} from "@/server/modules/state";
 import { organizationEvents } from "@/server/organization-audit";
 
 type DocumentRow = {
   organization_json: unknown;
+  avatars: Record<string, string> | null;
   revision: string | number;
   security_revision: string | number;
 };
@@ -70,7 +78,7 @@ export class OrganizationConflictError extends Error {
 const asNumber = (value: string | number): number => Number(value);
 
 const parseDocumentRow = (row: DocumentRow): OrganizationSnapshot => {
-  const organization = parseOrganizationDocument(row.organization_json);
+  const organization = readStoredDocument(row.organization_json, row.avatars);
   return {
     organization,
     revision: asNumber(row.revision),
@@ -79,9 +87,10 @@ const parseDocumentRow = (row: DocumentRow): OrganizationSnapshot => {
 };
 
 const readRow = async (client: PoolClient, lock = false): Promise<DocumentRow> => {
+  if (lock) await lockIdentityDirectory(client);
   const result = await client.query<DocumentRow>(
-    `SELECT organization_json, revision, security_revision
-     FROM organization_documents WHERE singleton = TRUE${lock ? " FOR UPDATE" : ""}`,
+    `SELECT organization_json, revision, security_revision, ${avatarColumn}
+     FROM organization_documents WHERE singleton = TRUE`,
   );
   const row = result.rows[0];
   if (!row) throw new Error("Organization document is missing.");
@@ -92,7 +101,7 @@ export const readOrganizationSnapshot = async (
   database: Pool | PoolClient,
 ): Promise<OrganizationSnapshot> => {
   const result = await database.query<DocumentRow>(
-    `SELECT organization_json, revision, security_revision
+    `SELECT organization_json, revision, security_revision, ${avatarColumn}
      FROM organization_documents WHERE singleton = TRUE`,
   );
   const row = result.rows[0];
@@ -160,7 +169,7 @@ export class OrganizationRepository {
 
   async read(): Promise<OrganizationSnapshot> {
     const result = await this.pool.query<DocumentRow>(
-      `SELECT organization_json, revision, security_revision
+      `SELECT organization_json, revision, security_revision, ${avatarColumn}
        FROM organization_documents WHERE singleton = TRUE`,
     );
     const row = result.rows[0];
@@ -255,6 +264,7 @@ export class OrganizationRepository {
         }
       }
       await syncEmployeeIdentities(client, current.organization.employees, candidate.employees);
+      await syncAvatars(client, current.organization.employees, candidate.employees);
       const currentViewIds = new Set(current.organization.views.map((view) => view.id));
       const creatorAudience = {
         subjects: [],
@@ -304,7 +314,7 @@ export class OrganizationRepository {
         `UPDATE organization_documents
          SET organization_json = $1::jsonb, revision = $2, updated_at = clock_timestamp()
          WHERE singleton = TRUE`,
-        [JSON.stringify(candidate), revision],
+        [JSON.stringify(storedDocument(candidate)), revision],
       );
       await client.query(
         `INSERT INTO server_events
