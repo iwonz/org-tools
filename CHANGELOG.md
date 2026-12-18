@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.0.1](https://github.com/iwonz/org-tools/compare/v3.0.0...v3.0.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* **audit:** retain administrative events across restore and require temporary password replacement ([55224f4](https://github.com/iwonz/org-tools/commit/55224f4653e51ccf8945cc4f27f78229074fe46b))
+
 ## [3.0.0](https://github.com/iwonz/org-tools/compare/v2.1.0...v3.0.0) (2026-12-18)
 
 
