@@ -2,6 +2,7 @@
 
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { affectedModules, modules, ownerOf } from "./module-map.mjs";
 
 export const ALL_BROWSER_TAGS = [
   "@access",
@@ -51,6 +52,9 @@ const isKnownDocumentation = (path) =>
 const isValidationInfrastructure = (path) =>
   path === "justfile" ||
   path === "scripts/check-just.sh" ||
+  path === "scripts/module-map.mjs" ||
+  path === "scripts/module-tools.mjs" ||
+  path === "scripts/check-architecture.mjs" ||
   path === "bin/org-tools" ||
   path === ".github/workflows/ci.yml" ||
   path === ".github/workflows/full-regression.yml" ||
@@ -83,30 +87,19 @@ const add = (set, ...values) => {
   for (const value of values) set.add(value);
 };
 
-const addOwnedUiFeedback = (path, browserTags, screenshotModules) => {
-  add(browserTags, "@core");
-  if (/auth|access|permission|administration|projection|session|backup/u.test(path)) {
-    add(browserTags, "@access");
-    add(screenshotModules, "access", "administration", "authentication");
+const addModuleFeedback = (path, browserTags, screenshotModules, reasons) => {
+  const owner = ownerOf(path);
+  if (!owner) {
+    add(browserTags, ...ALL_BROWSER_TAGS);
+    reasons.push(path + ": unknown ownership, using every Core domain");
+    return;
   }
-  if (/employee|tag|display|model/u.test(path)) {
-    add(browserTags, "@employees");
-    add(screenshotModules, "employees");
+  const affected = affectedModules(owner, path);
+  reasons.push(path + ": " + affected.join(" → "));
+  for (const name of affected) {
+    add(browserTags, ...modules[name].tags);
+    if (screenshotModules) add(screenshotModules, ...modules[name].screenshots);
   }
-  if (/unit|team/u.test(path)) {
-    add(browserTags, "@units");
-    add(screenshotModules, "teams");
-  }
-  if (/editor|canvas|staffing|position|color|image/u.test(path)) {
-    add(browserTags, "@editor");
-    add(screenshotModules, "editor");
-  }
-  if (/export|download|backup/u.test(path)) {
-    add(browserTags, "@output");
-    add(screenshotModules, "download");
-  }
-  if (/state|store|persistence/u.test(path)) add(browserTags, "@state");
-  if (/calendar/u.test(path)) add(screenshotModules, "calendar");
 };
 
 export function createValidationPlan(inputPaths, { baseAvailable = true } = {}) {
@@ -202,7 +195,7 @@ export function createValidationPlan(inputPaths, { baseAvailable = true } = {}) 
       runtime = true;
       build = true;
       add(browserTags, "@access", "@state");
-      if (/backup|download|export/u.test(path)) add(browserTags, "@output");
+      addModuleFeedback(path, browserTags, null, reasons);
       reasons.push(`${path}: server or authorization boundary`);
       continue;
     }
@@ -237,8 +230,8 @@ export function createValidationPlan(inputPaths, { baseAvailable = true } = {}) 
     if (path.startsWith("apps/ui/src/") || path.startsWith("apps/ui/public/")) {
       runtime = true;
       build = true;
-      addOwnedUiFeedback(path, browserTags, screenshotModules);
-      reasons.push(`${path}: owned product runtime domain`);
+      add(browserTags, "@core");
+      addModuleFeedback(path, browserTags, screenshotModules, reasons);
       continue;
     }
 

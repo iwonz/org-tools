@@ -59,6 +59,11 @@ change before continuing. Use `just spec <command>` to run the telemetry-free
 
 ## Documentation
 
+Use `just modules` and `just context <name>` to locate the relevant sources and specifications.
+Review [module boundaries](docs/decisions/0001-module-boundaries.md) before changing ownership.
+Keep `scripts/module-map.mjs` current when moving files or changing feedback dependencies.
+Focused `just test-module <name>` evidence complements the required delivery checks.
+
 Read and update the relevant file: `docs/architecture.md`, `docs/privacy.md`,
 `docs/performance.md`, `docs/usage.md`, and `docs/screenshots.md`. Keep README concise.
 

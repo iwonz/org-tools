@@ -4,9 +4,29 @@ import {
   architectureZone,
   findArchitectureCycles,
   validateArchitectureEdges,
+  validateOwnership,
 } from "./check-architecture.mjs";
 
 describe("architecture import graph", () => {
+  it("requires ownership even for an isolated source", () => {
+    const path = "apps/ui/src/unclassified/new.ts";
+    expect(validateOwnership([path])).toContain(path + ": unknown architecture layer");
+    expect(validateOwnership([path])).toContain(path + ": missing module owner");
+  });
+
+  it("permits internal helpers only within their own module", () => {
+    const from = "apps/ui/src/server/modules/access/index.ts";
+    const to = "apps/ui/src/server/modules/audit/private.ts";
+    expect(validateArchitectureEdges([{ from, to }])[0]).toContain("public index");
+    expect(
+      validateArchitectureEdges([
+        { from, to: to.replace("private", "index") },
+        { from: to.replace("private", "query"), to },
+      ]),
+    ).toEqual([]);
+    expect(validateArchitectureEdges([{ from: "apps/ui/src/new/a.ts", to: from }])).toHaveLength(1);
+  });
+
   it("classifies production layers", () => {
     expect(architectureZone("packages/types/index.ts")).toBe("types");
     expect(architectureZone("apps/ui/src/app/api/session/route.ts")).toBe("api");

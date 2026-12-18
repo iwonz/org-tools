@@ -5,6 +5,7 @@ import { dirname, extname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import ts from "typescript";
+import { modules, ownerOf } from "./module-map.mjs";
 
 const PRODUCTION_ROOTS = ["packages/types", "apps/ui/src"];
 const SOURCE_EXTENSION = /\.(?:ts|tsx)$/u;
@@ -18,6 +19,8 @@ export const architectureZone = (path) => {
   if (normalized.startsWith("apps/ui/src/i18n/")) return "i18n";
   if (normalized.startsWith("apps/ui/src/lib/")) return "lib";
   if (normalized.startsWith("apps/ui/src/server/")) return "server";
+  if (normalized.startsWith("apps/ui/src/client/features/")) return "components";
+  if (normalized.startsWith("apps/ui/src/client/runtime/")) return "stores";
   if (normalized.startsWith("apps/ui/src/stores/")) return "stores";
   if (normalized.startsWith("apps/ui/src/components/")) return "components";
   if (normalized.startsWith("apps/ui/src/app/api/")) return "api";
@@ -36,11 +39,41 @@ const ALLOWED_DEPENDENCIES = {
   types: new Set(["types"]),
 };
 
+const moduleRoot = (path) =>
+  path.match(
+    /^apps\/ui\/src\/(?:client\/(?:features|runtime)|server\/modules|lib\/modules)\/[^/]+\//u,
+  )?.[0];
+
+export function validateOwnership(files) {
+  const errors = [];
+  for (const file of files) {
+    if (!architectureZone(file)) errors.push(file + ": unknown architecture layer");
+    if (!ownerOf(file)) errors.push(file + ": missing module owner");
+  }
+  const paths = new Set(
+    files.map((file) => file.replace(/^apps\/ui\/src\//u, "").replace(/\.tsx?$/u, "")),
+  );
+  for (const [owner, module] of Object.entries(modules)) {
+    for (const source of module.sources) {
+      if (!paths.has(source)) errors.push(owner + ": stale module source " + source);
+    }
+  }
+  return errors;
+}
+
 export const validateArchitectureEdges = (edges) =>
   edges.flatMap(({ from, to }) => {
     const sourceZone = architectureZone(from);
     const targetZone = architectureZone(to);
-    if (!sourceZone || !targetZone || ALLOWED_DEPENDENCIES[sourceZone].has(targetZone)) return [];
+    const targetRoot = moduleRoot(to);
+    if (
+      targetRoot &&
+      !from.startsWith(targetRoot) &&
+      !/^index\.tsx?$/u.test(to.slice(targetRoot.length))
+    ) {
+      return [`${from} must use the public index of ${targetRoot} instead of ${to}`];
+    }
+    if (sourceZone && targetZone && ALLOWED_DEPENDENCIES[sourceZone].has(targetZone)) return [];
     return [`${from} (${sourceZone}) must not import ${to} (${targetZone})`];
   });
 
@@ -120,7 +153,7 @@ export const analyzeArchitecture = (root = process.cwd()) => {
     cycles: findArchitectureCycles(files, edges),
     edges,
     files,
-    violations: validateArchitectureEdges(edges),
+    violations: [...validateOwnership(files), ...validateArchitectureEdges(edges)],
   };
 };
 

@@ -5,6 +5,15 @@ commands and wall times without organization values or credentials.
 
 ## Development
 
+Use `just modules` to list owners, `just context editor` to find source paths and specifications,
+and `just test-module editor` for focused unit tests. `just impact` explains the same module
+selection as `just plan` and accepts the same base and path arguments. For example, run
+`just impact --path apps/ui/src/components/org-view-toolbar.tsx` for View and Editor feedback.
+`just contracts` runs type checks and representative boundary parsers. `just spec-consistency`
+checks current wording and module references. `just complexity` ranks production files by
+conditional, loop, switch case and catch counts and reports their internal imports. Use these
+numbers to select code for review. They have no pass threshold.
+
 Install [just](https://github.com/casey/just#installation) alongside Docker and Git. CI tests
 the recipes with just 1.59.0. Run `just` or `just --list` to discover commands before setup.
 The underlying `./bin/org-tools` launcher remains available without just. No development

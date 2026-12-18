@@ -19,8 +19,8 @@ are absent on the sign-in screen and available in the editor.
 ## Validation
 
 All unit tests remain mandatory because their complete runtime is only a few seconds. Expensive
-browser feedback may be selected locally by changed paths, while authoritative CI always runs the
-complete browser catalog. CI partitions those tests across four isolated one-worker runtimes and
+browser feedback follows affected modules in local Changed and ordinary CI. Nightly, manual and
+release Full Regression partition the complete browser catalog across four isolated one-worker runtimes and
 runs static/runtime, gallery, and production-image evidence concurrently. The gallery remains two
 complete deterministic passes. Each repository runner prints command and total wall time so the
 critical path and regressions can be compared without recording application data.

@@ -223,6 +223,10 @@ PostgreSQL-backed server through its same-origin interface.
 
 ## Validation architecture
 
+The [module decision](decisions/0001-module-boundaries.md) explains ownership across the
+client and server. Run `just modules` to list responsibilities and `just context views` to trace
+one capability from the contract through its current implementation and tests.
+
 Current capability checks flag obsolete workflow instructions in maintained specifications and
 documentation. Explicit exclusions remain part of the transfer contract. Review changes to
 creation and recovery alongside `state-transfer` and `employee-model`. Archived decisions retain

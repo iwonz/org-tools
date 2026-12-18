@@ -9,6 +9,23 @@ import {
 } from "./validation-plan.mjs";
 
 describe("validation impact planner", () => {
+  it.each([
+    ["org-view-toolbar", ["@editor", "@state"], ["editor"]],
+    ["audit-log", ["@access"], ["administration"]],
+    ["authenticated-state-controller", ["@state", "@access"], ["authentication"]],
+    ["org-editor-view-image-export-dialog", ["@editor", "@output"], ["download", "editor"]],
+  ])("includes owned and dependent checks for %s", (component, tags, frames) => {
+    const plan = createValidationPlan([`apps/ui/src/components/${component}.tsx`]);
+    expect(plan.browserTags).toEqual(expect.arrayContaining(tags));
+    expect(plan.screenshotModules).toEqual(expect.arrayContaining(frames));
+  });
+
+  it("selects every Core group for an unowned component", () => {
+    expect(createValidationPlan(["apps/ui/src/components/new-feature.tsx"]).browserTags).toEqual(
+      ALL_BROWSER_TAGS,
+    );
+  });
+
   it("defines a non-networked Fast profile", () => {
     expect(FAST_GATES).toEqual([
       "lint",

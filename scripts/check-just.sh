@@ -34,6 +34,13 @@ done
 expect '<run><--no-deps><pnpm><test:unit>' test
 expect '<run><--no-deps><pnpm><security:audit>' audit
 expect '<run><--no-deps><pnpm><spec><--><list><--json>' spec list --json
+expect '<run><--no-deps><node><scripts/module-tools.mjs><modules>' modules
+expect '<run><--no-deps><node><scripts/module-tools.mjs><context><editor>' context editor
+expect '<run><--no-deps><node><scripts/module-tools.mjs><test-module><editor>' test-module editor
+expect '<run><--no-deps><node><scripts/module-tools.mjs><complexity>' complexity
+expect '<run><--no-deps><pnpm><test:unit><scripts/current-contracts.test.mjs><scripts/module-map.test.mjs>' spec-consistency
+expect '<run><--no-deps><pnpm><typecheck><run><--no-deps><pnpm><test:unit><admin-service><auth-crypto><authorized-projection><organization-repository><state.test>' contracts
+expect '<run><--no-deps><pnpm><validation:plan><--path><a.ts>' impact --path a.ts
 expect '<validate><fast>' fast
 expect '<validate><changed><--base><origin/main>' changed --base origin/main
 expect '<validate><full>' full

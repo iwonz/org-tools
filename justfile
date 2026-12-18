@@ -68,6 +68,42 @@ test *args:
 architecture:
     ./bin/org-tools run --no-deps pnpm architecture:check
 
+# List product modules
+[group('checks')]
+modules:
+    ./bin/org-tools run --no-deps node scripts/module-tools.mjs modules
+
+# Show a module's production paths, specifications and feedback
+[group('checks')]
+context name:
+    ./bin/org-tools run --no-deps node scripts/module-tools.mjs context "$1"
+
+# Run focused tests for a module
+[group('checks')]
+test-module name:
+    ./bin/org-tools run --no-deps node scripts/module-tools.mjs test-module "$1"
+
+# Report branch counts and import counts without a pass threshold
+[group('checks')]
+complexity:
+    ./bin/org-tools run --no-deps node scripts/module-tools.mjs complexity
+
+# Check current capability wording and module ownership
+[group('checks')]
+spec-consistency:
+    ./bin/org-tools run --no-deps pnpm test:unit scripts/current-contracts.test.mjs scripts/module-map.test.mjs
+
+# Check application types and boundary parsers
+[group('checks')]
+contracts:
+    ./bin/org-tools run --no-deps pnpm typecheck
+    ./bin/org-tools run --no-deps pnpm test:unit admin-service auth-crypto authorized-projection organization-repository state.test
+
+# Explain feedback for a diff or explicit paths
+[group('validation')]
+impact *args:
+    ./bin/org-tools run --no-deps pnpm validation:plan "$@"
+
 # Detect unused files and dependencies
 [group('checks')]
 dead-code:
