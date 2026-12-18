@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.1.0](https://github.com/iwonz/org-tools/compare/v2.0.4...v2.1.0) (2026-12-18)
+
+
+### Features
+
+* **tooling:** map product modules to contracts and regression coverage ([72a22f7](https://github.com/iwonz/org-tools/commit/72a22f7272ca112f42da1c4cb3b3f77fcef3e8b3))
+
 ## [2.0.4](https://github.com/iwonz/org-tools/compare/v2.0.3...v2.0.4) (2026-12-18)
 
 
