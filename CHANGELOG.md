@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.0.3](https://github.com/iwonz/org-tools/compare/v3.0.2...v3.0.3) (2026-12-18)
+
+
+### Bug Fixes
+
+* **api:** align command contracts and navigation with effective access ([11292e5](https://github.com/iwonz/org-tools/commit/11292e55d150a1c78a4fa48e507c012826dfc523))
+
 ## [3.0.2](https://github.com/iwonz/org-tools/compare/v3.0.1...v3.0.2) (2026-12-18)
 
 
