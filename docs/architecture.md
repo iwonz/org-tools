@@ -77,6 +77,12 @@ on the command type, then records the outcome and security revision on the same 
 client. Result credentials never enter the audit payload. Shared tab eligibility controls both
 navigation and UI fallback. Each server action still checks its own authorization.
 
+The client access runtime owns the mounted Administration directory. It serializes writes,
+discards completions from a previous session or mount and distinguishes a rejected command
+from a committed command followed by a failed read. In the latter case only a directory read
+can resume editing. Users and Roles live in the access feature. A rejected edit remains open.
+One-time results are delivered directly to the requesting form and never enter the snapshot.
+
 ## Authentication
 
 The first account is created once using `ORG_TOOLS_SETUP_TOKEN`. The UI and server
