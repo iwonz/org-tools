@@ -1,5 +1,16 @@
 # Changelog
 
+## [3.0.0](https://github.com/iwonz/org-tools/compare/v2.1.0...v3.0.0) (2026-12-18)
+
+
+### ⚠ BREAKING CHANGES
+
+* **backup:** reserve validated transfers for super administrators and upload restore files directly
+
+### Bug Fixes
+
+* **backup:** reserve validated transfers for super administrators and upload restore files directly ([dfb0aab](https://github.com/iwonz/org-tools/commit/dfb0aab7c10b3de0f08e979d2663a906b1de5ca2))
+
 ## [2.1.0](https://github.com/iwonz/org-tools/compare/v2.0.4...v2.1.0) (2026-12-18)
 
 
