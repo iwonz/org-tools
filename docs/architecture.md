@@ -63,7 +63,8 @@ becoming sliding. Production uses `__Host-id` with Secure, HttpOnly, SameSite=St
 localhost development uses a non-Secure development cookie. Sign-out, account deactivation,
 administrative reset or revocation, and Restore end affected sessions immediately.
 
-Mutations require JSON, exact configured Origin, `Sec-Fetch-Site: same-origin`, and a
+Mutations require JSON except for the binary Restore envelope. All require the exact configured
+Origin, `Sec-Fetch-Site: same-origin`, and authenticated writes require a
 session-bound CSRF token. Login has normalized-email and instance rate buckets with a
 generic credential failure. Security changes increment a separate revision and revoke or refresh
 affected sessions.
@@ -171,6 +172,12 @@ acknowledgements retain the latest document revision. There is no `BroadcastChan
 organization persistence, or shared `/api/state`.
 
 ## Backup and delivery
+
+Complete transfers require the Super Administrator role. Migration 0009 removes existing
+delegations and blocks new ones. The authenticated Backup POST accepts JSON for creation and
+`application/vnd.org-tools.restore` for replacement. A four-byte big-endian length precedes at
+most 4096 bytes of UTF-8 JSON containing the current password, passphrase and file size, then
+exactly that many encrypted file bytes. Credentials never travel in URLs or headers.
 
 Backup includes registration settings, provider definitions, pending requests and identity links.
 It excludes client secrets, provider enablement, login flows, sessions, CSRF, setup token and rate

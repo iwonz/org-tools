@@ -17,7 +17,7 @@ transition.
 
 #### Scenario: Convert previous roles
 - **WHEN** the installation migrates
-- **THEN** Manager and custom accounts become Employees, special role grants disappear and individual operation grants retain their bounds
+- **THEN** Manager and custom accounts become Employees, special role grants disappear and other individual operations retain their bounds except for withdrawn Backup and Restore grants
 
 #### Scenario: Protect the final administrator
 - **WHEN** a command would remove the last active Super Administrator
@@ -28,11 +28,11 @@ The permission registry SHALL separately represent Employee read/create/update/d
 and model update; Tag create/update/delete/assignment; Unit read/create/update/delete/reparent/boss;
 system Editor read/layout; custom View read/create/update/delete; Staffing Slot create/update/delete;
 Calendar read; Data Download; Editor Image Export; Backup create; and Backup restore. Global
-catalog, Backup, Employee create/delete, model, and View-create permissions SHALL accept only `all`.
+catalog, Employee create/delete, model, and View-create permissions SHALL accept only `all`.
 Editor-system read, custom View read/update/delete, Calendar read, Data Download, and Editor Image
 Export SHALL also accept only `all`, because their records are already reduced by scoped Employee,
 Unit, and resource access before those surfaces consume them.
-User, role, access-administration, and audit management SHALL remain Super-Administrator-only.
+User, role, access-administration, audit management, Backup and Restore SHALL remain Super-Administrator-only. Direct and role grants for Backup or Restore MUST be removed on migration and rejected by Administration, PostgreSQL and Restore.
 
 #### Scenario: Reject an invalid scoped grant
 - **WHEN** a role or direct grant assigns a relationship scope to a global-only permission

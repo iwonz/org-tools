@@ -5,14 +5,14 @@ Define encrypted complete Backup and atomic Restore across organization, identit
 audit data while excluding live authentication secrets.
 ## Requirements
 ### Requirement: Complete Backup is encrypted and reauthenticated
-An account with Backup-create permission SHALL re-enter its current password before the server
+A Super Administrator SHALL re-enter their current password before the server
 serializes organization, accounts, password hashes, roles, grants, policies, UI states, and audit.
 Sessions, CSRF values, setup token, and rate-limit state SHALL be excluded. The compressed payload
 SHALL be encrypted with AES-256-GCM using a per-backup Argon2id passphrase key and an authenticated
 current-format header.
 
 #### Scenario: Create a valid Backup
-- **WHEN** an authorized account supplies its current password and a compliant Backup passphrase
+- **WHEN** a Super Administrator supplies their current password and a compliant Backup passphrase
 - **THEN** the server returns one encrypted artifact without persisting the passphrase or plaintext payload
 
 #### Scenario: Fail reauthentication
@@ -20,7 +20,7 @@ current-format header.
 - **THEN** no Backup is produced and the attempt is audited without secret values
 
 ### Requirement: Restore validates a detached complete candidate
-An account with Restore permission SHALL reauthenticate and provide the Backup passphrase. The server
+A Super Administrator SHALL reauthenticate and provide the Backup passphrase. The server
 SHALL authenticate, decrypt, decompress, and strictly parse the complete candidate outside live
 state, validate every reference and at least one active Super Administrator, and reject obsolete or
 unknown formats without changing current data.
@@ -77,3 +77,18 @@ Backup SHALL retain provider presets, administrator-assigned roles, password has
 #### Scenario: Invalid identity graph
 - **WHEN** a link is duplicated, has no owner or references a missing provider
 - **THEN** Restore rejects the entire candidate and preserves live accounts and sessions
+
+### Requirement: Both backup paths enforce restore limits
+Both manual and pre-replacement Backup SHALL validate the graph and enforce identical table, plaintext and encrypted file bounds to Restore. The server SHALL compress incrementally and batch inserts in the replacement transaction. The Restore upload SHALL carry raw file bytes and bounded JSON credentials in the body.
+
+#### Scenario: Excessive audit history or payload
+- **WHEN** the graph or either byte limit fails during creation
+- **THEN** no artifact or success event is produced and a failed pre-replacement copy leaves data and sessions intact
+
+#### Scenario: Refuse a delegated operation
+- **WHEN** an Employee retains a stale grant after an upgrade
+- **THEN** both Backup and Restore are unavailable regardless of that grant
+
+#### Scenario: Reject an incomplete binary upload
+- **WHEN** a Restore request has malformed framing or exceeds its declared length
+- **THEN** the server rejects the request before touching any live data

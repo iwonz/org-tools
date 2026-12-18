@@ -59,6 +59,8 @@ export type Permission = (typeof PERMISSIONS)[number];
 export type PermissionScope = "self" | "managedDirect" | "managedSubtree" | "all";
 
 export const SUPER_ADMIN_ONLY_PERMISSIONS = [
+  "backup.create",
+  "backup.restore",
   "editorImageExport.exportAs",
 ] as const satisfies readonly Permission[];
 

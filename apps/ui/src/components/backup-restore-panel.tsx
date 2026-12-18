@@ -7,15 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useUiText } from "@/i18n/use-ui-text";
+import { RESTORE_MEDIA_TYPE, restoreBody } from "@/lib/modules/backup";
 import { hasValidPasswordLength } from "@/lib/password-policy";
-
-const base64 = (bytes: Uint8Array): string => {
-  let binary = "";
-  for (let offset = 0; offset < bytes.length; offset += 32_768) {
-    binary += String.fromCharCode(...bytes.subarray(offset, offset + 32_768));
-  }
-  return btoa(binary);
-};
 
 export function BackupRestorePanel() {
   const auth = useAuth();
@@ -26,7 +19,8 @@ export function BackupRestorePanel() {
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
-  const credentialsReady = hasValidPasswordLength(currentPassword) && [...passphrase].length >= 15;
+  const length = [...passphrase].length;
+  const credentialsReady = hasValidPasswordLength(currentPassword) && length >= 15 && length <= 128;
 
   const create = async () => {
     if (!auth.csrfToken) return;
@@ -59,15 +53,9 @@ export function BackupRestorePanel() {
     setPending(true);
     setMessage(null);
     try {
-      const bytes = new Uint8Array(await file.arrayBuffer());
       const response = await fetch("/api/backup", {
-        body: JSON.stringify({
-          action: "restore",
-          currentPassword,
-          fileBase64: base64(bytes),
-          passphrase,
-        }),
-        headers: { "Content-Type": "application/json", "X-Org-Tools-CSRF": auth.csrfToken },
+        body: restoreBody(file, currentPassword, passphrase),
+        headers: { "Content-Type": RESTORE_MEDIA_TYPE, "X-Org-Tools-CSRF": auth.csrfToken },
         method: "POST",
       });
       if (!response.ok) throw new Error();

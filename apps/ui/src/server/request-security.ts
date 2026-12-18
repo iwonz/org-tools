@@ -1,4 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
+import { RESTORE_MEDIA_TYPE } from "@/lib/modules/backup";
 import { digestToken } from "@/server/auth-crypto";
 import { loadRuntimeConfig } from "@/server/runtime-config";
 
@@ -16,7 +17,12 @@ export const validatePublicMutationRequest = (request: Request): void => {
   const fetchSite = request.headers.get("sec-fetch-site");
   if (fetchSite !== "same-origin") throw new RequestSecurityError("fetch_metadata");
   const contentType = request.headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase();
-  if (contentType !== "application/json") throw new RequestSecurityError("media_type");
+  const binaryRestore =
+    contentType === RESTORE_MEDIA_TYPE &&
+    request.method === "POST" &&
+    new URL(request.url).pathname === "/api/backup";
+  if (contentType !== "application/json" && !binaryRestore)
+    throw new RequestSecurityError("media_type");
 };
 
 export const validateMutationRequest = (

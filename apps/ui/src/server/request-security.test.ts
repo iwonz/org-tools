@@ -41,6 +41,23 @@ afterEach(() => {
 });
 
 describe("mutation request security", () => {
+  it("confines the binary media type to authenticated same-origin Restore", () => {
+    const token = "synthetic-csrf";
+    const headers = {
+      "content-type": "application/vnd.org-tools.restore",
+      "x-org-tools-csrf": token,
+    };
+    const hashes = [digestToken(token), null] as const;
+    expect(() => validateMutationRequest(request(headers), hashes)).toThrow(RequestSecurityError);
+    const restore = new Request(publicOrigin + "/api/backup", {
+      method: "POST",
+      headers: request(headers).headers,
+    });
+    expect(() => validateMutationRequest(restore, hashes)).not.toThrow();
+    restore.headers.delete("x-org-tools-csrf");
+    expect(() => validateMutationRequest(restore, hashes)).toThrow(RequestSecurityError);
+  });
+
   it("requires an exact origin, same-origin Fetch Metadata, and JSON", () => {
     expect(() => validatePublicMutationRequest(request())).not.toThrow();
     expect(() =>

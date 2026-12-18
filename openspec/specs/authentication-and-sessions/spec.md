@@ -89,7 +89,7 @@ cookies SHALL be Secure, HttpOnly, SameSite Strict, host-only, and rooted at `/`
 - **THEN** the response clears the cookie instead of retaining it
 
 ### Requirement: State-changing requests resist forgery and guessing
-Every state-changing request SHALL require JSON, the session-bound CSRF token, exact configured
+Mutations SHALL use JSON except for a bounded binary Restore envelope on the Backup endpoint. Authenticated mutations SHALL require the session-bound CSRF token, exact configured
 origin, and acceptable Fetch Metadata. CORS SHALL remain disabled. Setup and login SHALL use bounded
 identifier and installation failure buckets and constant-shape errors. Security secrets MUST NOT be
 written to audit or operational logs.

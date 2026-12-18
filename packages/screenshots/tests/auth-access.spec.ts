@@ -17,6 +17,21 @@ import {
 } from "./helpers.js";
 
 const backupPassphrase = "Org Tools browser backup passphrase 2026";
+const restoreRequest = (
+  csrfToken: string,
+  file: Buffer,
+  currentPassword = testAdministrator.password,
+) => {
+  const metadata = Buffer.from(
+    JSON.stringify({ currentPassword, passphrase: backupPassphrase, size: file.length }),
+  );
+  const length = Buffer.alloc(4);
+  length.writeUInt32BE(metadata.length);
+  return {
+    headers: { ...mutationHeaders(csrfToken), "Content-Type": "application/vnd.org-tools.restore" },
+    data: Buffer.concat([length, metadata, file]),
+  };
+};
 const nextPasswords = {
   custom: "Org Tools custom role password 2026",
   employee: "Org Tools employee password 2026",
@@ -141,7 +156,7 @@ test("@regression @authentication reviews password signup and manages OIDC witho
     },
   });
   expect(backup.ok()).toBe(true);
-  const baseline = (await backup.body()).toString("base64");
+  const baseline = await backup.body();
   const context = await browser.newContext({ baseURL: configuredOrigin(), locale: "en-US" });
   const applicant = await context.newPage();
   const email = "taylor.signup@example.test";
@@ -351,15 +366,7 @@ test("@regression @authentication reviews password signup and manages OIDC witho
     const current = await authenticateSuperAdministrator(page);
     const request = page.context().request;
     await page.close();
-    const restored = await request.post("/api/backup", {
-      headers: mutationHeaders(current.csrfToken),
-      data: {
-        action: "restore",
-        currentPassword: testAdministrator.password,
-        passphrase: backupPassphrase,
-        fileBase64: baseline,
-      },
-    });
+    const restored = await request.post("/api/backup", restoreRequest(current.csrfToken, baseline));
     expect(restored.ok(), await restored.text()).toBe(true);
   }
 });
@@ -583,15 +590,19 @@ test("@core @regression @access enforces roles, relationships, ACL projections, 
         data: { type: "role.create", name: "Unavailable", grants: [] },
       });
       for (const action of ["create", "restore"]) {
-        const response = await restrictedPage.request.post("/api/backup", {
-          headers: mutationHeaders(bootstrap.csrfToken),
-          data: {
-            action,
-            currentPassword: "",
-            passphrase: "",
-            ...(action === "restore" ? { fileBase64: "" } : {}),
-          },
-        });
+        const response = await restrictedPage.request.post(
+          "/api/backup",
+          action === "restore"
+            ? restoreRequest(bootstrap.csrfToken, Buffer.from("fixture"), "")
+            : {
+                headers: mutationHeaders(bootstrap.csrfToken),
+                data: {
+                  action,
+                  currentPassword: "",
+                  passphrase: "",
+                },
+              },
+        );
         expect(response.status()).toBe(404);
         expect(await response.json()).toEqual({ error: { code: "resource_unavailable" } });
       }
@@ -1093,15 +1104,10 @@ test("@core @regression @access enforces roles, relationships, ACL projections, 
     const restoreSession = await authenticateSuperAdministrator(page);
     const request = page.context().request;
     await page.close({ runBeforeUnload: false }).catch(() => undefined);
-    const restore = await request.post("/api/backup", {
-      data: {
-        action: "restore",
-        currentPassword: testAdministrator.password,
-        fileBase64: backup.toString("base64"),
-        passphrase: backupPassphrase,
-      },
-      headers: mutationHeaders(restoreSession.csrfToken),
-    });
+    const restore = await request.post(
+      "/api/backup",
+      restoreRequest(restoreSession.csrfToken, backup),
+    );
     expect(restore.ok(), await restore.text()).toBe(true);
   }
 });

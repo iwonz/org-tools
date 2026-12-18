@@ -1,12 +1,16 @@
 import { randomUUID } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import type { PoolClient } from "pg";
+import { describe, expect, it, vi } from "vitest";
+import { restoreBody } from "@/lib/modules/backup";
 import { createBlankOrgToolsState } from "@/lib/org-file";
 import {
   type BackupPayload,
   decryptBackup,
   encryptBackup,
+  insertRows,
   validateBackupPayload,
 } from "@/server/backup-service";
+import { readRestoreBody } from "@/server/modules/backup";
 
 const SUPER_ADMIN_ROLE_ID = "00000000-0000-4000-8000-000000000001";
 
@@ -80,6 +84,78 @@ const payload = (): BackupPayload => {
 };
 
 describe("encrypted Backup", () => {
+  it("enforces plaintext and complete archive limits before reporting success", async () => {
+    const source = payload();
+    const password = "long synthetic passphrase";
+    const plain = Buffer.byteLength(JSON.stringify(source));
+    const file = await encryptBackup(source, password, { plain, file: plain });
+    await expect(
+      encryptBackup(source, password, { plain: plain - 1, file: plain }),
+    ).rejects.toThrow("backup_too_large");
+    await expect(encryptBackup(source, password, { plain, file: file.length - 1 })).rejects.toThrow(
+      "backup_too_large",
+    );
+    await expect(
+      encryptBackup(source, password, { plain, file: file.length }),
+    ).resolves.toHaveLength(file.length);
+    source.auditEvents = new Array(1_000_001);
+    await expect(encryptBackup(source, password)).rejects.toThrow("invalid_backup");
+  });
+
+  it.each(["backup.create", "backup.restore"])(
+    "rejects delegated %s for outgoing and incoming graphs",
+    async (permission) => {
+      const source = payload();
+      source.accountGrants = [
+        { account_id: (source.accounts[0] as { id: string }).id, permission, scope: "all" },
+      ];
+      await expect(validateBackupPayload(source, 1)).rejects.toThrow("invalid_backup");
+      await expect(encryptBackup(source, "long synthetic passphrase")).rejects.toThrow(
+        "invalid_backup",
+      );
+    },
+  );
+
+  it("handles multi-chunk history and batches inserts with JSON values intact", async () => {
+    const source = payload();
+    source.auditEvents = Array.from({ length: 513 }, () => ({
+      action: "backup.create",
+      actor_account_id: null,
+      correlation_id: randomUUID(),
+      created_at: source.organization.createdAt,
+      id: randomUUID(),
+      result: "succeeded",
+      target_ids: [randomUUID()],
+    }));
+    const passphrase = "long synthetic passphrase";
+    const encrypted = await encryptBackup(source, passphrase);
+    expect(await decryptBackup(encrypted, passphrase)).toEqual(source);
+    const query = vi.fn();
+    await insertRows({ query } as unknown as PoolClient, "audit_events", source.auditEvents);
+    expect(query).toHaveBeenCalledTimes(3);
+    expect(query.mock.calls.flatMap(([, params]) => JSON.parse(params[0]))).toEqual(
+      source.auditEvents,
+    );
+  });
+
+  it("transfers raw bytes, rejects missing bytes, oversized metadata and trailing data", async () => {
+    const file = new Blob([new Uint8Array([0, 255, 1])]);
+    const body = restoreBody(file, "fictional password", "long synthetic passphrase");
+    const parse = (data: Blob) =>
+      readRestoreBody(
+        new Request("https://example.test/api/backup", { method: "POST", body: data }),
+      );
+    expect((await parse(body)).file).toEqual(Buffer.from([0, 255, 1]));
+    for (const bad of [
+      body.slice(0, 2),
+      body.slice(0, -1),
+      new Blob([body, "extra"]),
+      new Blob([new Uint8Array([255, 255, 255, 255])]),
+    ]) {
+      await expect(parse(bad)).rejects.toThrow(SyntaxError);
+    }
+  });
+
   it("round trips an authenticated compressed payload", async () => {
     const source = payload();
     source.uiStates[0] = {

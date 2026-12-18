@@ -12,7 +12,8 @@ reproduction, impact, and known mitigation.
 Org Tools is a self-hosted multi-account application. PostgreSQL is private to the deployment and
 all browser access passes through the same-origin server. Authentication uses Argon2id passwords,
 hashed opaque sessions, bounded expiry and rate limiting. Mutations require CSRF, exact Origin,
-Fetch Metadata, and JSON. Authorization combines permissions/scopes with resource ACL and filters
+Fetch Metadata, and JSON except for bounded binary Restore bodies. Only Super Administrators
+can create and restore complete Backups. Authorization combines permissions/scopes with resource ACL and filters
 responses before serialization. UI hiding is never treated as enforcement.
 
 Production deployments must use HTTPS through a reverse proxy, protect `.env` and external storage

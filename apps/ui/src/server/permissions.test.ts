@@ -31,7 +31,8 @@ describe("permission evaluation", () => {
       });
       expect(access.isSuperAdmin).toBe(false);
       const permitted = PERMISSIONS.filter((key) => hasPermission(access, key));
-      expect(permitted).toEqual(permission === "editorImageExport.exportAs" ? [] : [permission]);
+      const reserved = ["backup.create", "backup.restore", "editorImageExport.exportAs"];
+      expect(permitted).toEqual(reserved.includes(permission) ? [] : [permission]);
     }
   });
 

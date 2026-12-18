@@ -71,7 +71,7 @@ state. The server removes inaccessible or deleted Tag IDs from the projected pre
 selector is built only from the chosen export subject's already-authorized Tag catalog. Hidden Tag
 definitions or values are therefore never needed to render the selector or image.
 
-Complete Backup is available only with the corresponding permission and current-password
+Complete Backup and Restore require the Super Administrator role and current-password
 reauthentication. It includes password hashes, roles, grants, ACL, UI states, and audit so recovery
 is complete, but excludes live sessions, CSRF, setup token, and rate-limit buckets. AES-256-GCM
 detects tampering; the passphrase is never stored. Restore creates a timestamped encrypted recovery

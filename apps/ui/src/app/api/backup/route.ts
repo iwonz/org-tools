@@ -1,5 +1,8 @@
+import { RESTORE_MEDIA_TYPE } from "@/lib/modules/backup";
 import { BackupService } from "@/server/backup-service";
 import { authenticateRequest, json, withApi } from "@/server/http-api";
+import { readRestoreBody } from "@/server/modules/backup";
+import { AuthorizationDeniedError } from "@/server/organization-authorization";
 import { exactRecord, readJson } from "@/server/request-security";
 
 export const dynamic = "force-dynamic";
@@ -7,7 +10,21 @@ export const dynamic = "force-dynamic";
 export const POST = (request: Request) =>
   withApi(async () => {
     const session = await authenticateRequest(request, { mutation: true });
-    const value = await readJson(request, 700 * 1024 * 1024);
+    if (session.role.systemKey !== "superAdmin") throw new AuthorizationDeniedError();
+    if (
+      request.headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase() ===
+      RESTORE_MEDIA_TYPE
+    ) {
+      const input = await readRestoreBody(request);
+      await new BackupService().restore(
+        session,
+        input.currentPassword,
+        input.passphrase,
+        input.file,
+      );
+      return json({ ok: true });
+    }
+    const value = await readJson(request, 4096);
     if (typeof value !== "object" || value === null || Array.isArray(value))
       throw new SyntaxError();
     const action = (value as { action?: unknown }).action;
@@ -29,23 +46,6 @@ export const POST = (request: Request) =>
           "X-Content-Type-Options": "nosniff",
         },
       });
-    }
-    if (action === "restore") {
-      const input = exactRecord(value, ["action", "currentPassword", "fileBase64", "passphrase"]);
-      if (
-        typeof input.currentPassword !== "string" ||
-        typeof input.passphrase !== "string" ||
-        typeof input.fileBase64 !== "string"
-      ) {
-        throw new SyntaxError();
-      }
-      await new BackupService().restore(
-        session,
-        input.currentPassword,
-        input.passphrase,
-        Buffer.from(input.fileBase64, "base64"),
-      );
-      return json({ ok: true });
     }
     throw new SyntaxError();
   }, request);

@@ -78,9 +78,11 @@ Unit-footer measurement. Hiding Staffing Slots filters rows and dependent attach
 bounds are calculated. The Tag selector virtualizes its visible catalog, while Select all and
 Deselect all remain one linear pass over the complete authorized catalog.
 
-Backup streams bounded table sets into a validated payload, gzip compresses once, and derives its
-encryption key with intentionally expensive Argon2id. Restore validates before taking the exclusive
-maintenance lock; only the final replacement transaction blocks ordinary work.
+Backup retains a detached graph in memory for validation, checks table limits and streams JSON
+in row groups through gzip and authenticated encryption. A single organization document and
+the resulting archive still need memory. Restore sends the encrypted file as binary, validates
+the detached graph before taking the exclusive maintenance lock and inserts up to 256 rows per
+statement. The lock covers creation of the validated recovery copy and the replacement transaction.
 
 Performance browser coverage loads 20,000 Employees, 4,000 Units, and bounded Canvas content through
 the authenticated PostgreSQL runtime. Cold setup waits for the saved Editor tab and its deferred

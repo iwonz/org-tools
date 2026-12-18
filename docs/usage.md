@@ -136,7 +136,7 @@ a replacement. Re-enter it after changing the application database password or r
 ### Roles
 
 Review both system roles and their account counts here. Change assignments under **Users**.
-Additional operations include creation, deletion, team restructuring, outputs and backups.
+Additional operations include creation, deletion, team restructuring and filtered outputs.
 New operations apply across the installation subject to resource boundaries. Existing individual
 limits remain in effect until removed. Review the displayed limits before revoking a grant.
 
@@ -180,9 +180,16 @@ completion are outside the server's visibility. Use **Retry** if the history req
 
 ### Backup and Restore
 
-Treat Backup and Restore grants as privileged access to the whole installation. A Backup
-includes data outside an account's ordinary viewing policy. Grant these permissions only to
-trusted recovery operators.
+Only Super Administrators can create or restore complete Backups. They contain data outside
+ordinary viewing policies. The upgrade withdraws both delegated transfer permissions, ends the
+affected sessions and retains other individual grants. Take a tested Backup before upgrading.
+Use the matching release for older Backups and migrate the recovered database afterwards.
+
+Allow room for a maximum 512 MiB encrypted file and 4,100 bytes of framing at the reverse proxy.
+Both outgoing and recovery Backups must pass the same validation as Restore, including the
+uncompressed size and one million audit row bounds. Monitor capacity before reaching either
+limit. If validation fails, keep the last known good copy and resolve capacity before retrying.
+The application never truncates history to fit. Test recovery in a disposable installation.
 
 Enter the current administrator password and a passphrase of 15–128 Unicode code points to create
 an encrypted `.org-tools-backup`. It includes organization, account password hashes, roles, grants,

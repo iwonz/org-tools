@@ -6,6 +6,17 @@ const accountId = "00000000-0000-4000-8000-000000000010";
 const roleId = "00000000-0000-4000-8000-000000000020";
 
 describe("administration command parser", () => {
+  it.each(["backup.create", "backup.restore"])("keeps %s out of direct grants", (permission) => {
+    expect(() =>
+      parseAdminCommand({
+        type: "user.access.update",
+        accountId,
+        roleId,
+        directGrants: [{ permission, scope: "all" }],
+      }),
+    ).toThrow(SyntaxError);
+  });
+
   it("rejects role mutation and preserves individual operations", () => {
     expect(() =>
       parseAdminCommand({ type: "role.update", roleId, name: "Employee", grants: [] }),
