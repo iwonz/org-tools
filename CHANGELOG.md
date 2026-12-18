@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.0.6](https://github.com/iwonz/org-tools/compare/v3.0.5...v3.0.6) (2026-12-18)
+
+
+### Bug Fixes
+
+* **admin:** isolate typed handlers and commit audit and revision effects together ([8f9b617](https://github.com/iwonz/org-tools/commit/8f9b617406ead315b2463b71f04d36c1c127f3ed))
+
 ## [3.0.5](https://github.com/iwonz/org-tools/compare/v3.0.4...v3.0.5) (2026-12-18)
 
 
