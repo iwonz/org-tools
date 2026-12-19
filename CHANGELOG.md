@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.1.1](https://github.com/iwonz/org-tools/compare/v3.1.0...v3.1.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* **deps:** align the UI and PostCSS Tailwind compilers ([23d043c](https://github.com/iwonz/org-tools/commit/23d043c0e71d9320c6f0f3039a09cdf73c50d37f))
+
 ## [3.1.0](https://github.com/iwonz/org-tools/compare/v3.0.9...v3.1.0) (2026-12-18)
 
 
