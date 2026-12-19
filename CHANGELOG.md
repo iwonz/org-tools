@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.3.0](https://github.com/iwonz/org-tools/compare/v3.2.1...v3.3.0) (2026-12-19)
+
+
+### Features
+
+* **state:** save individual records and move units with revision checks ([36b544a](https://github.com/iwonz/org-tools/commit/36b544a2216b8f70e808a5c50888d289f0a7157b))
+
 ## [3.2.1](https://github.com/iwonz/org-tools/compare/v3.2.0...v3.2.1) (2026-12-19)
 
 
