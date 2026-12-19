@@ -6,11 +6,19 @@ import { createBlankOrgToolsState } from "@/lib/org-file";
 import {
   type BackupPayload,
   decryptBackup,
-  encryptBackup,
+  encryptBackupSegments,
   insertRows,
   validateBackupPayload,
 } from "@/server/backup-service";
-import { readRestoreBody } from "@/server/modules/backup";
+import {
+  auditPages,
+  backupStream,
+  readRestoreBody,
+  serializeBackup,
+} from "@/server/modules/backup";
+
+const encryptBackup = async (...args: Parameters<typeof encryptBackupSegments>) =>
+  Buffer.concat(await encryptBackupSegments(...args));
 
 const SUPER_ADMIN_ROLE_ID = "00000000-0000-4000-8000-000000000001";
 
@@ -83,7 +91,112 @@ const payload = (): BackupPayload => {
   };
 };
 
+function historyCursor(events: unknown[]) {
+  let index = 0;
+  const query = vi.fn(async (sql: string) => {
+    if (!sql.startsWith("FETCH")) return { rows: [] };
+    expect(sql).toBe("FETCH FORWARD 256 FROM backup_history");
+    const rows = events.slice(index, index + 256);
+    index += rows.length;
+    return { rows };
+  });
+  return { query, client: { query } as unknown as PoolClient };
+}
+
 describe("encrypted Backup", () => {
+  it("writes a nested multi-megabyte graph as bounded UTF-8 preserving dates and split pairs", async () => {
+    const source = payload();
+    const stamp = new Date("2026-09-29T00:00:00.000Z");
+    source.organization.createdAt = stamp;
+    source.organization.document = {
+      employees: Array.from({ length: 512 }, (_, index) => ({
+        index,
+        optional: undefined,
+        avatarBase64Url: "data:image/png;base64," + "A".repeat(8192),
+      })),
+      views: [
+        { structure: { units: [{ noteMarkdown: "🙂".repeat(40000) + '\n"\\', x: 1.75, y: -2 }] } },
+      ],
+    };
+    const expected = JSON.stringify(source);
+    const length = Buffer.byteLength(expected);
+    const collect = async (limit: number) => {
+      const parts: Buffer[] = [];
+      for await (const part of serializeBackup(source, limit)) parts.push(part);
+      return parts;
+    };
+    const parts = await collect(length);
+    expect(parts.length).toBeGreaterThan(256);
+    expect(Math.max(...parts.map((p) => p.length))).toBeLessThanOrEqual(48 * 1024);
+    expect(parts.map((part) => part.toString("utf8")).join("") === expected).toBe(true);
+    await expect(collect(length - 1)).rejects.toThrow("backup_too_large");
+  });
+
+  it("fetches only on demand, counts across pages and closes an interrupted cursor", async () => {
+    const { client, query } = historyCursor(Array.from({ length: 513 }, (_, i) => ({ id: i })));
+    const pages = auditPages(client, 512);
+    expect(query).not.toHaveBeenCalled();
+    expect((await pages.next()).value).toHaveLength(256);
+    expect(query).toHaveBeenCalledTimes(2);
+    expect(query.mock.calls[0]?.[0]).toContain("ORDER BY created_at, audit_events.id");
+    expect((await pages.next()).value).toHaveLength(256);
+    await expect(pages.next()).rejects.toThrow("invalid_backup");
+    expect(query).toHaveBeenLastCalledWith("CLOSE backup_history");
+    const interrupted = historyCursor(new Array(512).fill({}));
+    const cursor = auditPages(interrupted.client, 512);
+    await cursor.next();
+    await cursor.return();
+    expect(interrupted.query).toHaveBeenCalledTimes(3);
+    expect(interrupted.query).toHaveBeenLastCalledWith("CLOSE backup_history");
+  });
+
+  it("round trips all portable pages through the download and rejects invalid late actors", async () => {
+    const source = payload();
+    const accountId = (source.accounts[0] as { id: string }).id;
+    const history = Array.from({ length: 513 }, (_, i) => ({
+      action: "unit.update",
+      actor_account_id: accountId,
+      correlation_id: randomUUID(),
+      created_at: source.organization.createdAt,
+      id: `90000000-0000-4000-8000-${String(i).padStart(12, "0")}`,
+      result: "succeeded",
+      target_ids: [randomUUID()],
+    }));
+    const passphrase = "long synthetic passphrase";
+    const original = { ...source, auditEvents: history };
+    const plain = Buffer.byteLength(JSON.stringify(original));
+    const { client, query } = historyCursor(history);
+    const segments = await encryptBackupSegments(
+      source,
+      passphrase,
+      { plain, file: plain },
+      client,
+    );
+    expect(query).toHaveBeenCalledTimes(5);
+    expect(query).toHaveBeenLastCalledWith("CLOSE backup_history");
+    expect(segments.length).toBeGreaterThan(3);
+    const file = Buffer.from(await new Response(backupStream(segments)).arrayBuffer());
+    const candidate = await decryptBackup(file, passphrase);
+    expect(candidate).toEqual(original);
+    await validateBackupPayload(candidate, source.schemaVersion);
+    await expect(
+      encryptBackupSegments(
+        source,
+        passphrase,
+        { plain: plain - 1, file: plain },
+        historyCursor(history).client,
+      ),
+    ).rejects.toThrow("backup_too_large");
+    const last = history.at(-1);
+    if (!last) throw new Error();
+    last.actor_account_id = randomUUID();
+    const invalid = historyCursor(history);
+    await expect(
+      encryptBackupSegments(source, passphrase, undefined, invalid.client),
+    ).rejects.toThrow("invalid_backup");
+    expect(invalid.query).toHaveBeenLastCalledWith("CLOSE backup_history");
+  });
+
   it("enforces plaintext and complete archive limits before reporting success", async () => {
     const source = payload();
     const password = "long synthetic passphrase";

@@ -22,6 +22,7 @@ import { AuthService } from "@/server/auth-service";
 import { parseAccessAudience } from "@/server/authorized-projection";
 import { assertActiveSession, getDatabasePool, withDatabaseTransaction } from "@/server/database";
 import { registrationEmail } from "@/server/enrollment";
+import { auditPages, serializeBackup } from "@/server/modules/backup";
 import {
   avatarColumn,
   readStoredDocument,
@@ -135,7 +136,8 @@ const schemaVersion = async (client: PoolClient | Pool): Promise<number> => {
   return Number(result.rows[0]?.version ?? 0);
 };
 
-const readPayload = async (client: PoolClient | Pool): Promise<BackupPayload> => {
+// History is read lazily from the same transaction during serialization.
+const readSnapshot = async (client: PoolClient): Promise<Omit<BackupPayload, "auditEvents">> => {
   const document = await client.query(
     `SELECT organization_json AS document, ${avatarColumn}, bootstrap_ui_json AS "bootstrapUi",
               revision, security_revision AS "securityRevision", created_at AS "createdAt",
@@ -162,10 +164,6 @@ const readPayload = async (client: PoolClient | Pool): Promise<BackupPayload> =>
   const uiStates = await client.query(
     "SELECT account_id::text, ui_json, updated_at FROM account_ui_states ORDER BY account_id",
   );
-  const auditEvents = await client.query(
-    "SELECT id::text, actor_account_id::text, action, target_ids, result, correlation_id::text, created_at FROM audit_events ORDER BY created_at, id LIMIT $1",
-    [MAX_AUDIT_EVENTS + 1],
-  );
   const row = document.rows[0];
   if (!row) throw new Error("organization_missing");
   const { avatars, ...organization } = row;
@@ -173,7 +171,6 @@ const readPayload = async (client: PoolClient | Pool): Promise<BackupPayload> =>
   return {
     accountGrants: accountGrants.rows,
     accounts: accounts.rows,
-    auditEvents: auditEvents.rows,
     employeeIdentities: identities.rows,
     accountIdentities: (
       await client.query(
@@ -189,7 +186,7 @@ const readPayload = async (client: PoolClient | Pool): Promise<BackupPayload> =>
       .rows,
     registrations: (
       await client.query(
-        "SELECT id,email,first_name,last_name,provider_id,subject,password_hash,created_at FROM registrations ORDER BY id",
+        "SELECT id,email,first_name,last_name,provider_id,subject,password_hash,to_json(created_at) AS created_at FROM registrations ORDER BY id",
       )
     ).rows,
     organization,
@@ -201,41 +198,26 @@ const readPayload = async (client: PoolClient | Pool): Promise<BackupPayload> =>
   };
 };
 
-// Emit table rows in bounded groups. The authenticated archive remains a single JSON object.
-function* serializeBackup(payload: BackupPayload, maximum: number) {
-  let remaining = maximum;
-  let chunk = "{";
-  let separator = "";
-  for (const [key, value] of Object.entries(payload)) {
-    chunk += separator + JSON.stringify(key) + ":";
-    separator = ",";
-    if (!Array.isArray(value)) {
-      chunk += JSON.stringify(value);
-      continue;
-    }
-    chunk += "[";
-    for (const [index, row] of value.entries()) {
-      if (index) chunk += ",";
-      chunk += JSON.stringify(row);
-      if (chunk.length >= 64 * 1024) {
-        remaining -= Buffer.byteLength(chunk);
-        if (remaining < 0) throw new RangeError("backup_too_large");
-        yield chunk;
-        chunk = "";
-      }
-    }
-    chunk += "]";
+async function* validatedHistory(client: PoolClient, payload: BackupPayload) {
+  if (payload.auditEvents.length) throw new Error("invalid_backup");
+  const accounts = new Set(payload.accounts.map((row) => asUuid(asRecord(row).id)));
+  for await (const rows of auditPages(client, MAX_AUDIT_EVENTS)) {
+    validateHistory(rows, accounts);
+    yield rows;
   }
-  chunk += "}";
-  if (Buffer.byteLength(chunk) > remaining) throw new RangeError("backup_too_large");
-  yield chunk;
 }
 
-export const encryptBackup = async (
+async function encryptSnapshot(client: PoolClient, passphrase: string) {
+  const snapshot = await readSnapshot(client);
+  return encryptBackupSegments({ ...snapshot, auditEvents: [] }, passphrase, backupLimits, client);
+}
+
+export const encryptBackupSegments = async (
   payload: BackupPayload,
   passphrase: string,
   limits = backupLimits,
-): Promise<Buffer> => {
+  client?: PoolClient,
+): Promise<Buffer[]> => {
   await validateBackupPayload(payload, payload.schemaVersion);
   const salt = randomBytes(16);
   const nonce = randomBytes(12);
@@ -259,14 +241,20 @@ export const encryptBackup = async (
   cipher.setAAD(aad);
   const ciphertext: Buffer[] = [];
   let total = MAGIC.length + 4;
-  await pipeline(serializeBackup(payload, limits.plain), createGzip(), cipher, async (source) => {
-    for await (const chunk of source) {
-      const bytes = chunk as Buffer;
-      total += bytes.length;
-      if (total > limits.file) throw new RangeError("backup_too_large");
-      ciphertext.push(bytes);
-    }
-  });
+  const history = client ? validatedHistory(client, payload) : undefined;
+  await pipeline(
+    serializeBackup(payload, limits.plain, history),
+    createGzip(),
+    cipher,
+    async (source) => {
+      for await (const chunk of source) {
+        const bytes = chunk as Buffer;
+        total += bytes.length;
+        if (total > limits.file) throw new RangeError("backup_too_large");
+        ciphertext.push(bytes);
+      }
+    },
+  );
   const header: BackupHeader = {
     ...headerWithoutTag,
     tag: cipher.getAuthTag().toString("base64url"),
@@ -275,7 +263,7 @@ export const encryptBackup = async (
   const size = Buffer.allocUnsafe(4);
   size.writeUInt32BE(headerBytes.length);
   if (total + headerBytes.length > limits.file) throw new RangeError("backup_too_large");
-  return Buffer.concat([MAGIC, size, headerBytes, ...ciphertext]);
+  return [MAGIC, size, headerBytes, ...ciphertext];
 };
 
 export const decryptBackup = async (file: Buffer, passphrase: string): Promise<BackupPayload> => {
@@ -708,8 +696,12 @@ const validateBackupGraph = (
     }
   }
 
+  validateHistory(payload.auditEvents, accountIdSet);
+};
+
+function validateHistory(rows: unknown[], accountIdSet: ReadonlySet<string>) {
   const audits = asRows(
-    payload.auditEvents,
+    rows,
     ["action", "actor_account_id", "correlation_id", "created_at", "id", "result", "target_ids"],
     MAX_AUDIT_EVENTS,
   );
@@ -728,7 +720,7 @@ const validateBackupGraph = (
       throw new Error("invalid_backup");
     }
   }
-};
+}
 
 export const validateBackupPayload = async (
   payload: BackupPayload,
@@ -807,18 +799,17 @@ export class BackupService {
     session: AuthenticatedSession,
     currentPassword: string,
     passphrase: string,
-  ): Promise<Buffer> {
+  ): Promise<Buffer[]> {
     if (session.role.systemKey !== "superAdmin") throw new AuthorizationDeniedError();
     await new AuthService(this.pool).verifyCurrentPassword(session, currentPassword);
-    const payload = await withDatabaseTransaction(
+    const file = await withDatabaseTransaction(
       async (client) => {
         await assertActiveSession(client, session.account.id, session.sessionId);
-        return readPayload(client);
+        return encryptSnapshot(client, passphrase);
       },
       this.pool,
       { isolation: "repeatable read", readOnly: true },
     );
-    const file = await encryptBackup(payload, passphrase);
     await withDatabaseTransaction(
       (client) =>
         appendAuditEvent(client, {
@@ -853,7 +844,7 @@ export class BackupService {
     await withDatabaseTransaction(
       async (client) => {
         await assertActiveSession(client, session.account.id, session.sessionId);
-        const recovery = await encryptBackup(await readPayload(client), passphrase);
+        const recovery = await encryptSnapshot(client, passphrase);
         await writeFile(recoveryPath, recovery, { flag: "wx", mode: 0o600 });
         for (const table of [
           "oidc_flows",

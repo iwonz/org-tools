@@ -1,7 +1,7 @@
 import { RESTORE_MEDIA_TYPE } from "@/lib/modules/backup";
 import { BackupService } from "@/server/backup-service";
 import { authenticateRequest, json, withApi } from "@/server/http-api";
-import { readRestoreBody } from "@/server/modules/backup";
+import { backupStream, readRestoreBody } from "@/server/modules/backup";
 import { AuthorizationDeniedError } from "@/server/organization-authorization";
 import { exactRecord, readJson } from "@/server/request-security";
 
@@ -38,7 +38,7 @@ export const POST = (request: Request) =>
         input.currentPassword,
         input.passphrase,
       );
-      return new Response(new Uint8Array(file), {
+      return new Response(backupStream(file), {
         headers: {
           "Cache-Control": "no-store",
           "Content-Disposition": `attachment; filename="org-tools-${new Date().toISOString().slice(0, 10)}.org-tools-backup"`,

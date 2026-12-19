@@ -111,11 +111,18 @@ Unit-footer measurement. Hiding Staffing Slots filters rows and dependent attach
 bounds are calculated. The Tag selector virtualizes its visible catalog, while Select all and
 Deselect all remain one linear pass over the complete authorized catalog.
 
-Backup retains a detached graph in memory for validation, checks table limits and streams JSON
-in row groups through gzip and authenticated encryption. A single organization document and
-the resulting archive still need memory. Restore sends the encrypted file as binary, validates
-the detached graph before taking the exclusive maintenance lock and inserts up to 256 rows per
-statement. The lock covers creation of the validated recovery copy and the replacement transaction.
+Manual and pre-replacement Backup fetch up to 256 portable audit records per cursor read.
+Each batch is checked against the account directory and counted toward the one-million-row
+limit. The serializer visits nested organization arrays and writes at most 48 KiB of UTF-8 per
+chunk. It still encodes individual scalar values and table rows in memory. The manual
+repeatable-read transaction now stays open through compression and encryption.
+
+Both paths retain the organization, other validated tables and completed encrypted segments.
+The download and recovery writer reuse the segments. Restore still receives a binary file
+and holds the decoded candidate in memory. It validates the graph before acquiring the exclusive
+maintenance lock, then creates the recovery copy and inserts up to 256 rows per statement.
+The test with a 4 MiB photo collection checks the serializer chunk bound and the exact UTF-8
+byte limit. This bound applies to each write and does not cap total process memory.
 
 Performance browser coverage loads 20,000 Employees, 4,000 Units, and bounded Canvas content through
 the authenticated PostgreSQL runtime. Cold setup waits for the saved Editor tab and its deferred

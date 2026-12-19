@@ -171,6 +171,9 @@ test("@regression @authentication reviews password signup and manages OIDC witho
       headers: mutationHeaders(),
       data: { email: address, password },
     });
+  const browserContext = page.context();
+  const request = browserContext.request;
+  const admin = (await (await page.request.get("/api/session")).json()).account.id;
   try {
     expect((await register(email)).ok()).toBe(false);
     expect(await readAdmin(page)).toMatchObject({
@@ -268,6 +271,18 @@ test("@regression @authentication reviews password signup and manages OIDC witho
     const pending = await settings();
     expect(pending.requests).toHaveLength(1);
     expect(pending.requests[0]).not.toHaveProperty("password_hash");
+    const pendingBackup = await page.request.post("/api/backup", {
+      headers: mutationHeaders((await authenticateSuperAdministrator(page)).csrfToken),
+      data: {
+        action: "create",
+        currentPassword: testAdministrator.password,
+        passphrase: backupPassphrase,
+      },
+    });
+    expect(pendingBackup.status()).toBe(200);
+    const bytes = await pendingBackup.body();
+    expect(bytes.length).toBeGreaterThan(0);
+    expect(pendingBackup.headers()["content-type"]).toBe("application/vnd.org-tools.backup");
     expect((await readAdmin(page)).accounts.some((a) => a.email === email)).toBe(false);
     await page.reload();
     await openAdministration(page);
@@ -361,16 +376,29 @@ test("@regression @authentication reviews password signup and manages OIDC witho
         expect(history.events[0]?.actorAccountId).toBeTruthy();
       expect(JSON.stringify(history)).not.toContain(secret);
     }
+    await page.goto("/api/health/live");
+    const restoreSession = await authenticateSuperAdministrator(page);
+    const replay = await request.post(
+      "/api/backup",
+      restoreRequest(restoreSession.csrfToken, bytes),
+    );
+    expect(replay.ok(), await replay.text()).toBe(true);
+    expect((await request.get("/api/session")).status()).toBe(401);
+    await authenticateSuperAdministrator(page);
+    const recovered = await settings();
+    expect(recovered.requests.map((row: { id: string }) => row.id)).toEqual([
+      pending.requests[0].id,
+    ]);
+    expect(recovered.providers[0].enabled).toBe(false);
   } finally {
     await context.close();
     const current = await authenticateSuperAdministrator(page);
-    const admin = (await (await page.request.get("/api/session")).json()).account.id;
-    const browserContext = page.context();
-    const request = browserContext.request;
     await page.close();
     const restored = await request.post("/api/backup", restoreRequest(current.csrfToken, baseline));
     expect(restored.ok(), await restored.text()).toBe(true);
-    const reopened = await browserContext.newPage();
+  }
+  const reopened = await browserContext.newPage();
+  try {
     await authenticateSuperAdministrator(reopened);
     for (const action of ["backup.restore", "registration.reject"]) {
       const history = await request.get("/api/admin/audit", {
@@ -379,6 +407,7 @@ test("@regression @authentication reviews password signup and manages OIDC witho
       expect(history.ok()).toBe(true);
       expect(((await history.json()) as AuditPage).events[0]?.actorAccountId).toEqual(admin);
     }
+  } finally {
     await reopened.close();
   }
 });

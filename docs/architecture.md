@@ -286,6 +286,13 @@ limits. Restore leaves all providers disabled. JSON is validated, gzip compresse
 Restore validates a detached graph, takes an exclusive maintenance lock, writes an external
 encrypted recovery backup, replaces all portable data in one transaction, and revokes sessions.
 
+Both backup paths keep a forward-only PostgreSQL cursor in the source transaction. History
+is ordered by timestamp and ID and validated batch by batch against the same account directory.
+Manual creation uses repeatable read. Recovery runs under the exclusive lock. The serializer
+traverses the nested document incrementally. Only after validation, byte limits and authenticated
+encryption succeed does the server expose the final header and encrypted segments to the download
+stream or external recovery file. The version 1 file format is unchanged.
+
 The installation journal retains administrative actions in PostgreSQL independently of snapshots.
 A single statement records each portable administrative event and its local copy. Restore and
 operator recovery write directly to the journal. Its actor UUID has no account foreign key.
