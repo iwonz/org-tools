@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.3.3](https://github.com/iwonz/org-tools/compare/v3.3.2...v3.3.3) (2026-12-19)
+
+
+### Bug Fixes
+
+* **model:** index unit assignments and reuse sort comparators ([2e2d326](https://github.com/iwonz/org-tools/commit/2e2d3261087b6ad788ba7cb1c39fe1c6b188c9d4))
+
 ## [3.3.2](https://github.com/iwonz/org-tools/compare/v3.3.1...v3.3.2) (2026-12-19)
 
 
