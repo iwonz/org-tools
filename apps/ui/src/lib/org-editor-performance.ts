@@ -1,4 +1,6 @@
 export type OrgEditorPerformanceCounters = {
+  modelBuilds: number;
+  historySnapshots: number;
   canvasElementRenders: number;
   fontInvalidations: number;
   richTextLayoutComputations: number;
@@ -10,6 +12,8 @@ export type OrgEditorPerformanceCounters = {
 };
 
 const createCounters = (): OrgEditorPerformanceCounters => ({
+  modelBuilds: 0,
+  historySnapshots: 0,
   canvasElementRenders: 0,
   fontInvalidations: 0,
   richTextLayoutComputations: 0,

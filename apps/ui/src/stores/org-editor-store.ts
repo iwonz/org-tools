@@ -22,7 +22,6 @@ import type {
   ViewId,
 } from "@org-tools/types";
 import { makeAutoObservable, observableRef, observableShallow } from "mobx";
-
 import { createUuid } from "@/lib/employee-data";
 import {
   cloneEmployeeLiveFilterRule,
@@ -66,6 +65,7 @@ import {
   resolveOrgEditorCanvasElements,
   transformOrgEditorCanvasElements,
 } from "@/lib/org-editor-canvas";
+import { recordOrgEditorPerformance } from "@/lib/org-editor-performance";
 
 type SelectionMode = "add" | "replace" | "toggle";
 
@@ -847,6 +847,7 @@ export class OrgEditorStore {
   }
 
   createCommandSnapshot(): OrgEditorHistorySnapshot {
+    recordOrgEditorPerformance("historySnapshots");
     return {
       canvasElements: this.canvasElements.map(cloneOrgEditorCanvasElement),
       layoutMode: this.layoutMode,

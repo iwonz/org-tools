@@ -138,3 +138,11 @@ Static architecture and dead-source analysis run in every Fast validation. Regis
 run in CI, Full, and dependency-affected validation. Security response headers are constant
 configuration, and the UUID consolidation removes duplicate fallback logic without adding work to
 rendering, projection, persistence, or interaction paths.
+
+## Editor commit evidence
+
+The large synthetic workload measures Escape to request, Escape to complete response, request
+bytes, model builds and history captures. The first local structural run took 8,932 ms to send
+and 11,074 ms to finish with 4,264,732 bytes, one build and two captures. These elapsed times
+include automation and host scheduling. Compare the same mode and workload. The browser checks
+the exact write count and deterministic bounds even on shared runners. No document data is logged.

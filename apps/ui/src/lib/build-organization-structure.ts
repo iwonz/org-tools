@@ -13,12 +13,12 @@ import type {
   UnitMembership,
   UnitPath,
 } from "@org-tools/types";
-
 import { createUiOrgStructure, createUnitPath } from "@/lib/build-ui-org-structure";
 import type { AuthorizedTemplateValuesByEmployeeId } from "@/lib/custom-employee-fields";
 import { buildEmployeeUnitMembershipIndex } from "@/lib/employee-unit-contexts";
 import { resolveLiveUnitMemberships } from "@/lib/live-unit-filter";
 import { getEffectiveLiveEmployeePosition } from "@/lib/live-unit-position";
+import { recordOrgEditorPerformance } from "@/lib/org-editor-performance";
 import { createEmployeeSearchDocument } from "@/lib/search-index";
 
 import { createTagOrderIndex, orderByTagCatalog } from "@/lib/tag-order";
@@ -95,6 +95,7 @@ export const buildOrganizationStructureWithResolution = (
   customFieldDefinitions: readonly CustomEmployeeFieldDefinition[] = [],
   resolvedTemplateValuesByEmployeeId?: AuthorizedTemplateValuesByEmployeeId,
 ): OrganizationStructureBuildResult => {
+  recordOrgEditorPerformance("modelBuilds");
   const employeesById = new Map<EmployeeId, Employee>();
   const tagById = new Map(tagDefinitions.map((tag) => [tag.id, tag]));
   const tagOrderById = createTagOrderIndex(tagDefinitions.map((tag) => tag.id));

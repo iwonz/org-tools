@@ -4,8 +4,10 @@ import {
   authenticateSuperAdministrator,
   expectLocalRequestsOnly,
   openBlankState,
+  replaceStateFromFile,
   replaceWithSyntheticState,
   resetServerState,
+  syntheticStatePath,
   waitForAccountUi,
 } from "./helpers.js";
 
@@ -75,7 +77,7 @@ test("@core @regression @state writes organization and per-account UI automatica
 });
 
 test("@regression @state saves targeted edits and rejects stale revisions", async ({ page }) => {
-  await replaceWithSyntheticState(page);
+  await replaceStateFromFile(page, syntheticStatePath, false);
   const read = async () =>
     (await (await page.request.get("/api/session")).json()) as SessionBootstrap;
   const before = await read();

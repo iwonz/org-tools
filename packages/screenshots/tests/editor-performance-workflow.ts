@@ -459,7 +459,33 @@ async function measureLargeEditor(page: Page): Promise<void> {
       .poll(() => richTextEditor.evaluate((element) => element.textContent?.length))
       .toBe(60_000 + inputSample.length * measurementCount);
     expect(writes.filter((write) => write.kind === "organization")).toEqual([]);
-    const timingMetrics: PerformanceTimingMetrics = {
+    await resetPerformanceDiagnostics(page);
+    const isCommand = (request: Request) =>
+      request.method() === "POST" && request.url().endsWith("/api/commands");
+    const sent = page.waitForRequest(isCommand).then((request) => ({
+      time: performance.now(),
+      bytes: request.postDataBuffer()?.length ?? 0,
+    }));
+    const acknowledged = page.waitForResponse((response) => isCommand(response.request()));
+    const start = performance.now();
+    await richTextEditor.press("Escape");
+    const request = await sent;
+    const response = await acknowledged;
+    expect(response.ok()).toBe(true);
+    await response.finished();
+    const elapsed = Math.round(performance.now() - start);
+    await expect(page.locator('main[data-state-pending="false"]')).toBeVisible();
+    expect(writes.filter((write) => write.kind === "organization")).toHaveLength(1);
+    const counters = await readPerformanceDiagnostics(page);
+    const commit = {
+      prepareMs: Math.round(request.time - start),
+      elapsedMs: elapsed,
+      bytes: request.bytes,
+      modelBuilds: counters.modelBuilds,
+      historySnapshots: counters.historySnapshots,
+    };
+    const timingMetrics: PerformanceTimingMetrics & { commit: typeof commit } = {
+      commit,
       inputMaximumMs: Math.max(...inputMaximumSamples),
       inputMedianP95Ms: median(inputP95Samples),
       inputP95Samples,
@@ -475,14 +501,11 @@ async function measureLargeEditor(page: Page): Promise<void> {
         `${JSON.stringify(timingMetrics, null, 2)}\n`,
       );
     }
+    expect(commit.bytes).toBeGreaterThan(0);
+    expect(commit.bytes).toBeLessThan(5 * 1024 * 1024);
+    expect(commit.modelBuilds).toBeLessThanOrEqual(2);
+    expect(commit.historySnapshots).toBeLessThanOrEqual(2);
     expect(evaluateTimingPolicy(timingMetrics)).toEqual([]);
-    const textCommitResponsePromise = page.waitForResponse(
-      (response) =>
-        response.request().method() === "POST" && response.url().endsWith("/api/commands"),
-    );
-    await richTextEditor.press("Escape");
-    await expect.poll(() => writes.filter((write) => write.kind === "organization").length).toBe(1);
-    expect((await textCommitResponsePromise).ok()).toBe(true);
     await assertLocalRequests();
   } finally {
     page.off("request", onRequest);
