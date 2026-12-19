@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.2.0](https://github.com/iwonz/org-tools/compare/v3.1.1...v3.2.0) (2026-12-19)
+
+
+### Features
+
+* **auth:** add local QR enrollment and single-use recovery codes ([d5301d7](https://github.com/iwonz/org-tools/commit/d5301d74baf6eb9d3a559c7406eeb58f9bbc6a3c))
+
 ## [3.1.1](https://github.com/iwonz/org-tools/compare/v3.1.0...v3.1.1) (2026-12-19)
 
 

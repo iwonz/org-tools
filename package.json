@@ -1,6 +1,6 @@
 {
   "name": "org-tools",
-  "version": "3.1.1",
+  "version": "3.2.0",
   "description": "A private organization editor with PostgreSQL persistence and role-based access control.",
   "type": "module",
   "private": true,
