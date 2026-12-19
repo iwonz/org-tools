@@ -1,4 +1,5 @@
 "use client";
+import { QRCodeSVG } from "qrcode.react";
 import { useEffect, useState } from "react";
 import { HiOutlineShieldCheck } from "react-icons/hi2";
 import { requestJson } from "@/components/auth-context";
@@ -7,12 +8,20 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { type UiTextKey, useUiText } from "@/i18n/use-ui-text";
 
-type Factor = { enrolled: boolean; required: boolean; pending: boolean };
+function setupUri(label: string, key: string) {
+  const issuer = encodeURIComponent("Org Tools");
+  const account = encodeURIComponent(label + "@" + window.location.hostname.replaceAll(":", "-"));
+  return `otpauth://totp/${issuer}:${account}?secret=${key}&issuer=${issuer}&period=30&digits=6`;
+}
+
+type Factor = { hasCodes: boolean; enrolled: boolean; required: boolean; pending: boolean };
 type MethodState = { factor: Factor; csrfToken: string };
 const labels = {
   start: "Set up authenticator",
   confirm: "Confirm authenticator",
   verify: "Sign in",
+  recover: "Sign in",
+  generate: "Generate new recovery codes",
   enable: "Require codes for all Super Administrators",
   disable: "Stop requiring codes",
   remove: "Remove authenticator",
@@ -25,6 +34,8 @@ export function FactorSettings({ challenge = false }: { challenge?: boolean }) {
   const [state, setState] = useState<MethodState | null>(null);
   const [selected, select] = useState<Action | null>(null);
   const [key, setKey] = useState("");
+  const [label, setLabel] = useState("");
+  const [codes, setCodes] = useState<string[]>([]);
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
@@ -52,9 +63,12 @@ export function FactorSettings({ challenge = false }: { challenge?: boolean }) {
     : !state?.factor.enrolled
       ? "start"
       : challenge
-        ? "verify"
+        ? selected === "recover"
+          ? "recover"
+          : "verify"
         : selected;
-  const needsPassword = action !== "verify" && action !== "confirm";
+  const recovery = action === "recover";
+  const needsPassword = !recovery && action !== "verify" && action !== "confirm";
   const send = async (next: Action) => {
     if (!state || busy) return;
     setBusy(true);
@@ -69,15 +83,22 @@ export function FactorSettings({ challenge = false }: { challenge?: boolean }) {
           password: next === "cancel" ? "" : password,
           code: next === "cancel" ? "" : code,
         }),
-      })) as Factor & { key?: string };
-      if (challenge && next !== "start") {
+      })) as Factor & { key?: string; label?: string; recoveryCodes?: string[] };
+      if (result.recoveryCodes) setCodes(result.recoveryCodes);
+      if (challenge && next !== "start" && !result.recoveryCodes) {
         window.location.replace("/");
         return;
       }
       setState({
         ...state,
-        factor: { pending: challenge, enrolled: result.enrolled, required: result.required },
+        factor: {
+          hasCodes: result.hasCodes,
+          pending: challenge,
+          enrolled: result.enrolled,
+          required: result.required,
+        },
       });
+      setLabel(result.label ?? "");
       setKey(result.key ?? "");
       select(null);
       setSaved(next !== "start" && next !== "cancel");
@@ -99,6 +120,30 @@ export function FactorSettings({ challenge = false }: { challenge?: boolean }) {
       setBusy(false);
     }
   };
+  if (codes.length)
+    return (
+      <section className="grid gap-4 text-sm" data-demo-id="recovery-list">
+        <h2 className="font-semibold">{t("Recovery codes")}</h2>
+        <p>
+          {t("Save these codes somewhere safe. Each works once. You will not see this list again.")}
+        </p>
+        <pre
+          dir="ltr"
+          className="select-all overflow-x-auto rounded-lg bg-muted p-3 font-mono text-xs leading-6"
+        >
+          {codes.join("\n")}
+        </pre>
+        <Button
+          type="button"
+          onClick={() => {
+            setCodes([]);
+            if (challenge) window.location.replace("/");
+          }}
+        >
+          {t("I saved my codes")}
+        </Button>
+      </section>
+    );
   return (
     <form
       className="grid gap-4 text-sm"
@@ -132,12 +177,22 @@ export function FactorSettings({ challenge = false }: { challenge?: boolean }) {
             </>
           )}
           {key && (
-            <div className="grid gap-2">
+            <div className="grid gap-3">
               <p>
                 {t(
-                  "Enter this setup key in your authenticator app, then type its six-digit code within five minutes.",
+                  "Scan the QR code or enter the key manually. Confirm the six-digit code within five minutes.",
                 )}
               </p>
+              <QRCodeSVG
+                value={setupUri(label, key)}
+                role="img"
+                title={t("Set up authenticator")}
+                size={200}
+                marginSize={4}
+                level="M"
+                className="mx-auto max-w-full rounded-lg"
+              />
+
               <code
                 className="select-all break-all rounded-md bg-muted px-3 py-2 text-center font-mono"
                 dir="ltr"
@@ -148,6 +203,9 @@ export function FactorSettings({ challenge = false }: { challenge?: boolean }) {
           )}
           {action ? (
             <>
+              {action === "generate" && state.factor.hasCodes && (
+                <p>{t("All previous recovery codes will stop working.")}</p>
+              )}
               {needsPassword && (
                 <div className="grid gap-2">
                   <Label htmlFor="factor-password">{t("Current password")}</Label>
@@ -164,14 +222,17 @@ export function FactorSettings({ challenge = false }: { challenge?: boolean }) {
               )}
               {action !== "start" && (
                 <div className="grid gap-2">
-                  <Label htmlFor="factor-code">{t("Authenticator code")}</Label>
+                  <Label htmlFor="factor-code">
+                    {t(recovery ? "Recovery code" : "Authenticator code")}
+                  </Label>
                   <Input
                     id="factor-code"
                     dir="ltr"
-                    inputMode="numeric"
+                    type={recovery ? "password" : "text"}
+                    inputMode={recovery ? "text" : "numeric"}
                     autoComplete="one-time-code"
-                    pattern="[0-9]{6}"
-                    maxLength={6}
+                    pattern={recovery ? undefined : "[0-9]{6}"}
+                    maxLength={recovery ? 64 : 6}
                     value={code}
                     required
                     onChange={(event) => setCode(event.target.value)}
@@ -181,24 +242,39 @@ export function FactorSettings({ challenge = false }: { challenge?: boolean }) {
               <Button className="h-auto whitespace-normal" disabled={busy} type="submit">
                 {t(labels[action])}
               </Button>
-            </>
-          ) : (
-            (state.factor.required ? (["disable"] as const) : (["enable", "remove"] as const)).map(
-              (item) => (
+              {challenge && state.factor.hasCodes && (
                 <Button
                   type="button"
-                  className="h-auto whitespace-normal"
                   variant="secondary"
-                  key={item}
+                  disabled={busy}
                   onClick={() => {
-                    select(item);
-                    setSaved(false);
+                    setCode("");
+                    setError(null);
+                    select(recovery ? null : "recover");
                   }}
                 >
-                  {t(labels[item])}
+                  {t(recovery ? "Use the authenticator app" : "Use a recovery code")}
                 </Button>
-              ),
-            )
+              )}
+            </>
+          ) : (
+            (state.factor.required
+              ? (["disable", "generate"] as const)
+              : (["enable", "generate", "remove"] as const)
+            ).map((item) => (
+              <Button
+                type="button"
+                className="h-auto whitespace-normal"
+                variant="secondary"
+                key={item}
+                onClick={() => {
+                  select(item);
+                  setSaved(false);
+                }}
+              >
+                {t(labels[item])}
+              </Button>
+            ))
           )}
           {(challenge || key || selected) && (
             <Button

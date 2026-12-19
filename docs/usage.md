@@ -30,16 +30,21 @@ Administrator it also opens Administration.
 ### Two-step verification
 
 1. As a Super Administrator open **Account menu → Sign-in methods → Two-step verification**.
-   Confirm your current password. In your authenticator choose manual setup with a time-based
-   key. Enter the displayed key and confirm a six-digit code within five minutes. Keep the key
-   private. Registering a device leaves the installation policy unchanged.
+   Confirm your current password. Scan the QR code in your authenticator or enter the
+   time-based key manually. Confirm a six-digit code within five minutes. Store the eight
+   recovery codes offline in a safe place before closing the list. They are shown only once.
+   Registering a device leaves the installation policy unchanged.
 2. To require a code after password or OIDC sign-in choose **Require codes for all Super
    Administrators**. Enter your password and a fresh code. Wait for the next code if you have
    just used one. This signs out all other administrator sessions. Other administrators will
    need their current local password to register on their next sign-in. Employees are unaffected.
 3. To turn off the requirement choose **Stop requiring codes**, then confirm your password
    and a fresh code. With enforcement off, you can remove your own authenticator.
-4. If a device is lost, use `just reset-super-admin-password` in a trusted terminal. Local
+4. If your device is unavailable, choose **Use a recovery code** after primary sign-in.
+   Each code works once. Keep the unused codes private. To replace the entire list or add
+   codes for an existing authenticator, choose **Generate new recovery codes** and confirm
+   with the current password and a fresh authenticator code. This invalidates the old list.
+5. For a permanently lost device, use `just reset-super-admin-password` in a trusted terminal. Local
    recovery also removes that account's factor. Sign in with the temporary password, enroll again
    if required and change the temporary password. A normal password reset preserves the factor.
 

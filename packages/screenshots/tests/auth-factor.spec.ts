@@ -43,7 +43,7 @@ test("@regression @authentication enrolls an administrator before requiring a se
   page,
   browser,
 }) => {
-  test.setTimeout(180000);
+  test.setTimeout(240000);
   await authenticateSuperAdministrator(page);
   await page.goto("/");
   await page.locator('[data-demo-id="account-menu"]').click();
@@ -54,10 +54,29 @@ test("@regression @authentication enrolls an administrator before requiring a se
   await expect(policy).toHaveCount(0);
   await panel.locator("#factor-password").fill(testAdministrator.password);
   await panel.getByRole("button", { name: "Set up authenticator" }).click();
+  await expect(panel.locator('svg[role="img"]')).toBeVisible();
   const nextCode = testAuthenticator(await panel.locator("code").innerText());
   await panel.locator("#factor-code").fill(await nextCode());
   await panel.getByRole("button", { name: "Confirm authenticator" }).click();
+  const codes = page.locator('[data-demo-id="recovery-list"] pre');
+  const readCodes = async () => {
+    await expect(codes).toBeVisible();
+    const values = (await codes.innerText()).split("\n");
+    expect(new Set(values).size).toBe(8);
+    await page.getByRole("button", { name: "I saved my codes" }).click();
+    await expect(codes).toHaveCount(0);
+    const [first, second] = values;
+    if (!first || !second) throw new Error("Missing recovery codes");
+    return [first, second] as const;
+  };
+  const initial = await readCodes();
   await expect(panel.getByText("Authenticator connected")).toBeVisible();
+  const generate = panel.getByRole("button", { name: "Generate new recovery codes" });
+  await generate.click();
+  await panel.locator("#factor-password").fill(testAdministrator.password);
+  await panel.locator("#factor-code").fill(await nextCode());
+  await generate.click();
+  const current = await readCodes();
   await policy.click();
   await panel.locator("#factor-password").fill(testAdministrator.password);
   await panel.locator("#factor-code").fill(await nextCode());
@@ -79,6 +98,34 @@ test("@regression @authentication enrolls an administrator before requiring a se
     await login.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(login.locator('[data-demo-id="account-menu"]')).toBeVisible({ timeout: 30000 });
     await login.close();
+    for (const replay of [false, true]) {
+      const session = await browser.newContext({ baseURL: configuredOrigin(), locale: "en-US" });
+      try {
+        const tab = await session.newPage();
+        await tab.goto("/");
+        await tab.locator("#account-email").fill(testAdministrator.email);
+        await tab.locator("#account-password").fill(testAdministrator.password);
+        await tab.getByRole("button", { name: "Sign in", exact: true }).click();
+        await tab.getByRole("button", { name: "Use a recovery code" }).click();
+        const submitCode = async (value: string) => {
+          await tab.locator("#factor-code").fill(value);
+          const response = tab.waitForResponse(
+            (r) => r.url().endsWith("/api/auth/methods") && r.request().method() === "POST",
+          );
+          await tab.getByRole("button", { name: "Sign in", exact: true }).click();
+          return (await response).ok();
+        };
+        expect(await submitCode(replay ? current[0] : initial[0])).toBe(false);
+        await expect(
+          tab.locator('[data-demo-id="factor-settings"]').getByRole("alert"),
+        ).toBeVisible();
+        expect((await tab.request.get("/api/session")).status()).toBe(401);
+        expect(await submitCode(replay ? current[1] : current[0])).toBe(true);
+        await expect(tab.locator('[data-demo-id="account-menu"]')).toBeVisible({ timeout: 30000 });
+      } finally {
+        await session.close();
+      }
+    }
   } finally {
     await fresh.close();
     const { csrfToken } = await authenticateSuperAdministrator(page);

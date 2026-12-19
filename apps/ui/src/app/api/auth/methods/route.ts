@@ -46,7 +46,7 @@ export const POST = (request: Request) =>
       const result = await new AuthService().changeFactor(session, parseFactorCommand(value));
       if (result.issued)
         return json(
-          { ok: true },
+          { ok: true, recoveryCodes: result.value.recoveryCodes },
           { headers: { "Set-Cookie": sessionCookie(result.issued.sessionToken) } },
         );
       if (result.cancelled)

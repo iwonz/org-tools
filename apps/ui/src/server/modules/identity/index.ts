@@ -1,12 +1,15 @@
 import type { Pool, PoolClient } from "pg";
 import { verifyPassword } from "@/server/auth-crypto";
 import { exactRecord } from "@/server/request-security";
+import { consumeRecoveryCode, replaceRecoveryCodes } from "./recovery";
 import { createFactor, verifyFactor } from "./totp";
 
 export type FactorCommand = {
   action:
     | "factor.start"
     | "factor.confirm"
+    | "factor.recover"
+    | "factor.generate"
     | "factor.verify"
     | "factor.enable"
     | "factor.disable"
@@ -22,12 +25,14 @@ export function parseFactorCommand(value: unknown): FactorCommand {
     typeof password !== "string" ||
     password.length > 256 ||
     typeof code !== "string" ||
-    code.length > 6
+    code.length > (action === "factor.recover" ? 64 : 6)
   )
     throw new SyntaxError();
   switch (action) {
     case "factor.start":
     case "factor.confirm":
+    case "factor.recover":
+    case "factor.generate":
     case "factor.verify":
     case "factor.enable":
     case "factor.disable":
@@ -40,11 +45,17 @@ export function parseFactorCommand(value: unknown): FactorCommand {
 }
 
 export async function readFactor(database: Pool | PoolClient, accountId: string) {
-  const { rows } = await database.query<{ required: boolean; enrolled: boolean }>(
+  const { rows } = await database.query<{
+    required: boolean;
+    enrolled: boolean;
+    hasCodes: boolean;
+  }>(
     `
     SELECT require_factor AS required, EXISTS(
       SELECT 1 FROM administrator_factors WHERE account_id=$1 AND last_counter IS NOT NULL
-    ) AS enrolled FROM administrator_policy WHERE singleton`,
+    ) AS enrolled, EXISTS (
+      SELECT 1 FROM administrator_recovery_codes WHERE account_id=$1
+    ) AS "hasCodes" FROM administrator_policy WHERE singleton`,
     [accountId],
   );
   if (!rows[0]) throw new Error("Missing administrator policy");
@@ -72,9 +83,13 @@ export async function applyFactor(
   actor: Actor,
   command: FactorCommand,
   required: boolean,
-) {
+): Promise<{ key?: string; label?: string; recoveryCodes?: string[] } | null> {
   const { action, code, password } = command;
   const { id, sessionId, pending } = actor;
+  if (action === "factor.recover") {
+    if (!pending || !required) return null;
+    return (await consumeRecoveryCode(client, id, code)) ? {} : null;
+  }
   if (action === "factor.cancel") {
     await client.query(
       "DELETE FROM administrator_factors WHERE account_id=$1 AND enrollment_session=$2",
@@ -104,7 +119,7 @@ export async function applyFactor(
       WHERE administrator_factors.last_counter IS NULL`,
       [id, next.sealed, sessionId],
     );
-    return result.rowCount ? { key: next.key } : null;
+    return result.rowCount ? { key: next.key, label: id.slice(0, 8) } : null;
   }
   const { rows } = await client.query<{
     sealed_key: string;
@@ -148,5 +163,7 @@ export async function applyFactor(
     enrollment_session=NULL,expires_at=NULL WHERE account_id=$1`,
     [id, counter],
   );
+  if (action === "factor.confirm" || action === "factor.generate")
+    return { recoveryCodes: await replaceRecoveryCodes(client, id) };
   return {};
 }

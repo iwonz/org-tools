@@ -135,6 +135,13 @@ update and revokes other administrator sessions. Failed attempts record action a
 New password choices are compared to a small local list of common passwords. The list is
 independent of Argon2 verification and rehashing.
 
+The browser renders a local provisioning QR code from the same key used for manual setup.
+Confirmation or reauthenticated replacement generates eight 128-bit random recovery codes.
+PostgreSQL stores only account-bound SHA-256 digests under a cascading factor foreign key.
+During a pending sign-in the transaction deletes one matching digest, records the event and
+rotates the session. A rollback restores the code. Policy changes and list replacement still
+require an authenticator code. Removing the factor also removes the recovery set.
+
 Provider secrets and factor seeds use AES-256-GCM with random nonces and HKDF-derived keys
 bound to their purpose and owner. The migration transaction verifies existing ciphertext and
 rewraps values encrypted with a previous key. The previous key is only supplied to the migrator.

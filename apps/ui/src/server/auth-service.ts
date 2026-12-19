@@ -501,7 +501,7 @@ export class AuthService {
       if (!result)
         return { error: limited ? ("rate_limited" as const) : ("invalid_credentials" as const) };
       const complete =
-        pending && (command.action === "factor.verify" || command.action === "factor.confirm");
+        pending && ["factor.verify", "factor.confirm", "factor.recover"].includes(command.action);
       if (pending && (complete || cancel))
         await client.query("UPDATE sessions SET revoked_at=clock_timestamp() WHERE id=$1", [
           sessionId,

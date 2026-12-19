@@ -20,7 +20,9 @@ The browser receives preset names and local logos. Only the owner sees their con
 The profile API omits provider subjects, client IDs, configuration and provider secrets. Encrypted Backup retains
 identity links and excludes provider credentials and transient login state.
 
-The authenticator setup key is shown locally only during enrollment. Existing keys are never
+The authenticator setup key and QR code are shown locally only during enrollment.
+The QR renderer makes no network requests. Plaintext recovery codes appear only in the
+issuance response and its one-time display. Backups and audit exclude codes and digests. Existing keys are never
 returned. Authenticator seeds stay encrypted in the installation database. Audit omits the keys,
 codes and passwords. No remote service checks passwords or generates codes. Backups omit the
 seeds and the administrator factor policy. Restore retains the destination requirement, removes

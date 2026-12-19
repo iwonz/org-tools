@@ -31,6 +31,8 @@ const actions = new Map<string, UiTextKey>([
   ["auth.logout", "Log out"],
   ["auth.factor.challenge", "Two-step verification"],
   ["auth.factor.verify", "Authenticator code"],
+  ["auth.factor.recover", "Use a recovery code"],
+  ["auth.factor.generate", "Generate new recovery codes"],
   ["auth.factor.start", "Set up authenticator"],
   ["auth.factor.confirm", "Confirm authenticator"],
   ["auth.factor.cancel", "Cancel two-step verification"],
