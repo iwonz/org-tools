@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.3.1](https://github.com/iwonz/org-tools/compare/v3.3.0...v3.3.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* **backup:** bound audit reads and avoid redundant archive copies ([b80b45c](https://github.com/iwonz/org-tools/commit/b80b45c205027468325a556428fcf3bc0e215c39))
+
 ## [3.3.0](https://github.com/iwonz/org-tools/compare/v3.2.1...v3.3.0) (2026-12-19)
 
 
