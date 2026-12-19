@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.3.2](https://github.com/iwonz/org-tools/compare/v3.3.1...v3.3.2) (2026-12-19)
+
+
+### Bug Fixes
+
+* **performance:** measure editor commits and enforce structural budgets ([0144558](https://github.com/iwonz/org-tools/commit/0144558572fc65dac8fc534d63d6072f2a70afcf))
+
 ## [3.3.1](https://github.com/iwonz/org-tools/compare/v3.3.0...v3.3.1) (2026-12-19)
 
 
