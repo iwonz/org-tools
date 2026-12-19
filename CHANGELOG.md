@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.3.4](https://github.com/iwonz/org-tools/compare/v3.3.3...v3.3.4) (2026-12-19)
+
+
+### Bug Fixes
+
+* **editor:** preserve directory indexes across visual changes ([66e9313](https://github.com/iwonz/org-tools/commit/66e9313149ce9960d619175aa98c7435e78efa4b))
+
 ## [3.3.3](https://github.com/iwonz/org-tools/compare/v3.3.2...v3.3.3) (2026-12-19)
 
 
