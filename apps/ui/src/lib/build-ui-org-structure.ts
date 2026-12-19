@@ -32,11 +32,9 @@ export const createUnitPath = (
   return { fullName: names.join(UI_UNIT_PATH_SEPARATOR), ids, names };
 };
 
+const compareLabels = new Intl.Collator("en", { numeric: true, sensitivity: "base" }).compare;
 const compareEmployeesByName = (firstEmployee: Employee, secondEmployee: Employee) =>
-  firstEmployee.fullName.localeCompare(secondEmployee.fullName, "en", {
-    numeric: true,
-    sensitivity: "base",
-  });
+  compareLabels(firstEmployee.fullName, secondEmployee.fullName);
 
 export const createUiOrgStructure = ({
   allEmployees,
@@ -188,7 +186,7 @@ export const createUiOrgStructure = ({
             : Number.MAX_SAFE_INTEGER;
         return (
           firstRank - secondRank ||
-          first.label.localeCompare(second.label, "en", { numeric: true, sensitivity: "base" }) ||
+          compareLabels(first.label, second.label) ||
           compareEmployeesByName(first.employee, second.employee)
         );
       }),
@@ -204,10 +202,7 @@ export const createUiOrgStructure = ({
         second.source.kind === "tag"
           ? (tagOrderById.get(second.source.tagId) ?? Number.MAX_SAFE_INTEGER - 1)
           : Number.MAX_SAFE_INTEGER;
-      return (
-        firstRank - secondRank ||
-        first.label.localeCompare(second.label, "en", { numeric: true, sensitivity: "base" })
-      );
+      return firstRank - secondRank || compareLabels(first.label, second.label);
     })
     .map((group) => ({
       ...group,
@@ -242,12 +237,7 @@ export const createUiOrgStructure = ({
               values.add(value);
             }
           }
-          return [
-            definition.id,
-            [...values].sort((a, b) =>
-              a.localeCompare(b, "en", { numeric: true, sensitivity: "base" }),
-            ),
-          ];
+          return [definition.id, [...values].sort(compareLabels)];
         }),
       ),
       employeesByName: [...allEmployees].sort(compareEmployeesByName),

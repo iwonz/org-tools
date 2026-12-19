@@ -146,3 +146,10 @@ bytes, model builds and history captures. The first local structural run took 8,
 and 11,074 ms to finish with 4,264,732 bytes, one build and two captures. These elapsed times
 include automation and host scheduling. Compare the same mode and workload. The browser checks
 the exact write count and deterministic bounds even on shared runners. No document data is logged.
+
+## Directory construction
+
+The model reuses numeric English collation for labels, names and field options. Position
+labels keep their original base-sensitive ordering. Each manual Unit indexes positions once
+and preserves its first assignment, including an explicit null. The wide-team test counts
+position reads independently of processor speed.

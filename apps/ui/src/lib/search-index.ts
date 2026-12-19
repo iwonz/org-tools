@@ -92,6 +92,7 @@ export const createUnitSearchDocument = (unit: Unit): UnitSearchDocument => ({
   unitId: unit.id,
 });
 
+const comparePositions = new Intl.Collator("en", { sensitivity: "base" }).compare;
 export const getPositionOptionsFromSearchDocuments = (
   employeeSearchDocuments: EmployeeSearchDocument[],
 ) => {
@@ -103,7 +104,5 @@ export const getPositionOptionsFromSearchDocuments = (
     }
   }
 
-  return [...positions].sort((firstPosition, secondPosition) =>
-    firstPosition.localeCompare(secondPosition, "en", { sensitivity: "base" }),
-  );
+  return [...positions].sort(comparePositions);
 };

@@ -68,19 +68,19 @@ const compareUnits = (firstUnit: OrgEditorUnit, secondUnit: OrgEditorUnit) => {
 };
 
 export const createUnitMemberships = (state: OrgEditorState): UnitMembership[] =>
-  state.units.flatMap((unit) =>
-    unit.liveFilter !== null
-      ? []
-      : [...new Set(unit.employeeIds)].map((employeeId) => ({
-          employeeId,
-          isBoss: unit.bossEmployeeId === employeeId,
-          position:
-            unit.employeePositions.find(
-              (employeePosition) => employeePosition.employeeId === employeeId,
-            )?.position ?? null,
-          unitId: unit.id,
-        })),
-  );
+  state.units.flatMap((unit) => {
+    if (unit.liveFilter !== null) return [];
+    const positions = new Map<EmployeeId, string | null>();
+    for (const { employeeId, position } of unit.employeePositions) {
+      if (!positions.has(employeeId)) positions.set(employeeId, position);
+    }
+    return [...new Set(unit.employeeIds)].map((employeeId) => ({
+      employeeId,
+      isBoss: unit.bossEmployeeId === employeeId,
+      position: positions.get(employeeId) ?? null,
+      unitId: unit.id,
+    }));
+  });
 
 export type OrganizationStructureBuildResult = {
   liveEmployeeIdsByUnitId: Map<UnitId, EmployeeId[]>;
