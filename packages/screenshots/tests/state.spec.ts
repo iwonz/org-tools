@@ -1,4 +1,4 @@
-import type { OrgToolsState } from "@org-tools/types";
+import type { AuditPage, OrgToolsState, SessionBootstrap } from "@org-tools/types";
 import { expect, test } from "./browser-test.js";
 import {
   authenticateSuperAdministrator,
@@ -72,6 +72,84 @@ test("@core @regression @state writes organization and per-account UI automatica
     "aria-selected",
     "true",
   );
+});
+
+test("@regression @state saves targeted edits and rejects stale revisions", async ({ page }) => {
+  await replaceWithSyntheticState(page);
+  const read = async () =>
+    (await (await page.request.get("/api/session")).json()) as SessionBootstrap;
+  const before = await read();
+  const headers = mutationHeaders(before.csrfToken);
+  const post = (data: unknown) => page.request.post("/api/commands", { headers, data });
+  const view = before.projection.views[0],
+    unit = view?.structure.units[0],
+    tag = before.projection.tags[0];
+  if (!view || !unit || !tag) throw new Error();
+  const updatedAt = new Date().toISOString();
+  const move = {
+    viewIndex: 0,
+    viewId: view.id,
+    unitIndex: 0,
+    unitId: unit.id,
+    x: unit.x + 10,
+    y: unit.y - 3,
+    updatedAt,
+    viewUpdatedAt: updatedAt,
+  };
+  const command = {
+    type: "organization.move",
+    move,
+    expectedOrganizationRevision: before.organizationRevision,
+    expectedSecurityRevision: before.securityRevision,
+  };
+  expect(
+    (await post({ ...command, expectedSecurityRevision: before.securityRevision + 1 })).status(),
+  ).toBe(409);
+  expect((await post({ ...command, move: { ...move, unitId: view.id } })).status()).toBe(400);
+  const moved = await post(command);
+  expect(moved.ok(), await moved.text()).toBe(true);
+  expect(await moved.json()).toEqual({
+    move,
+    organizationRevision: before.organizationRevision + 1,
+    securityRevision: before.securityRevision,
+  });
+  expect((await post(command)).status()).toBe(409);
+  const edit = { collection: "tags", index: 0, row: { ...tag, label: "Revised label" } };
+  const update = {
+    type: "organization.edit",
+    edit,
+    expectedOrganizationRevision: before.organizationRevision + 1,
+    expectedSecurityRevision: before.securityRevision,
+  };
+  const saved = await post(update);
+  expect(saved.ok(), await saved.text()).toBe(true);
+  const result = await saved.json();
+  expect(result.edit).toEqual(edit);
+  expect(result).not.toHaveProperty("projection");
+  expect((await post(update)).status()).toBe(409);
+  const after = await read();
+  expect(after.organizationRevision).toBe(before.organizationRevision + 2);
+  expect(after.projection.views[0]?.structure.units[0]).toEqual({
+    ...unit,
+    x: move.x,
+    y: move.y,
+    updatedAt,
+  });
+  expect(after.projection.views[0]?.updatedAt).toBe(updatedAt);
+  expect(after.projection.tags[0]).toEqual(edit.row);
+  expect(after.projection.employees).toEqual(before.projection.employees);
+  for (const [action, target] of [
+    ["unit.update", unit.id],
+    ["tag.update", tag.id],
+  ] as const) {
+    const audit = await page.request.get("/api/admin/audit", {
+      params: { action, result: "succeeded" },
+    });
+    expect(((await audit.json()) as AuditPage).events[0]).toMatchObject({
+      actorAccountId: before.account.id,
+      targetIds: [target],
+    });
+  }
 });
 
 test("@regression @state synchronizes organization and UI between authenticated tabs", async ({

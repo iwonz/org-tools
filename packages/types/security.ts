@@ -349,6 +349,44 @@ export type OrganizationCommand<Document = OrganizationDocument> = {
   type: "organization.patch" | "organization.replace";
 };
 
+export type EditCollection = "employees" | "tags" | "employeeFieldDefinitions" | "views";
+
+export type RecordEdit<Row = OrganizationDocument[EditCollection][number]> = {
+  collection: EditCollection;
+  index: number;
+  row: Row;
+  retainAvatar?: true;
+};
+
+export type UnitMove = {
+  viewIndex: number;
+  viewId: ViewId;
+  unitIndex: number;
+  unitId: UnitId;
+  x: number;
+  y: number;
+  updatedAt: string;
+  viewUpdatedAt: string;
+};
+
+export type TargetedCommand<Row = OrganizationDocument[EditCollection][number]> = Pick<
+  OrganizationCommand,
+  "expectedOrganizationRevision" | "expectedSecurityRevision"
+> &
+  (
+    | { type: "organization.edit"; edit: RecordEdit<Row> }
+    | { type: "organization.move"; move: UnitMove }
+  );
+
+export type TargetedResult = Pick<SessionBootstrap, "organizationRevision" | "securityRevision"> &
+  (
+    | { move: UnitMove }
+    | {
+        access: EffectiveAccess;
+        edit: RecordEdit<AuthorizedOrganizationProjection[EditCollection][number]>;
+      }
+  );
+
 export type UiWriteResult = { eventId: string; ui: AccountUiState };
 export type OutputCommand = { type: "image.request" | "download.request" };
 export type OutputResult = { allowed: true };

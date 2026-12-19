@@ -1,5 +1,12 @@
-import type { CommandResult, OutputResult } from "@org-tools/types";
-import { omitUnchangedAvatars, restoreRetainedAvatars } from "@/lib/modules/state";
+import { isDeepStrictEqual } from "node:util";
+import type { CommandResult, OutputResult, TargetedResult } from "@org-tools/types";
+import { hydrateAuthorizedEmployee } from "@/lib/authorized-projection-client";
+import {
+  omitUnchangedAvatars,
+  overlayRecord,
+  restoreRetainedAvatars,
+  singleEdit,
+} from "@/lib/modules/state";
 import { AuthorizedProjectionService } from "@/server/authorized-projection";
 import { assertActiveSession, withDatabaseTransaction } from "@/server/database";
 import { authenticateRequest, json, withApi } from "@/server/http-api";
@@ -22,7 +29,18 @@ export const POST = (request: Request) =>
   withApi(async () => {
     const session = await authenticateRequest(request, { mutation: true });
     const command = parseCommand(await readJson(request));
-    if (!("organization" in command)) {
+    if (command.type === "organization.move") {
+      if (session.role.systemKey !== "superAdmin") throw new AuthorizationDeniedError();
+      const result = await new OrganizationRepository().moveUnit({
+        actorAccountId: session.account.id,
+        sessionId: session.sessionId,
+        move: command.move,
+        expectedRevision: command.expectedOrganizationRevision,
+        expectedSecurityRevision: command.expectedSecurityRevision,
+      });
+      return json(result satisfies TargetedResult);
+    }
+    if (!("expectedOrganizationRevision" in command)) {
       const action = command.type;
       const permission =
         action === "image.request" ? "editorImageExport.create" : "dataDownload.create";
@@ -46,16 +64,13 @@ export const POST = (request: Request) =>
     }
     const repository = new OrganizationRepository();
     const current = await repository.read();
+    const retained = command.type === "organization.edit" ? undefined : command.retainedAvatarIds;
     if (
-      command.retainedAvatarIds &&
+      (command.type === "organization.edit" || retained) &&
       (command.expectedOrganizationRevision !== current.revision ||
         command.expectedSecurityRevision !== current.securityRevision)
     )
       throw new OrganizationConflictError(current.revision, current.securityRevision);
-    const candidate = repository.parseOrganization(
-      command.organization,
-      command.type === "organization.patch" ? "projection" : "complete",
-    );
     const projectionService = new AuthorizedProjectionService();
     const [{ access, projection: baseline }, policies] = await Promise.all([
       projectionService.build({
@@ -70,19 +85,28 @@ export const POST = (request: Request) =>
     if (command.type === "organization.replace" && !access.isSuperAdmin) {
       throw new AuthorizationDeniedError();
     }
-    candidate.employees = restoreRetainedAvatars(
-      candidate.employees,
-      baseline.employees,
-      command.retainedAvatarIds,
+    const patch =
+      command.type === "organization.patch" ||
+      (command.type === "organization.edit" && !access.isSuperAdmin);
+    const candidate = repository.parseOrganization(
+      command.type === "organization.edit"
+        ? overlayRecord(
+            patch
+              ? { ...baseline, employees: baseline.employees.map(hydrateAuthorizedEmployee) }
+              : current.organization,
+            command.edit,
+          )
+        : command.organization,
+      patch ? "projection" : "complete",
     );
-    const organization =
-      command.type === "organization.patch"
-        ? mergeAuthorizedProjection({
-            baseline,
-            candidate,
-            current: current.organization,
-          })
-        : candidate;
+    candidate.employees = restoreRetainedAvatars(candidate.employees, baseline.employees, retained);
+    const organization = patch
+      ? mergeAuthorizedProjection({
+          baseline,
+          candidate,
+          current: current.organization,
+        })
+      : candidate;
     authorizeOrganizationReplacement({
       access,
       account: session.account,
@@ -98,7 +122,10 @@ export const POST = (request: Request) =>
       expectedSecurityRevision: command.expectedSecurityRevision,
       organization,
       sessionId: session.sessionId,
-      ...(access.isSuperAdmin && command.expectedOrganizationHash
+      ...(command.type === "organization.edit" ? { checkedBase: current } : {}),
+      ...(access.isSuperAdmin &&
+      command.type !== "organization.edit" &&
+      command.expectedOrganizationHash
         ? { expectedOrganizationHash: command.expectedOrganizationHash }
         : {}),
     });
@@ -109,8 +136,18 @@ export const POST = (request: Request) =>
       role: session.role,
       securityRevision: snapshot.securityRevision,
     });
-    const compact = command.retainedAvatarIds
-      ? omitUnchangedAvatars(projection.employees, baseline.employees, command.retainedAvatarIds)
+    if (command.type === "organization.edit") {
+      const edit = isDeepStrictEqual(access, nextAccess) ? singleEdit(baseline, projection) : null;
+      if (edit)
+        return json({
+          edit,
+          access: nextAccess,
+          organizationRevision: snapshot.revision,
+          securityRevision: snapshot.securityRevision,
+        } satisfies TargetedResult);
+    }
+    const compact = retained
+      ? omitUnchangedAvatars(projection.employees, baseline.employees, retained)
       : null;
     const body: CommandResult = {
       access: nextAccess,

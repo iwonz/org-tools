@@ -62,6 +62,17 @@ checks schema readiness but never migrates. Organization commands lock the singl
 server event after commit. Revision conflicts return the current revisions and make the client
 refetch. Per-account UI writes never serialize organization data.
 
+For a single replacement, `organization.edit` carries a collection, position and ID on the
+exact authorized baseline. The server expands the edit, runs graph validation, merges limited
+projections and checks permissions. It derives the storage position from the complete document.
+The reply replaces a projected row on the initiating baseline only if the other rows, their
+order and access remain unchanged. Other changes use the full authorized response.
+
+For a single Unit drag by a Super Administrator, `organization.move` accepts only stable View
+and Unit positions and IDs, finite coordinates and update timestamps. The transaction locks
+the revisions, checks the session and role, updates fixed JSONB paths and records the audit
+and server event before commit. Other drag operations use the regular authorization path.
+
 ## Document validation
 
 `parseOrganizationDocument` normalizes a complete organization or an authorized projection.

@@ -6,6 +6,7 @@ import type {
   AuditEvent,
   OrganizationDocument,
   UiWriteResult,
+  UnitMove,
 } from "@org-tools/types";
 import type { Pool, PoolClient } from "pg";
 import {
@@ -21,12 +22,14 @@ import { assertActiveSession, getDatabasePool, withDatabaseTransaction } from "@
 import {
   avatarColumn,
   lockIdentityDirectory,
+  moveUnit,
+  persistDocument,
   readStoredDocument,
-  storedDocument,
   syncAvatars,
   syncEmployeeIdentities,
 } from "@/server/modules/state";
 import { organizationEvents } from "@/server/organization-audit";
+import { AuthorizationDeniedError } from "@/server/organization-authorization";
 
 type DocumentRow = {
   organization_json: unknown;
@@ -145,6 +148,26 @@ const pruneServerEvents = async (client: PoolClient): Promise<void> => {
   );
 };
 
+async function notifyOrganization(client: PoolClient, revision: number, securityRevision: number) {
+  await client.query(
+    `INSERT INTO server_events
+           (organization_revision, security_revision, event_kind, account_id)
+         VALUES ($1, $2, 'organization', NULL)`,
+    [revision, securityRevision],
+  );
+  await pruneServerEvents(client);
+}
+
+async function lockRevision(client: PoolClient, expected: number, security: number) {
+  const { rows } = await client.query<{ revision: string; security_revision: string }>(
+    "SELECT revision,security_revision FROM organization_documents WHERE singleton FOR UPDATE",
+  );
+  const row = rows[0];
+  if (!row) throw new Error("Organization document is missing.");
+  if (Number(row.revision) !== expected || Number(row.security_revision) !== security)
+    throw new OrganizationConflictError(Number(row.revision), Number(row.security_revision));
+}
+
 export class OrganizationRepository {
   constructor(private readonly pool: Pool = getDatabasePool()) {}
 
@@ -225,7 +248,39 @@ export class OrganizationRepository {
     return { eventId, ui: parsed };
   }
 
+  async moveUnit(input: {
+    actorAccountId: AccountId;
+    sessionId: string;
+    move: UnitMove;
+    expectedRevision: number;
+    expectedSecurityRevision: number;
+  }) {
+    return withDatabaseTransaction(async (client) => {
+      const { actorAccountId, sessionId, expectedRevision, expectedSecurityRevision, move } = input;
+      await lockRevision(client, expectedRevision, expectedSecurityRevision);
+      await assertActiveSession(client, actorAccountId, sessionId);
+      const admin = await client.query(
+        `SELECT 1 FROM accounts a JOIN roles r ON r.id=a.role_id
+        WHERE a.id=$1 AND a.status='active' AND NOT a.must_change_password AND r.system_key='superAdmin' FOR SHARE OF a`,
+        [actorAccountId],
+      );
+      if (!admin.rowCount) throw new AuthorizationDeniedError();
+      const organizationRevision = expectedRevision + 1;
+      await moveUnit(client, move, organizationRevision);
+      await notifyOrganization(client, organizationRevision, expectedSecurityRevision);
+      await appendAuditEvent(client, {
+        actorAccountId,
+        action: "unit.update",
+        correlationId: randomUUID(),
+        targetIds: [move.unitId],
+        result: "succeeded",
+      });
+      return { move, organizationRevision, securityRevision: expectedSecurityRevision };
+    }, this.pool);
+  }
+
   async replaceOrganization(input: {
+    checkedBase?: OrganizationSnapshot;
     actorAccountId: AccountId;
     correlationId: string;
     expectedOrganizationHash?: string;
@@ -235,9 +290,20 @@ export class OrganizationRepository {
     sessionId: string;
   }): Promise<OrganizationSnapshot> {
     return withDatabaseTransaction(async (client) => {
+      // Reuse the validated snapshot only after the locked revisions match exactly.
+      if (input.checkedBase) {
+        await lockRevision(client, input.checkedBase.revision, input.checkedBase.securityRevision);
+        if (
+          input.checkedBase.revision !== input.expectedRevision ||
+          input.checkedBase.securityRevision !== input.expectedSecurityRevision
+        )
+          throw new OrganizationConflictError(
+            input.checkedBase.revision,
+            input.checkedBase.securityRevision,
+          );
+      }
+      const current = input.checkedBase ?? parseDocumentRow(await readRow(client, true));
       await assertActiveSession(client, input.actorAccountId, input.sessionId);
-      const row = await readRow(client, true);
-      const current = parseDocumentRow(row);
       const candidate = this.parseOrganization(input.organization);
       if (
         current.revision !== input.expectedRevision ||
@@ -310,19 +376,8 @@ export class OrganizationRepository {
         }
       }
       const revision = current.revision + 1;
-      await client.query(
-        `UPDATE organization_documents
-         SET organization_json = $1::jsonb, revision = $2, updated_at = clock_timestamp()
-         WHERE singleton = TRUE`,
-        [JSON.stringify(storedDocument(candidate)), revision],
-      );
-      await client.query(
-        `INSERT INTO server_events
-           (organization_revision, security_revision, event_kind, account_id)
-         VALUES ($1, $2, 'organization', NULL)`,
-        [revision, current.securityRevision],
-      );
-      await pruneServerEvents(client);
+      await persistDocument(client, current.organization, candidate, revision, !!input.checkedBase);
+      await notifyOrganization(client, revision, current.securityRevision);
       const events = organizationEvents(current.organization, candidate);
       if (!events.length) events.push({ action: "organization.replace", targetIds: [] });
       for (const event of events)

@@ -795,9 +795,14 @@ export async function exerciseCanvasToolsAndViewExport(page: Page): Promise<void
   const arrowSaved = page.waitForResponse((response) => {
     const request = response.request();
     if (request.method() !== "POST" || !response.url().endsWith("/api/commands")) return false;
-    const payload = request.postDataJSON() as { organization?: OrgToolsState["organization"] };
+    const payload = request.postDataJSON() as {
+      organization?: OrgToolsState["organization"];
+      edit?: { collection: string; row: OrgToolsState["organization"]["views"][number] };
+    };
+    const views =
+      payload.edit?.collection === "views" ? [payload.edit.row] : payload.organization?.views;
     return (
-      payload.organization?.views.some((view) =>
+      views?.some((view) =>
         view.structure.canvasElements.some((element) => {
           if (element.type !== "arrow") return false;
           const start = element.start.attachment?.target.owner;

@@ -1,12 +1,20 @@
 import type {
   AuthorizedOrganizationProjection,
+  OrganizationCommand,
   OrgToolsState,
   SessionBootstrap,
+  TargetedCommand,
 } from "@org-tools/types";
 import { reaction } from "mobx";
 import { hydrateAuthorizedEmployee } from "@/lib/authorized-projection-client";
 import { installAuthorizedTemplateValues } from "@/lib/custom-employee-fields";
-import { omitUnchangedAvatars, restoreRetainedAvatars } from "@/lib/modules/state";
+import {
+  omitUnchangedAvatars,
+  overlayMove,
+  overlayRecord,
+  restoreRetainedAvatars,
+  targetedCommand,
+} from "@/lib/modules/state";
 import { createBlankOrgToolsState, parseOrgToolsState } from "@/lib/org-file";
 import { organizationBusinessHash, organizationBusinessJson } from "@/lib/organization-equality";
 import type { OrgStore } from "@/stores/org-store";
@@ -162,32 +170,50 @@ export class StateSession {
       const serialized = JSON.stringify(organization);
       if (serialized === this.committed) return;
       const committed = JSON.parse(this.committed) as OrgToolsState["organization"];
-      const expectedOrganizationHash = baseline.access.isSuperAdmin
-        ? await organizationBusinessHash(committed)
-        : undefined;
-      if (!this.active) return;
-      const compact = omitUnchangedAvatars(organization.employees, baseline.projection.employees);
-      const response = await sendOrganizationCommand(baseline.csrfToken, {
-        ...(expectedOrganizationHash ? { expectedOrganizationHash } : {}),
-        expectedOrganizationRevision: baseline.organizationRevision,
-        expectedSecurityRevision: baseline.securityRevision,
-        organization: { ...organization, employees: compact.employees },
-        ...(compact.retainedAvatarIds ? { retainedAvatarIds: compact.retainedAvatarIds } : {}),
-        type: baseline.access.isSuperAdmin ? "organization.replace" : "organization.patch",
-      });
+      let command: OrganizationCommand | TargetedCommand | null = targetedCommand(
+        committed,
+        organization,
+        baseline,
+      );
+      if (!command) {
+        const expectedOrganizationHash = baseline.access.isSuperAdmin
+          ? await organizationBusinessHash(committed)
+          : undefined;
+        if (!this.active) return;
+        const compact = omitUnchangedAvatars(organization.employees, baseline.projection.employees);
+        command = {
+          ...(expectedOrganizationHash ? { expectedOrganizationHash } : {}),
+          expectedOrganizationRevision: baseline.organizationRevision,
+          expectedSecurityRevision: baseline.securityRevision,
+          organization: { ...organization, employees: compact.employees },
+          ...(compact.retainedAvatarIds ? { retainedAvatarIds: compact.retainedAvatarIds } : {}),
+          type: baseline.access.isSuperAdmin ? "organization.replace" : "organization.patch",
+        };
+      }
+      const response = await sendOrganizationCommand(baseline.csrfToken, command);
       if (!this.active) return;
       if (response.ok) {
-        const { projection, retainedAvatarIds, ...next } = response.value;
-        const employees = restoreRetainedAvatars(
-          projection.employees,
-          baseline.projection.employees,
-          retainedAvatarIds,
-        );
+        const value = response.value;
+        const projection =
+          "move" in value
+            ? overlayMove(baseline.projection, value.move)
+            : "edit" in value
+              ? overlayRecord(baseline.projection, value.edit)
+              : {
+                  ...value.projection,
+                  employees: restoreRetainedAvatars(
+                    value.projection.employees,
+                    baseline.projection.employees,
+                    value.retainedAvatarIds,
+                  ),
+                };
         this.committed = serialized;
         this.publish({
           ...baseline,
-          ...next,
-          projection: { ...projection, employees },
+          projection,
+          access: "access" in value ? value.access : baseline.access,
+          organizationRevision: value.organizationRevision,
+          securityRevision: value.securityRevision,
           ui: this.store.createDurableUiState(),
         });
         return;

@@ -1,5 +1,12 @@
-import type { OrganizationCommand, OutputCommand } from "@org-tools/types";
+import type {
+  OrganizationCommand,
+  OutputCommand,
+  TargetedCommand,
+  UnitMove,
+} from "@org-tools/types";
 import { isEmployeeId } from "@/lib/employee-id";
+import { editCollections } from "@/lib/modules/state";
+import { isUuid } from "@/lib/uuid";
 import { exactRecord } from "@/server/request-security";
 
 function revision(value: unknown): number {
@@ -8,14 +15,93 @@ function revision(value: unknown): number {
   return value;
 }
 
+function ordinal(v: unknown) {
+  if (typeof v !== "number" || !Number.isSafeInteger(v) || v < 0 || v > 2147483647)
+    throw new SyntaxError();
+  return v;
+}
+
+function timestamp(v: unknown): v is string {
+  return typeof v === "string" && Number.isFinite(Date.parse(v)) && new Date(v).toISOString() === v;
+}
+
+function decodeMove(value: unknown): UnitMove {
+  const { viewIndex, unitIndex, viewId, unitId, x, y, updatedAt, viewUpdatedAt } = exactRecord(
+    value,
+    ["unitIndex", "unitId", "viewIndex", "viewId", "x", "y", "updatedAt", "viewUpdatedAt"],
+  );
+  if (
+    !isUuid(viewId) ||
+    !isUuid(unitId) ||
+    typeof x !== "number" ||
+    !Number.isFinite(x) ||
+    typeof y !== "number" ||
+    !Number.isFinite(y) ||
+    !timestamp(updatedAt) ||
+    !timestamp(viewUpdatedAt)
+  )
+    throw new SyntaxError();
+  return {
+    viewIndex: ordinal(viewIndex),
+    unitIndex: ordinal(unitIndex),
+    viewId,
+    unitId,
+    x,
+    y,
+    updatedAt,
+    viewUpdatedAt,
+  };
+}
+
 // Only the envelope is decoded here. The graph parser still receives unknown input.
-export function parseCommand(value: unknown): OrganizationCommand<unknown> | OutputCommand {
+export function parseCommand(
+  value: unknown,
+): OrganizationCommand<unknown> | OutputCommand | TargetedCommand<{ id: string }> {
   if (!value || typeof value !== "object" || Array.isArray(value) || !("type" in value))
     throw new SyntaxError();
   const { type } = value;
   if (type === "image.request" || type === "download.request") {
     exactRecord(value, ["type"]);
     return { type };
+  }
+  if (type === "organization.edit" || type === "organization.move") {
+    const input = exactRecord(value, [
+      "type",
+      "expectedOrganizationRevision",
+      "expectedSecurityRevision",
+      type === "organization.edit" ? "edit" : "move",
+    ]);
+    const revisions = {
+      expectedOrganizationRevision: revision(input.expectedOrganizationRevision),
+      expectedSecurityRevision: revision(input.expectedSecurityRevision),
+    };
+    if (type === "organization.move") return { type, move: decodeMove(input.move), ...revisions };
+    const keys = ["collection", "index", "row"];
+    if (input.edit && typeof input.edit === "object" && "retainAvatar" in input.edit)
+      keys.push("retainAvatar");
+    const edit = exactRecord(input.edit, keys);
+    const collection = editCollections.find((c) => c === edit.collection);
+    const { row, retainAvatar } = edit;
+    if (
+      !collection ||
+      !row ||
+      typeof row !== "object" ||
+      Array.isArray(row) ||
+      !("id" in row) ||
+      !isUuid(row.id) ||
+      (retainAvatar !== undefined && (retainAvatar !== true || collection !== "employees"))
+    )
+      throw new SyntaxError();
+    return {
+      type,
+      ...revisions,
+      edit: {
+        collection,
+        index: ordinal(edit.index),
+        row: { ...row, id: row.id },
+        ...(retainAvatar ? { retainAvatar: true } : {}),
+      },
+    };
   }
   if (type !== "organization.replace" && type !== "organization.patch") throw new SyntaxError();
   const keys = ["type", "organization", "expectedOrganizationRevision", "expectedSecurityRevision"];

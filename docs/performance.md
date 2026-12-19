@@ -82,6 +82,13 @@ can occupy up to 64 MiB in aggregate on ordinary writes. A larger restored set c
 stay unchanged. Initial reads, revision refreshes, backups and business hashes still process
 the full authorized or server-side document. Canvas images remain in JSONB.
 
+A targeted edit sends one existing record. The synthetic 20,000-Employee test bounds a name
+change with an unchanged photo to less than 2 KiB. A single Super Administrator Unit move
+takes less than 512 bytes in the fixture and avoids reading the document or photos into Node.
+PostgreSQL can still rewrite the JSONB value internally. The browser still serializes its
+local state for change detection. Other record edits retain full server validation, and
+reorders, multi-record changes and display settings use document commands.
+
 ## Browser
 
 Employee and Unit catalogs retain derived maps, virtualized rows, bounded search values, and

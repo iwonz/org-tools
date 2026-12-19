@@ -19,6 +19,13 @@ import {
 } from "@/lib/org-editor-canvas";
 
 export { omitUnchangedAvatars, restoreRetainedAvatars } from "./avatar-transfer";
+export {
+  editCollections,
+  overlayMove,
+  overlayRecord,
+  singleEdit,
+  targetedCommand,
+} from "./targeted";
 
 export type StateScope = "complete" | "projection";
 

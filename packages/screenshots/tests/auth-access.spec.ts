@@ -904,9 +904,61 @@ test("@core @regression @access enforces roles, relationships, ACL projections, 
         })
       ).status(),
     ).toBe(404);
+    const targeted = (data: Record<string, unknown>) =>
+      managerPage.request.post("/api/commands", {
+        data: {
+          expectedOrganizationRevision: managerBootstrap.organizationRevision,
+          expectedSecurityRevision: managerBootstrap.securityRevision,
+          ...data,
+        },
+        headers: mutationHeaders(managerBootstrap.csrfToken),
+      });
+    const system = candidate.views.find((view) => view.kind === "system");
+    if (!system) throw new Error();
+    expect(
+      (
+        await targeted({
+          type: "organization.move",
+          move: {
+            viewIndex: candidate.views.indexOf(system),
+            viewId: system.id,
+            unitIndex: system.structure.units.indexOf(candidateProduct),
+            unitId: candidateProduct.id,
+            x: 1,
+            y: 2,
+            updatedAt: new Date().toISOString(),
+            viewUpdatedAt: new Date().toISOString(),
+          },
+        })
+      ).status(),
+    ).toBe(404);
+    expect(
+      (
+        await targeted({
+          type: "organization.edit",
+          edit: { collection: "employees", index: unauthorized.employees.indexOf(self), row: self },
+        })
+      ).status(),
+    ).toBe(404);
+    const partial = await targeted({
+      type: "organization.edit",
+      edit: {
+        collection: "employees",
+        index: candidate.employees.indexOf(report),
+        row: { ...report, phone: "+1 202 555-0116" },
+      },
+    });
+    expect(partial.ok(), await partial.text()).toBe(true);
+    const savedReport = await partial.json();
+    expect(savedReport.edit.row.phone).toBe("+1 202 555-0116");
+    const visibleReport = managerBootstrap.projection.employees.find((e) => e.id === report.id);
+    expect(Object.keys(savedReport.edit.row).sort()).toEqual(
+      Object.keys(visibleReport ?? {}).sort(),
+    );
+    expect(savedReport.edit.row.email).toEqual(visibleReport?.email);
     const allowed = await managerPage.request.post("/api/commands", {
       data: {
-        expectedOrganizationRevision: managerBootstrap.organizationRevision,
+        expectedOrganizationRevision: savedReport.organizationRevision,
         expectedSecurityRevision: managerBootstrap.securityRevision,
         organization: candidate,
         type: "organization.patch",

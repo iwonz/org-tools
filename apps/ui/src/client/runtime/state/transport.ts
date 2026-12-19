@@ -8,6 +8,8 @@ import type {
   OutputCommand,
   OutputResult,
   SessionBootstrap,
+  TargetedCommand,
+  TargetedResult,
   UiWriteResult,
 } from "@org-tools/types";
 
@@ -21,7 +23,7 @@ async function request<T>(path: string, options: RequestInit): Promise<Result<T>
 
 function mutation(
   token: string,
-  body: AdminCommand | OrganizationCommand | OutputCommand | AccountUiState,
+  body: AdminCommand | OrganizationCommand | TargetedCommand | OutputCommand | AccountUiState,
   method = "POST",
 ): RequestInit {
   if (!token) throw new Error("Session required");
@@ -32,8 +34,10 @@ function mutation(
   };
 }
 
-export const sendOrganizationCommand = (token: string, command: OrganizationCommand) =>
-  request<CommandResult>("/api/commands", mutation(token, command));
+export const sendOrganizationCommand = (
+  token: string,
+  command: OrganizationCommand | TargetedCommand,
+) => request<CommandResult | TargetedResult>("/api/commands", mutation(token, command));
 
 export const writeAccountUi = (token: string, ui: AccountUiState) =>
   request<UiWriteResult>("/api/ui", mutation(token, ui, "PUT"));

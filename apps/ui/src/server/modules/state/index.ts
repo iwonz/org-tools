@@ -5,6 +5,7 @@ import { normalizeAccountEmail } from "@/server/auth-crypto";
 export { avatarColumn, readStoredDocument, storedDocument, syncAvatars } from "./avatars";
 export { parseCommand } from "./command";
 export { stateEvents } from "./events";
+export { moveUnit, persistDocument } from "./targeted";
 
 type Identity = Pick<OrganizationDocument["employees"][number], "id" | "email">;
 
