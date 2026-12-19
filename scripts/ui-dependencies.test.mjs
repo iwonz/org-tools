@@ -10,6 +10,12 @@ it("installs the same React version for the UI and its DOM renderer", () => {
   expect(renderer.version).toBe(react.version);
 });
 
+it("uses the same Tailwind compiler for UI styles and the PostCSS adapter", () => {
+  const fromAdapter = createRequire(requireFromUi.resolve("@tailwindcss/postcss"));
+  const compiler = "tailwindcss/package.json";
+  expect(fromAdapter(compiler).version).toBe(requireFromUi(compiler).version);
+});
+
 it("shares focus and dismissal handlers across nested modal surfaces", () => {
   const dialog = requireFromUi.resolve("@radix-ui/react-dialog");
   const fromAlert = createRequire(requireFromUi.resolve("@radix-ui/react-alert-dialog"));

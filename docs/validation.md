@@ -58,6 +58,10 @@ Docker build caches are left intact. The normal toolbox includes Git. Browser ch
 commands select the browser image on demand. Static checks and builds use the toolbox without
 starting PostgreSQL. Recipe arguments are positional. Pass filters as a single quoted argument.
 
+When updating the UI dependencies, run `just test scripts/ui-dependencies.test.mjs`.
+This checks the installed React renderer, shared modal handlers and the Tailwind compiler
+resolved by both the UI and the PostCSS adapter. Update the compiler and adapter together.
+
 ## Profiles
 
 **Fast** is the required inner loop. It runs Biome, TypeScript, every Vitest test, the production

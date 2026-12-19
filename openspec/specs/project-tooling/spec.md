@@ -831,3 +831,10 @@ Repository tools SHALL expose module ownership, capability references, focused t
 #### Scenario: Ask for an unknown module
 - **WHEN** a context or focused test request names an unknown module
 - **THEN** the command exits unsuccessfully without running an unrelated suite
+
+### Requirement: UI styles use one Tailwind compiler version
+The UI workspace and its PostCSS adapter SHALL resolve the same Tailwind CSS version from the frozen dependency tree.
+
+#### Scenario: Update the PostCSS adapter
+- **WHEN** a dependency update installs a different compiler version under the adapter
+- **THEN** the dependency regression check fails until the workspace resolves the same version

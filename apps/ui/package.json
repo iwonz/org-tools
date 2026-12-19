@@ -67,6 +67,6 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "postcss": "^8.5.28",
-    "tailwindcss": "^4.3.0"
+    "tailwindcss": "^4.3.5"
   }
 }
