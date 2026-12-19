@@ -84,7 +84,8 @@ import { OrgEditorStore, type OrgEditorUnitConfiguration } from "@/stores/org-ed
 import { type NewOrgViewSource, OrgViewsStore } from "@/stores/org-views-store";
 
 type CachedViewModel = {
-  documentRevision: number;
+  units: OrgEditorStore["units"];
+  settings: OrgEditorStore["settings"];
   employeeFieldDefinitions: CustomEmployeeFieldDefinition[];
   employees: OrganizationEmployee[];
   structure: UiOrgStructure;
@@ -463,6 +464,9 @@ export class OrgStore {
       this.exportSession.synchronizeCustomFields(this.employeeFieldDefinitions);
       this.orgViews = nextViews;
       this.viewModelCache.clear();
+      this.cacheModel(systemViewId, systemStructure);
+      this.cacheModel(nextViews.activeViewId, activeStructure);
+      this.cacheModel(state.ui.download.sourceViewId, downloadStructure);
       this.uiOrgStructure = systemStructure;
       this.activeViewOrgStructure = activeStructure;
       this.downloadViewOrgStructure = downloadStructure;
@@ -561,14 +565,16 @@ export class OrgStore {
   getViewModel(viewId: ViewId): UiOrgStructure | null {
     const editor = this.orgViews.editorByViewId.get(viewId);
     if (!editor) return null;
-    const documentRevision = this.orgViews.getDocumentRevision(viewId);
     const cached = this.viewModelCache.get(viewId);
     if (
-      cached?.documentRevision === documentRevision &&
+      cached &&
+      editor.matchesDirectory(cached) &&
       cached.employees === this.organizationEmployees &&
       cached.employeeFieldDefinitions === this.employeeFieldDefinitions &&
       cached.tags === this.tagDefinitions
     ) {
+      cached.units = editor.units;
+      cached.settings = editor.settings;
       return cached.structure;
     }
     const result = buildOrganizationStructureWithResolution(
@@ -597,21 +603,28 @@ export class OrgStore {
           : getOrgEditorUnitTagFooterHeight(summary, getOrgEditorUnitWidth(unit) - 16),
       );
     }
+    this.cacheModel(viewId, result.structure);
+    return result.structure;
+  }
+
+  private cacheModel(viewId: ViewId, structure: UiOrgStructure) {
+    const editor = this.orgViews.editorByViewId.get(viewId);
+    if (!editor) return;
     this.viewModelCache.set(viewId, {
-      documentRevision,
+      units: editor.units,
+      settings: editor.settings,
       employeeFieldDefinitions: this.employeeFieldDefinitions,
       employees: this.organizationEmployees,
-      structure: result.structure,
+      structure,
       tags: this.tagDefinitions,
     });
-    return result.structure;
   }
 
   private handleViewDocumentChange(viewId: ViewId, kind: "custom" | "system"): void {
     if (this.isApplyingState) return;
     const structure = this.getViewModel(viewId);
     if (!structure) return;
-    if (kind === "system") {
+    if (kind === "system" && this.uiOrgStructure !== structure) {
       this.uiOrgStructure = structure;
       this.refreshEmployeeUnitContexts();
     }

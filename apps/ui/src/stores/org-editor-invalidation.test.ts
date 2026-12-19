@@ -1,0 +1,30 @@
+import { expect, it } from "vitest";
+import { createOrgEditorTextElement } from "@/lib/org-editor-canvas";
+import { OrgStore } from "@/stores/org-store";
+
+it("keeps directory indexes across visual revisions and refreshes semantic edits", () => {
+  const store = new OrgStore();
+  store.createBlankState();
+  const editor = store.orgEditor;
+  const unitId = editor.addUnit({ name: "Product", x: 0, y: 0 });
+  const current = store.createOrgToolsState();
+  store.loadOrgToolsState(current, null, null);
+  const active = store.orgEditor;
+  const model = store.units;
+  const contexts = store.employeeUnitContextsByEmployeeId;
+  const seq = store.organizationChangeSequence;
+  const id = active.addCanvasElement(createOrgEditorTextElement({ x: 10, y: 120 }));
+  active.updateCanvasElements([id], (element) => ({ ...element, x: 42 }));
+  active.moveUnits([unitId], { x: 72, y: 16 });
+  active.undo();
+  active.redo();
+  expect(store.organizationChangeSequence).toBeGreaterThan(seq);
+  expect(store.units).toBe(model);
+  expect(store.employeeUnitContextsByEmployeeId).toBe(contexts);
+  expect(model?.indexes.employeeSearchDocuments).toBe(model?.indexes.manualEmployeeSearchDocuments);
+  active.addUnit({ name: "Child", parentId: unitId, x: 12, y: 12 });
+  expect(store.units).not.toBe(model);
+  expect(store.units?.indexes.unitsById.size).toBe(2);
+  active.undo();
+  expect(store.units?.indexes.unitsById.size).toBe(1);
+});

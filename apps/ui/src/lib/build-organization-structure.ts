@@ -274,13 +274,15 @@ export const buildOrganizationStructureWithResolution = (
   const deepEmployees = [...deepEmployeeIdSet]
     .map((employeeId) => employeesById.get(employeeId))
     .filter((employee): employee is Employee => Boolean(employee));
-  const employeeSearchDocuments = allEmployees.map((employee) =>
-    createEmployeeSearchDocument(
-      employee,
-      customFieldDefinitions,
-      resolvedTemplateValuesByEmployeeId,
-    ),
-  );
+  const employeeSearchDocuments = !state.units.some((unit) => unit.liveFilter !== null)
+    ? manualEmployeeSearchDocuments
+    : allEmployees.map((employee) =>
+        createEmployeeSearchDocument(
+          employee,
+          customFieldDefinitions,
+          resolvedTemplateValuesByEmployeeId,
+        ),
+      );
 
   return {
     liveEmployeeIdsByUnitId: liveResolution.employeeIdsByUnitId,

@@ -68,9 +68,10 @@ export const createUiOrgStructure = ({
   const employeeSearchDocumentByEmployeeId = new Map(
     employeeSearchDocuments.map((document) => [document.employeeId, document]),
   );
-  const manualEmployeeSearchDocumentByEmployeeId = new Map(
-    manualEmployeeSearchDocuments.map((document) => [document.employeeId, document]),
-  );
+  const manualEmployeeSearchDocumentByEmployeeId =
+    manualEmployeeSearchDocuments === employeeSearchDocuments
+      ? employeeSearchDocumentByEmployeeId
+      : new Map(manualEmployeeSearchDocuments.map((document) => [document.employeeId, document]));
   const birthdayEmployeesByKey = new Map<string, Employee[]>();
   const datedTagEventsByDate = new Map<string, DatedTagEvent[]>();
   const datedTagGroupByNormalizedLabel = new Map<

@@ -153,3 +153,10 @@ The model reuses numeric English collation for labels, names and field options. 
 labels keep their original base-sensitive ordering. Each manual Unit indexes positions once
 and preserves its first assignment, including an explicit null. The wide-team test counts
 position reads independently of processor speed.
+
+## View invalidation
+
+Persistence observes each View revision. The directory cache follows Unit membership and
+configuration, View settings, Employees, Tags and field definitions. Canvas content and position
+changes preserve the directory and membership indexes. Views without live filters share manual
+and final search documents. The large text commit must cause zero model builds.

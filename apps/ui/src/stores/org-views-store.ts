@@ -29,7 +29,12 @@ import {
 
 export type NewOrgViewSource = { type: "blank" } | { type: "copy"; viewId: ViewId };
 
-type OrgViewRecord = Omit<OrgToolsViewDocument, "structure">;
+type OrgViewRecord = {
+  [K in OrgToolsViewDocument["kind"]]: Omit<
+    Extract<OrgToolsViewDocument, { kind: K }>,
+    "structure"
+  >;
+}[OrgToolsViewDocument["kind"]];
 
 const normalizeViewName = (name: string) => name.normalize("NFKC").trim().replace(/\s+/gu, " ");
 
@@ -252,7 +257,9 @@ export class OrgViewsStore {
     const normalizedName = this.validateName(name, viewId);
     const now = new Date().toISOString();
     this.viewRecords = this.viewRecords.map((view) =>
-      view.id === viewId ? { ...view, name: normalizedName, updatedAt: now } : view,
+      view.id === viewId && view.kind === "custom"
+        ? { ...view, name: normalizedName, updatedAt: now }
+        : view,
     );
     this.onViewDocumentChange(viewId, "custom");
   }
@@ -267,18 +274,11 @@ export class OrgViewsStore {
   }
 
   createState(): OrgToolsViewDocument[] {
-    return this.viewRecords.map((view) => ({
-      ...view,
-      structure: {
-        canvasElements: this.editorByViewId.get(view.id)?.createState().canvasElements ?? [],
-        settings: {
-          ...(this.editorByViewId.get(view.id)?.settings ?? createDefaultOrgEditorState().settings),
-        },
-        layoutMode:
-          this.editorByViewId.get(view.id)?.layoutMode ?? createDefaultOrgEditorState().layoutMode,
-        units: this.editorByViewId.get(view.id)?.createState().units ?? [],
-      },
-    })) as OrgToolsViewDocument[];
+    return this.viewRecords.map((view) => {
+      const { canvasElements, settings, layoutMode, units } =
+        this.editorByViewId.get(view.id)?.createState() ?? createDefaultOrgEditorState();
+      return { ...view, structure: { canvasElements, settings, layoutMode, units } };
+    });
   }
 
   createUiState(): OrgToolsViewUiState[] {

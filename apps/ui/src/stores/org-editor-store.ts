@@ -573,12 +573,18 @@ const areStaffingSlotsEqual = (
     );
   });
 
-const areUnitsEqual = (firstUnits: OrgEditorUnit[], secondUnits: OrgEditorUnit[]) => {
+const areUnitsEqual = (
+  firstUnits: OrgEditorUnit[],
+  secondUnits: OrgEditorUnit[],
+  ignoreGeometry = false,
+) => {
+  if (firstUnits === secondUnits) return true;
   if (firstUnits.length !== secondUnits.length) return false;
 
   return firstUnits.every((firstUnit, index) => {
     const secondUnit = secondUnits[index];
     if (!secondUnit) return false;
+    if (firstUnit === secondUnit) return true;
 
     return (
       firstUnit.id === secondUnit.id &&
@@ -586,12 +592,13 @@ const areUnitsEqual = (firstUnits: OrgEditorUnit[], secondUnits: OrgEditorUnit[]
       firstUnit.name === secondUnit.name &&
       firstUnit.noteMarkdown === secondUnit.noteMarkdown &&
       firstUnit.order === secondUnit.order &&
-      firstUnit.x === secondUnit.x &&
-      firstUnit.y === secondUnit.y &&
+      (ignoreGeometry ||
+        (firstUnit.x === secondUnit.x &&
+          firstUnit.y === secondUnit.y &&
+          firstUnit.updatedAt === secondUnit.updatedAt)) &&
       firstUnit.bossEmployeeId === secondUnit.bossEmployeeId &&
       firstUnit.collapsed === secondUnit.collapsed &&
       firstUnit.createdAt === secondUnit.createdAt &&
-      firstUnit.updatedAt === secondUnit.updatedAt &&
       JSON.stringify(firstUnit.liveFilter) === JSON.stringify(secondUnit.liveFilter) &&
       areEmployeeIdsEqual(firstUnit.employeeIds, secondUnit.employeeIds) &&
       areEmployeePositionsEqual(firstUnit.employeePositions, secondUnit.employeePositions) &&
@@ -780,6 +787,13 @@ export class OrgEditorStore {
 
       return { ...unit, bossEmployeeId: null, updatedAt: now };
     });
+  }
+
+  matchesDirectory(input: Pick<OrgEditorState, "units" | "settings">) {
+    return (
+      areViewSettingsEqual(input.settings, this.settings) &&
+      areUnitsEqual(input.units, this.units, true)
+    );
   }
 
   createState(): OrgEditorState {
