@@ -32,17 +32,12 @@ import "@fontsource/source-sans-3/700.css";
 import type {
   Employee,
   EmployeeId,
-  EmployeeSearchDocument,
-  EmployeeTag,
-  OrgEditorAnchorRef,
   OrgEditorCanvasElement,
   OrgEditorCanvasElementId,
   OrgEditorCanvasViewport,
   OrgEditorEmployeePosition,
   OrgEditorInlineTypography,
-  OrgEditorLayoutMode,
   OrgEditorSelectedItem,
-  OrgEditorStaffingSlotId,
   OrgEditorUnit,
   OrgEditorUnitId,
 } from "@org-tools/types";
@@ -50,9 +45,7 @@ import { observer } from "mobx-react-lite";
 import {
   type CSSProperties,
   useCallback,
-  useDeferredValue,
   useEffect,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -80,22 +73,19 @@ import {
   AddEmployeesDialog,
   type CanvasPoint,
   type CanvasRect,
-  canvasRectsIntersect,
   canvasUiMetric,
   clamp,
   DRAG_START_THRESHOLD,
   type DragState,
   fitCanvasTextElementHeight,
-  getCanvasElementDragPreview,
   getOrgEditorEmployeeDragPreview,
   getOrgEditorEmployeeDragSourceUnitIds,
   getPointerScreenPoint,
   getSelectionRect,
-  isPointInsideCanvasElement,
   MemoizedOrgEditorNode,
-  type OrgEditorAnchorCandidate,
-  type OrgEditorConnectionEntry,
+  MIN_CANVAS_SCALE,
   OrgEditorConnectionsLayer,
+  type OrgEditorContextMenu,
   OrgEditorDistributionScopeSubmenu,
   OrgEditorEmployeeDragPreview,
   OrgEditorEmployeeTagSubmenu,
@@ -109,7 +99,11 @@ import {
   StaffingSlotDialog,
   type StaffingSlotDialogState,
   selectionModeFromEvent,
+  useEditorDisplay,
+  useEditorKeyboard,
   useEditorPointer,
+  useEditorRows,
+  useEditorSceneQueries,
 } from "@/client/features/editor";
 import { EmployeeDialog } from "@/components/employee-dialog";
 import { EmployeePlacementDialog } from "@/components/employee-placement-dialog";
@@ -130,113 +124,56 @@ import { OrgEditorHistoryToolbar } from "@/components/org-editor-history-toolbar
 import { ORG_EDITOR_TOOLBAR_SURFACE_CLASS_NAME } from "@/components/org-editor-toolbar-style";
 import { OrgEditorViewImageExportDialog } from "@/components/org-editor-view-image-export-dialog";
 import { OrgViewToolbar } from "@/components/org-view-toolbar";
-import { getSearchTokens, normalizeSearchValue } from "@/components/search-controls";
+
 import { TopLevelEmptyState } from "@/components/source-empty-state";
 import { Button } from "@/components/ui/button";
 import { UnitDialog } from "@/components/unit-dialog";
 import { UnitNoteDialog } from "@/components/unit-note-dialog";
 import { useAccess } from "@/components/use-access";
-import { useAppFormatter, useCountText, useUiText } from "@/i18n/use-ui-text";
+import { useCountText, useUiText } from "@/i18n/use-ui-text";
+import { writeEditorClipboardMarker } from "@/lib/editor-clipboard";
+
+import type { EmployeeDisplayVisualLayout } from "@/lib/employee-display";
 import {
-  readEditorClipboardMarker,
-  resolveEditorClipboardPasteSource,
-  setEditorClipboardMarker,
-  writeEditorClipboardMarker,
-} from "@/lib/editor-clipboard";
-import {
-  buildEditorEmployeeUnitIndex,
-  buildEditorOrdinaryEmployeeUnitIndex,
-  createEditorDistributionConnection,
-  editorDistributionConnectionIntersectsRect,
-  getEditorDistributionPlacement,
-  getEditorDistributionSelection,
-  getEditorEmployeeOtherUnitIds,
-} from "@/lib/editor-distribution";
-import {
-  type EmployeeDisplayVisualLayout,
-  layoutEmployeeDisplayRichLines,
-  renderEmployeeDisplayRichLines,
-} from "@/lib/employee-display";
-import {
-  employeeDisplayTextMeasureEngine,
   ensureEmployeeDisplayFontsReady,
   getEmployeeDisplayMeasurementRevision,
-  getEmployeeDisplayUiFontFamily,
   subscribeEmployeeDisplayTextMeasurements,
 } from "@/lib/employee-display-measure";
+
+import { connectionCurve } from "@/lib/modules/editor";
+
 import {
-  buildEmployeeUnitContextIndex,
-  buildEmployeeUnitMembershipIndex,
-  createOrgUnitContext,
-} from "@/lib/employee-unit-contexts";
-import { connectionCurve, rowSurface, sceneAnchor, sideAnchor } from "@/lib/modules/editor";
-import type { OrgEditorSourceIndex } from "@/lib/org-editor";
-import {
-  buildOrgEditorUnitSummaryById,
-  buildOrgEditorUnitTagSummary,
-  buildViewDisplayUnits,
   createOrgEditorSelectedItemKey,
-  findOrgEditorEmployeeRowIndex,
   getAdaptiveOrgEditorGridSize,
   getOrgEditorEmployeeBounds,
-  getOrgEditorEmployeeRowHeightForDisplayLines,
-  getOrgEditorEmployeeRowHeightForTagLabels,
-  getOrgEditorEmployeeRowHeightForVisualLayout,
-  getOrgEditorEmployeeRowLayout,
-  getOrgEditorEmployeeTextMaxWidth,
   getOrgEditorOrderedEmployeeIds,
-  getOrgEditorOrderedUnitRows,
   getOrgEditorUnitBounds,
-  getOrgEditorUnitDescendantIds,
-  getOrgEditorUnitDisplayName,
   getOrgEditorUnitHeight,
-  getOrgEditorUnitTagFooterHeight,
   getOrgEditorUnitWidth,
-  getOrgEditorVisibleEmployeeIds,
-  isPointInsideRect,
   ORG_EDITOR_GRID_SIZE,
-  ORG_EDITOR_UNIT_BORDER_WIDTH,
-  ORG_EDITOR_UNIT_EMPLOYEE_LIST_TOP_PADDING,
-  ORG_EDITOR_UNIT_HEADER_HEIGHT,
   ORG_EDITOR_UNIT_HORIZONTAL_GAP,
   ORG_EDITOR_UNIT_VERTICAL_GAP,
-  type OrgEditorUnitTagSummary,
-  setOrgEditorUnitRowHeights,
-  setOrgEditorUnitTagFooterHeight,
 } from "@/lib/org-editor";
 import {
   applyOrgEditorTextFormat,
   cloneOrgEditorCanvasElement,
   createOrgEditorArrowElement,
-  createOrgEditorCanvasDependencyIndexes,
   createOrgEditorImageElement,
   createOrgEditorStickerElement,
   createOrgEditorTextElement,
-  getOrgEditorCanvasDependentClosure,
-  getOrgEditorCanvasElementAnchorPoint,
-  getOrgEditorCanvasElementBounds,
   getOrgEditorCanvasElementFont,
   getOrgEditorCanvasElementsBounds,
   getOrgEditorInlineTypography,
-  getOrgEditorRectAnchorPoint,
   getOrgEditorTextStyleAt,
-  moveOrgEditorArrowEndpointPreservingShape,
   normalizeOrgEditorTextFormatRuns,
-  ORG_EDITOR_ARROW_ANCHOR_IDS,
-  ORG_EDITOR_EMPLOYEE_ANCHOR_IDS,
-  ORG_EDITOR_RECT_ANCHOR_IDS,
   replaceOrgEditorTextRange,
-  resolveOrgEditorCanvasElementSubset,
-  resolveOrgEditorCanvasElements,
   resolveOrgEditorCanvasInlineTypography,
 } from "@/lib/org-editor-canvas";
 import { loadOrgEditorCanvasImageFile } from "@/lib/org-editor-canvas-image";
-import type { OrgEditorImageExportSource } from "@/lib/org-editor-image-export-source";
+
 import {
   advanceEditorRenderWindow,
   createLatestFrameScheduler,
-  createSpatialIndex,
-  getUnitPointerSelectionIntent,
 } from "@/lib/org-editor-interaction";
 import {
   getOrgEditorPerformanceDiagnostics,
@@ -260,8 +197,6 @@ type CanvasRichTextInput = {
   text: string;
 };
 
-const EMPTY_EMPLOYEE_MAP = new Map<EmployeeId, Employee>();
-const EMPTY_SEARCH_DOCUMENT_MAP = new Map<EmployeeId, EmployeeSearchDocument>();
 const EMPTY_EMPLOYEE_DISPLAY_LAYOUTS = new Map<string, EmployeeDisplayVisualLayout>();
 type AddEmployeesTarget = {
   type: "newUnit";
@@ -273,120 +208,18 @@ type UnitDialogState = {
   unitId: OrgEditorUnitId | null;
 };
 
-type OrgEditorContextMenu =
-  | {
-      canvasPoint: CanvasPoint;
-      screenPoint: ScreenPoint;
-      type: "canvas";
-    }
-  | {
-      canvasPoint: CanvasPoint;
-      employeeId: EmployeeId;
-      screenPoint: ScreenPoint;
-      type: "employees";
-      unitId: OrgEditorUnitId;
-    }
-  | {
-      elementIds: OrgEditorCanvasElementId[];
-      screenPoint: ScreenPoint;
-      type: "elements";
-    }
-  | {
-      staffingSlotId: OrgEditorStaffingSlotId;
-      screenPoint: ScreenPoint;
-      type: "staffingSlot";
-      unitId: OrgEditorUnitId;
-    }
-  | {
-      anchorUnitId: OrgEditorUnitId;
-      canvasPoint: CanvasPoint;
-      screenPoint: ScreenPoint;
-      type: "units";
-      unitIds: OrgEditorUnitId[];
-    };
-
-type OrgEditorAnchorTarget = {
-  anchors: OrgEditorAnchorCandidate[];
-  bounds: CanvasRect;
-  nearest: OrgEditorAnchorCandidate | null;
-  ownerKey: string;
-  rotation: number;
-};
-
-const MIN_CANVAS_SCALE = 0.1;
 const MAX_CANVAS_SCALE = 2.2;
 
 const CANVAS_VIEWPORT_OVERSCAN_PX = 420;
-const ORG_EDITOR_SPATIAL_CELL_SIZE = 512;
+
 const ORG_EDITOR_WHEEL_COMMIT_DELAY_MS = 140;
 
 const INITIAL_CANVAS_SIZE = { height: 720, width: 1280 };
-const ORG_EDITOR_SEARCH_RESULT_LIMIT = 36;
+
 const ORG_EDITOR_SEARCH_VIEWPORT_MARGIN = 96;
 
 const areViewportsEqual = (first: OrgEditorCanvasViewport, second: OrgEditorCanvasViewport) =>
   first.x === second.x && first.y === second.y && first.scale === second.scale;
-
-const matchesSearchTokens = (searchText: string, queryTokens: string[]) =>
-  queryTokens.every((token) => searchText.includes(token));
-
-const getPrimaryOrgEditorRootUnit = (units: OrgEditorUnit[], layoutMode: OrgEditorLayoutMode) => {
-  if (units.length === 0) return null;
-
-  const unitById = new Map(units.map((unit) => [unit.id, unit] as const));
-  const childrenByParentId = new Map<OrgEditorUnitId | null, OrgEditorUnit[]>();
-
-  for (const unit of units) {
-    const parentId = unit.parentId && unitById.has(unit.parentId) ? unit.parentId : null;
-    const siblings = childrenByParentId.get(parentId) ?? [];
-
-    siblings.push(unit);
-    childrenByParentId.set(parentId, siblings);
-  }
-
-  const roots = childrenByParentId.get(null) ?? units;
-  const getSubtreeMaxDepth = (rootUnit: OrgEditorUnit) => {
-    let maxDepth = 1;
-    const visitedUnitIds = new Set<OrgEditorUnitId>();
-    const stack = [{ depth: 1, unit: rootUnit }];
-
-    while (stack.length > 0) {
-      const current = stack.pop();
-      if (!current || visitedUnitIds.has(current.unit.id)) continue;
-
-      visitedUnitIds.add(current.unit.id);
-      maxDepth = Math.max(maxDepth, current.depth);
-
-      for (const childUnit of childrenByParentId.get(current.unit.id) ?? []) {
-        stack.push({ depth: current.depth + 1, unit: childUnit });
-      }
-    }
-
-    return maxDepth;
-  };
-
-  return (
-    [...roots]
-      .map((unit) => ({ depth: getSubtreeMaxDepth(unit), unit }))
-      .sort((firstCandidate, secondCandidate) => {
-        if (firstCandidate.depth !== secondCandidate.depth) {
-          return secondCandidate.depth - firstCandidate.depth;
-        }
-
-        if (layoutMode === "leftRight") {
-          return (
-            firstCandidate.unit.x - secondCandidate.unit.x ||
-            firstCandidate.unit.y - secondCandidate.unit.y
-          );
-        }
-
-        return (
-          firstCandidate.unit.y - secondCandidate.unit.y ||
-          firstCandidate.unit.x - secondCandidate.unit.x
-        );
-      })[0]?.unit ?? null
-  );
-};
 
 export const OrgStructureEditorTab = observer(() => {
   const t = useUiText();
@@ -394,7 +227,7 @@ export const OrgStructureEditorTab = observer(() => {
   const { locale } = useAppLocale();
   const textDirection = locale === "ar" ? "rtl" : "ltr";
   const countText = useCountText();
-  const format = useAppFormatter();
+
   const store = useOrgStore();
   const activeViewKind = store.activeOrgView?.kind ?? "system";
   const canEditLayout =
@@ -433,6 +266,7 @@ export const OrgStructureEditorTab = observer(() => {
   const viewportZoomLabelRef = useRef<HTMLSpanElement | null>(null);
   const imageInputRef = useRef<HTMLInputElement | null>(null);
   const dragStateRef = useRef<DragState | null>(null);
+
   const lastEmployeeSelectionRef = useRef<{
     employeeId: EmployeeId;
     unitId: OrgEditorUnitId;
@@ -519,11 +353,7 @@ export const OrgStructureEditorTab = observer(() => {
     () => undefined,
   );
   const wheelCommitTimeoutRef = useRef<number | null>(null);
-  const pasteFallbackTimeoutsRef = useRef<Map<number, number>>(new Map());
-  const pasteRequestSequenceRef = useRef(0);
-  const pendingPasteRequestIdsRef = useRef<number[]>([]);
-  const lastPasteFallbackAtRef = useRef(0);
-  const pendingKeyboardCopyTokenRef = useRef<string | null>(null);
+
   const [unitDragDelta, setUnitDragDelta] = useState<CanvasPoint | null>(null);
   const unitDragDeltaRef = useRef<CanvasPoint | null>(null);
   const unitDragFrameSchedulerRef = useRef<ReturnType<
@@ -684,13 +514,7 @@ export const OrgStructureEditorTab = observer(() => {
         window.clearTimeout(wheelCommitTimeoutRef.current);
         wheelCommitTimeoutRef.current = null;
       }
-      for (const timeoutId of pasteFallbackTimeoutsRef.current.values()) {
-        window.clearTimeout(timeoutId);
-      }
-      pasteFallbackTimeoutsRef.current.clear();
-      pendingPasteRequestIdsRef.current = [];
-      lastPasteFallbackAtRef.current = 0;
-      pendingKeyboardCopyTokenRef.current = null;
+
       if (edgePanFrameIdRef.current !== null) {
         window.cancelAnimationFrame(edgePanFrameIdRef.current);
         edgePanFrameIdRef.current = null;
@@ -779,261 +603,34 @@ export const OrgStructureEditorTab = observer(() => {
       }),
     [selectedCanvasElementIds, sourceCanvasElementById],
   );
-  const activeEditorStructure = units;
-  const availableEmployees = activeEditorStructure?.allEmployees ?? [];
-  const employeeUnitMembershipsByEmployeeId = useMemo(
-    () =>
-      buildEmployeeUnitMembershipIndex(
-        availableEmployees,
-        activeEditorStructure?.indexes.unitsById,
-      ),
-    [activeEditorStructure?.indexes.unitsById, availableEmployees],
-  );
-  const employeeUnitContextsByEmployeeId = useMemo(
-    () => buildEmployeeUnitContextIndex(availableEmployees),
-    [availableEmployees],
-  );
-  const employeeById = activeEditorStructure?.indexes.employeesById ?? EMPTY_EMPLOYEE_MAP;
-  const employeeSearchDocumentByEmployeeId =
-    activeEditorStructure?.indexes.employeeSearchDocumentByEmployeeId ?? EMPTY_SEARCH_DOCUMENT_MAP;
-  const positionOptions = activeEditorStructure?.indexes.positionOptions ?? [];
-  const tagOptions = activeEditorStructure?.indexes.tagOptions ?? [];
-  const tagOrder = useMemo(() => store.tagDefinitions.map((tag) => tag.id), [store.tagDefinitions]);
-  const staffingSlotTagsById = useMemo(() => {
-    const definitionById = new Map(store.tagDefinitions.map((tag) => [tag.id, tag] as const));
-    return new Map(
-      editor.units.flatMap((unit) =>
-        unit.staffingSlots.map(
-          (position) =>
-            [
-              position.id,
-              position.tags.flatMap((assignment) => {
-                const definition = definitionById.get(assignment.tagId);
-                return definition
-                  ? [{ ...definition, date: assignment.date } satisfies EmployeeTag]
-                  : [];
-              }),
-            ] as const,
-        ),
-      ),
-    );
-  }, [editor.units, store.tagDefinitions]);
-  const resolvedLiveEmployeeIdsByUnitId = editor.resolvedLiveEmployeeIdsByUnitId;
-  const displayUnits = useMemo(
-    () =>
-      buildViewDisplayUnits(
-        editor.units,
-        resolvedLiveEmployeeIdsByUnitId,
-        employeeById,
-        viewSettings.excludedEmployeeTagIds,
-      ),
-    [
-      editor.units,
-      resolvedLiveEmployeeIdsByUnitId,
-      employeeById,
-      viewSettings.excludedEmployeeTagIds,
-    ],
-  );
-  const distributionModeUnitIdSet = useMemo(
-    () => new Set(editor.distributionModeUnitIds),
-    [editor.distributionModeUnitIds],
-  );
-  const distributionUnitIdsByEmployeeId = useMemo(
-    () => buildEditorEmployeeUnitIndex(displayUnits),
-    [displayUnits],
-  );
-  const ordinaryUnitIdsByEmployeeId = useMemo(
-    () =>
-      buildEditorOrdinaryEmployeeUnitIndex(
-        distributionUnitIdsByEmployeeId,
-        distributionModeUnitIdSet,
-      ),
-    [distributionUnitIdsByEmployeeId, distributionModeUnitIdSet],
-  );
-  const employeeRowGeometryByUnitId = useMemo(() => {
-    const geometryByUnitId = new Map<
-      OrgEditorUnitId,
-      {
-        heights: ReadonlyMap<string, number>;
-        layouts: ReadonlyMap<string, EmployeeDisplayVisualLayout>;
-        orderedRows: ReturnType<typeof getOrgEditorOrderedUnitRows>;
-      }
-    >();
-    for (const unit of displayUnits) {
-      const availableWidth = Math.max(
-        80,
-        getOrgEditorEmployeeTextMaxWidth(getOrgEditorUnitWidth(unit)),
-      );
-      const heights = new Map<string, number>();
-      const layouts = new Map<string, EmployeeDisplayVisualLayout>();
-      const orderedRows = getOrgEditorOrderedUnitRows(
-        unit,
-        employeeById,
-        viewSettings.groupByTag,
-        tagOrder,
-      );
-      for (const row of orderedRows) {
-        if (row.type === "employee") {
-          const employee = employeeById.get(row.employeeId);
-          const unitPosition = employee?.unitPositions.find(
-            (position) => position.unitId === unit.id,
-          );
-          const richLayout = employee
-            ? layoutEmployeeDisplayRichLines(
-                renderEmployeeDisplayRichLines({
-                  customEmployeeFieldDefinitions: store.employeeFieldDefinitions,
-                  employee,
-                  format: store.employeeDisplayFormats.editor,
-                  positionNotSpecifiedLabel: t("Position not specified"),
-                  unitContexts: unitPosition ? [createOrgUnitContext(unitPosition)] : [],
-                }),
-                {
-                  availableWidth,
-                  direction: textDirection,
-                  font: getEmployeeDisplayUiFontFamily(),
-                  formatTag: (tag) =>
-                    tag.date
-                      ? `${tag.label} · ${format.dateTime(new Date(`${tag.date}T00:00:00Z`), {
-                          day: "numeric",
-                          month: "short",
-                          timeZone: "UTC",
-                          year: "numeric",
-                        })}`
-                      : tag.label,
-                  lineGap: store.employeeDisplayLineGaps.editor,
-                  locale: store.locale,
-                  measureText: employeeDisplayTextMeasureEngine.measure,
-                  measurementRevision,
-                  textMode: "editor",
-                },
-              )
-            : null;
-          heights.set(
-            row.key,
-            employee
-              ? getOrgEditorEmployeeRowHeightForVisualLayout(richLayout?.height ?? 0)
-              : getOrgEditorEmployeeRowHeightForDisplayLines(
-                  1,
-                  store.employeeDisplayLineGaps.editor,
-                ),
-          );
-          if (richLayout) layouts.set(row.key, richLayout);
-          continue;
-        }
-        const tags = staffingSlotTagsById.get(row.staffingSlot.id) ?? [];
-        const formattedTags = tags.map((tag) =>
-          tag.date
-            ? `${tag.label} · ${format.dateTime(new Date(`${tag.date}T00:00:00Z`), {
-                day: "numeric",
-                month: "short",
-                timeZone: "UTC",
-                year: "numeric",
-              })}`
-            : tag.label,
-        );
-        heights.set(
-          row.key,
-          getOrgEditorEmployeeRowHeightForTagLabels(
-            tags.map((tag) => tag.label),
-            availableWidth,
-            tags.map((tag, index) => formattedTags[index]?.slice(tag.label.length) ?? ""),
-          ),
-        );
-      }
-      geometryByUnitId.set(unit.id, { heights, layouts, orderedRows });
-    }
-    return geometryByUnitId;
-  }, [
-    displayUnits,
+  const display = useEditorDisplay({ store, measurementRevision, textDirection, searchQuery });
+  const {
+    activeEditorStructure,
+    availableEmployees,
+    employeeUnitMembershipsByEmployeeId,
+    employeeUnitContextsByEmployeeId,
     employeeById,
-    format,
-    measurementRevision,
+    employeeSearchDocumentByEmployeeId,
+    positionOptions,
+    tagOptions,
     staffingSlotTagsById,
-    store.employeeDisplayFormats.editor,
-    store.employeeDisplayLineGaps.editor,
-    store.employeeFieldDefinitions,
-    store.locale,
-    t,
-    tagOrder,
-    textDirection,
-    viewSettings.groupByTag,
-  ]);
-  const unitTagGeometry = useMemo(() => {
-    const summaryByUnitId = new Map<OrgEditorUnitId, OrgEditorUnitTagSummary[]>();
-    const footerHeightByUnitId = new Map<OrgEditorUnitId, number>();
-    for (const unit of displayUnits) {
-      const summary = buildOrgEditorUnitTagSummary(unit, employeeById, tagOrder);
-      const footerHeight =
-        unit.collapsed || !viewSettings.showTagCloud
-          ? 0
-          : getOrgEditorUnitTagFooterHeight(summary, getOrgEditorUnitWidth(unit) - 16);
-      summaryByUnitId.set(unit.id, summary);
-      footerHeightByUnitId.set(unit.id, footerHeight);
-    }
-    return { footerHeightByUnitId, summaryByUnitId };
-  }, [displayUnits, employeeById, tagOrder, viewSettings.showTagCloud]);
-  const { summaryByUnitId: unitTagSummaryByUnitId } = unitTagGeometry;
-  const [unitGeometryRevision, setUnitGeometryRevision] = useState(0);
-  useLayoutEffect(() => {
-    for (const [unitId, geometry] of employeeRowGeometryByUnitId) {
-      setOrgEditorUnitRowHeights(unitId, geometry.heights, geometry.orderedRows);
-    }
-    for (const [unitId, height] of unitTagGeometry.footerHeightByUnitId) {
-      setOrgEditorUnitTagFooterHeight(unitId, height);
-    }
-    setUnitGeometryRevision((revision) => revision + 1);
-  }, [employeeRowGeometryByUnitId, unitTagGeometry]);
-  const unitById = useMemo(
-    () => new Map(displayUnits.map((unit) => [unit.id, unit] as const)),
-    [displayUnits],
-  );
-  const primaryRootUnit = useMemo(
-    () => getPrimaryOrgEditorRootUnit(displayUnits, editor.layoutMode),
-    [displayUnits, editor.layoutMode],
-  );
-  const hasCollapsedUnits = displayUnits.some((unit) => unit.collapsed);
-  const toggleAllUnitsLabel = hasCollapsedUnits ? t("Expand all") : t("Collapse all");
-  const deferredSearchQuery = useDeferredValue(searchQuery);
-  const orgEditorSearchTokens = useMemo(
-    () => getSearchTokens(deferredSearchQuery),
-    [deferredSearchQuery],
-  );
-  const sourceIndex = useMemo<OrgEditorSourceIndex>(
-    () => ({
-      employeesById: employeeById,
-    }),
-    [employeeById],
-  );
-  const imageExportSource = useMemo<OrgEditorImageExportSource>(
-    () => ({
-      canvasElements: editor.canvasElements,
-      customEmployeeFieldDefinitions: store.employeeFieldDefinitions,
-      distributionEnabledUnitIds: distributionModeUnitIdSet,
-      distributionUnitIdsByEmployeeId,
-      employeeById,
-      layoutMode: editor.layoutMode,
-      sourceIndex,
-      tagDefinitions: store.tagDefinitions,
-      tagOrder,
-      units: displayUnits,
-      viewId: store.activeOrgViewId,
-      viewSettings,
-    }),
-    [
-      displayUnits,
-      distributionModeUnitIdSet,
-      distributionUnitIdsByEmployeeId,
-      editor.canvasElements,
-      editor.layoutMode,
-      employeeById,
-      sourceIndex,
-      store.activeOrgViewId,
-      store.employeeFieldDefinitions,
-      store.tagDefinitions,
-      tagOrder,
-      viewSettings,
-    ],
-  );
+    displayUnits,
+    distributionModeUnitIdSet,
+    distributionUnitIdsByEmployeeId,
+    ordinaryUnitIdsByEmployeeId,
+    employeeRowGeometryByUnitId,
+    unitTagSummaryByUnitId,
+    unitGeometryRevision,
+    unitById,
+    primaryRootUnit,
+    hasCollapsedUnits,
+    toggleAllUnitsLabel,
+    sourceIndex,
+    imageExportSource,
+    orgEditorSearchResults,
+    orgEditorSearchTokens,
+    employeeSummaryByUnitId,
+  } = display;
   const exportUnit = exportUnitId ? (unitById.get(exportUnitId) ?? null) : null;
   const noteUnit = noteUnitId ? (unitById.get(noteUnitId) ?? null) : null;
   const placementEmployee = placementTarget
@@ -1065,67 +662,6 @@ export const OrgStructureEditorTab = observer(() => {
       setPlacementTarget(null);
     }
   }, [placementEmployee, placementSourceExists, placementTarget, placementUnits.length]);
-  const orgEditorSearchResults = useMemo<OrgEditorSearchResult[]>(() => {
-    if (!units || orgEditorSearchTokens.length === 0) return [];
-
-    const unitResults: OrgEditorSearchResult[] = [];
-    const employeeResults: OrgEditorSearchResult[] = [];
-    const maxUnitResults = Math.min(12, ORG_EDITOR_SEARCH_RESULT_LIMIT);
-
-    for (const unit of displayUnits) {
-      if (unitResults.length >= maxUnitResults) break;
-
-      const unitSearchText = normalizeSearchValue(getOrgEditorUnitDisplayName(unit));
-
-      if (matchesSearchTokens(unitSearchText, orgEditorSearchTokens)) {
-        unitResults.push({
-          id: `unit:${unit.id}`,
-          type: "unit",
-          unit,
-        });
-      }
-    }
-
-    const maxEmployeeResults = ORG_EDITOR_SEARCH_RESULT_LIMIT - unitResults.length;
-
-    for (const unit of displayUnits) {
-      if (employeeResults.length >= maxEmployeeResults) break;
-
-      for (const employeeId of unit.employeeIds) {
-        if (employeeResults.length >= maxEmployeeResults) break;
-
-        const employee = employeeById.get(employeeId);
-        if (!employee) continue;
-
-        const employeeSearchDocument = employeeSearchDocumentByEmployeeId.get(employeeId);
-        const usernameSearchText = employee.username
-          ? normalizeSearchValue(`@${employee.username}`)
-          : "";
-        const employeeSearchText = `${employeeSearchDocument?.searchText ?? ""} ${usernameSearchText}`;
-
-        if (!matchesSearchTokens(employeeSearchText, orgEditorSearchTokens)) continue;
-
-        employeeResults.push({
-          employee,
-          id: `employee:${unit.id}:${employee.id}`,
-          type: "employee",
-          unit,
-        });
-      }
-    }
-
-    return [...unitResults, ...employeeResults];
-  }, [
-    displayUnits,
-    employeeById,
-    employeeSearchDocumentByEmployeeId,
-    orgEditorSearchTokens,
-    units,
-  ]);
-  const employeeSummaryByUnitId = useMemo(
-    () => buildOrgEditorUnitSummaryById(displayUnits),
-    [displayUnits],
-  );
 
   const screenToCanvasPoint = useCallback((point: ScreenPoint): CanvasPoint => {
     const bounds = canvasRef.current?.getBoundingClientRect();
@@ -1352,594 +888,35 @@ export const OrgStructureEditorTab = observer(() => {
 
     return () => resizeObserver.disconnect();
   }, [renderViewportToDom]);
-  const connectionDragUnitId = dragState?.type === "connection" ? dragState.unitId : null;
-
-  const pinnedVisibleUnitIds = useMemo(() => {
-    const unitIds = new Set<OrgEditorUnitId>();
-
-    if (searchPinnedUnitId) {
-      unitIds.add(searchPinnedUnitId);
-    }
-
-    if (exportUnitId) {
-      unitIds.add(exportUnitId);
-    }
-
-    if (contextMenu?.type === "employees") {
-      unitIds.add(contextMenu.unitId);
-    }
-
-    if (contextMenu?.type === "units") {
-      unitIds.add(contextMenu.anchorUnitId);
-    }
-
-    if (connectionDragUnitId) {
-      unitIds.add(connectionDragUnitId);
-    }
-
-    if (dragState?.type === "unit") {
-      for (const unitId of dragState.selectedUnitIds) unitIds.add(unitId);
-    }
-    if (dragState?.type === "canvasElement") {
-      for (const position of dragState.startUnitPositions) unitIds.add(position.unitId);
-    }
-
-    return unitIds;
-  }, [connectionDragUnitId, contextMenu, dragState, exportUnitId, searchPinnedUnitId]);
-
-  const unitSpatialIndex = useMemo(() => {
-    void unitGeometryRevision;
-    return createSpatialIndex(
-      displayUnits,
-      (unit) => getOrgEditorUnitBounds(unit),
-      ORG_EDITOR_SPATIAL_CELL_SIZE,
-    );
-  }, [displayUnits, unitGeometryRevision]);
-  const visibleUnitQuery = useMemo(
-    () => unitSpatialIndex.query(visibleWorldRect),
-    [unitSpatialIndex, visibleWorldRect],
-  );
-
-  const unitPreviewPositionById = useMemo(() => {
-    const positions = new Map<OrgEditorUnitId, CanvasPoint>();
-    if ((dragState?.type !== "unit" && dragState?.type !== "canvasElement") || !unitDragDelta) {
-      return positions;
-    }
-
-    for (const position of dragState.startUnitPositions) {
-      positions.set(position.unitId, {
-        x: position.x + unitDragDelta.x,
-        y: position.y + unitDragDelta.y,
-      });
-    }
-
-    return positions;
-  }, [dragState, unitDragDelta]);
-
-  const withUnitPreviewPosition = useCallback(
-    (unit: OrgEditorUnit) => {
-      const position = unitPreviewPositionById.get(unit.id);
-      return position ? { ...unit, ...position } : unit;
-    },
-    [unitPreviewPositionById],
-  );
-
-  const draggedCanvasElements = useMemo(() => {
-    if (dragState?.type === "canvasArrowCreate") {
-      const currentPoint = screenToCanvasPoint(dragState.currentScreenPoint);
-      return [moveOrgEditorArrowEndpointPreservingShape(dragState.draft, "end", currentPoint)];
-    }
-    if (dragState?.type !== "canvasElement") return [];
-    return getCanvasElementDragPreview(
-      dragState,
-      screenToCanvasPoint(dragState.currentScreenPoint),
-    );
-  }, [dragState, screenToCanvasPoint]);
-  const resolveExternalCanvasAnchorForPositions = useCallback(
-    (
-      ref: OrgEditorAnchorRef,
-      positionByUnitId?: ReadonlyMap<OrgEditorUnitId, CanvasPoint>,
-    ): CanvasPoint | null => {
-      void unitGeometryRevision;
-      if (ref.owner.type === "element") return null;
-      const unit = unitById.get(ref.owner.unitId);
-      if (!unit) return null;
-      const position = positionByUnitId?.get(unit.id);
-      const positionedUnit = position ? { ...unit, ...position } : unit;
-      return sceneAnchor(ref, positionedUnit, getOrgEditorUnitHeight(positionedUnit), () =>
-        getOrgEditorEmployeeRowLayout(positionedUnit),
-      );
-    },
-    [unitById, unitGeometryRevision],
-  );
-  const resolveExternalCanvasAnchor = useCallback(
-    (ref: OrgEditorAnchorRef) => resolveExternalCanvasAnchorForPositions(ref),
-    [resolveExternalCanvasAnchorForPositions],
-  );
-  const resolvePreviewExternalCanvasAnchor = useCallback(
-    (ref: OrgEditorAnchorRef) =>
-      resolveExternalCanvasAnchorForPositions(ref, unitPreviewPositionById),
-    [resolveExternalCanvasAnchorForPositions, unitPreviewPositionById],
-  );
-  const canvasElementById = sourceCanvasElementById;
-  const canvasElementOrderById = useMemo(
-    () => new Map(editor.canvasElements.map((element, index) => [element.id, index] as const)),
-    [editor.canvasElements],
-  );
-  const canvasDependencyIndexes = useMemo(
-    () => createOrgEditorCanvasDependencyIndexes(editor.canvasElements),
-    [editor.canvasElements],
-  );
-  const committedResolvedCanvasElementById = useMemo(
-    () =>
-      resolveOrgEditorCanvasElements({
-        elements: editor.canvasElements,
-        resolveExternalAnchor: resolveExternalCanvasAnchor,
-      }),
-    [editor.canvasElements, resolveExternalCanvasAnchor],
-  );
-  const committedResolvedCanvasElements = useMemo(
-    () =>
-      editor.canvasElements.flatMap((element) => {
-        const resolved = committedResolvedCanvasElementById.get(element.id);
-        return resolved ? [resolved.element] : [];
-      }),
-    [committedResolvedCanvasElementById, editor.canvasElements],
-  );
-  const canvasElementSpatialIndex = useMemo(
-    () =>
-      createSpatialIndex(
-        committedResolvedCanvasElements,
-        getOrgEditorCanvasElementBounds,
-        ORG_EDITOR_SPATIAL_CELL_SIZE,
-      ),
-    [committedResolvedCanvasElements],
-  );
-  const previewCanvasElementIds = useMemo(() => {
-    const initialIds = new Set<OrgEditorCanvasElementId>();
-    if (dragState?.type === "canvasArrowCreate") {
-      initialIds.add(dragState.draft.id);
-    } else if (dragState?.type === "canvasElement") {
-      for (const elementId of dragState.elementIds) initialIds.add(elementId);
-      for (const { unitId } of dragState.startUnitPositions) {
-        for (const elementId of canvasDependencyIndexes.dependentsByUnitId.get(unitId) ?? []) {
-          initialIds.add(elementId);
-        }
-      }
-    } else if (dragState?.type === "unit") {
-      for (const unitId of dragState.selectedUnitIds) {
-        for (const elementId of canvasDependencyIndexes.dependentsByUnitId.get(unitId) ?? []) {
-          initialIds.add(elementId);
-        }
-      }
-    }
-    return getOrgEditorCanvasDependentClosure(
-      initialIds,
-      canvasDependencyIndexes.dependentsByElementId,
-    );
-  }, [canvasDependencyIndexes, dragState]);
-  const previewCanvasElementSources = useMemo(() => {
-    const draggedById = new Map(draggedCanvasElements.map((element) => [element.id, element]));
-    return [...previewCanvasElementIds].flatMap((elementId) => {
-      const element = draggedById.get(elementId) ?? canvasElementById.get(elementId);
-      return element ? [element] : [];
-    });
-  }, [canvasElementById, draggedCanvasElements, previewCanvasElementIds]);
-  const previewResolvedCanvasElementById = useMemo(
-    () =>
-      resolveOrgEditorCanvasElementSubset({
-        elements: previewCanvasElementSources,
-        fallbackResolvedById: committedResolvedCanvasElementById,
-        resolveExternalAnchor: resolvePreviewExternalCanvasAnchor,
-      }),
-    [
-      committedResolvedCanvasElementById,
-      previewCanvasElementSources,
-      resolvePreviewExternalCanvasAnchor,
-    ],
-  );
-  const resolvedCanvasElementById = useMemo(
-    () => new Map([...committedResolvedCanvasElementById, ...previewResolvedCanvasElementById]),
-    [committedResolvedCanvasElementById, previewResolvedCanvasElementById],
-  );
-  const visibleCanvasElementQuery = useMemo(
-    () => canvasElementSpatialIndex.query(visibleWorldRect),
-    [canvasElementSpatialIndex, visibleWorldRect],
-  );
-  const visibleCanvasElements = useMemo(() => {
-    const candidates = new Map<OrgEditorCanvasElementId, OrgEditorCanvasElement>();
-    for (const committedElement of visibleCanvasElementQuery.items) {
-      const element = resolvedCanvasElementById.get(committedElement.id)?.element;
-      if (element) candidates.set(element.id, element);
-    }
-    for (const elementId of previewCanvasElementIds) {
-      const element = resolvedCanvasElementById.get(elementId)?.element;
-      if (
-        element &&
-        canvasRectsIntersect(getOrgEditorCanvasElementBounds(element), visibleWorldRect)
-      ) {
-        candidates.set(element.id, element);
-      }
-    }
-    for (const elementId of selectedCanvasElementIds) {
-      const element = resolvedCanvasElementById.get(elementId)?.element;
-      if (element) candidates.set(element.id, element);
-    }
-    return [...candidates.values()]
-      .filter(
-        (element) =>
-          selectedCanvasElementIds.has(element.id) ||
-          canvasRectsIntersect(getOrgEditorCanvasElementBounds(element), visibleWorldRect),
-      )
-      .sort(
-        (first, second) =>
-          (canvasElementOrderById.get(first.id) ?? Number.MAX_SAFE_INTEGER) -
-          (canvasElementOrderById.get(second.id) ?? Number.MAX_SAFE_INTEGER),
-      );
-  }, [
-    canvasElementOrderById,
-    previewCanvasElementIds,
+  const {
+    visibleUnitQuery,
     resolvedCanvasElementById,
-    selectedCanvasElementIds,
-    visibleCanvasElementQuery.items,
-    visibleWorldRect,
-  ]);
-  const selectedCanvasElementBounds = useMemo(
-    () =>
-      getOrgEditorCanvasElementsBounds(
-        [...selectedCanvasElementIds].flatMap((elementId) => {
-          const element = resolvedCanvasElementById.get(elementId)?.element;
-          return element ? [element] : [];
-        }),
-      ),
-    [resolvedCanvasElementById, selectedCanvasElementIds],
-  );
-
-  const getCanvasAnchorTarget = useCallback(
-    (point: CanvasPoint, sourceElementId?: OrgEditorCanvasElementId) => {
-      const radius = 16 / Math.max(MIN_CANVAS_SCALE, renderViewportRef.current.scale);
-      const queryRect = {
-        height: radius * 2,
-        width: radius * 2,
-        x: point.x - radius,
-        y: point.y - radius,
-      };
-      const targets: Array<
-        Omit<OrgEditorAnchorTarget, "nearest"> & {
-          containsPointer: boolean;
-          distance: number;
-          priority: number;
-        }
-      > = [];
-      for (const unit of unitSpatialIndex.query(queryRect).items) {
-        const positionedUnit = withUnitPreviewPosition(unit);
-        const bounds = getOrgEditorUnitBounds(positionedUnit);
-        const unitAnchors = ORG_EDITOR_RECT_ANCHOR_IDS.map((anchorId) => ({
-          point: getOrgEditorRectAnchorPoint({ ...bounds, rotation: 0 }, anchorId),
-          ref: { anchorId, owner: { type: "unit" as const, unitId: unit.id } },
-        }));
-        targets.push({
-          anchors: unitAnchors,
-          bounds,
-          containsPointer: isPointInsideRect(point, bounds),
-          distance: Math.min(
-            ...unitAnchors.map((candidate) =>
-              Math.hypot(candidate.point.x - point.x, candidate.point.y - point.y),
-            ),
-          ),
-          ownerKey: `unit:${unit.id}`,
-          priority: 200,
-          rotation: 0,
-        });
-        if (!positionedUnit.collapsed) {
-          const rowLayout = getOrgEditorEmployeeRowLayout(positionedUnit);
-          const rowIndex = findOrgEditorEmployeeRowIndex(
-            rowLayout,
-            point.y -
-              positionedUnit.y -
-              ORG_EDITOR_UNIT_BORDER_WIDTH -
-              ORG_EDITOR_UNIT_HEADER_HEIGHT -
-              ORG_EDITOR_UNIT_EMPLOYEE_LIST_TOP_PADDING,
-          );
-          const row = rowLayout.rows[rowIndex];
-          if (row) {
-            const employeeBounds = rowSurface(positionedUnit, rowLayout, rowIndex);
-            const employeeAnchors = ORG_EDITOR_EMPLOYEE_ANCHOR_IDS.map((anchorId) => ({
-              point: sideAnchor(employeeBounds, anchorId),
-              ref: {
-                anchorId,
-                owner:
-                  row.type === "employee"
-                    ? { employeeId: row.employeeId, type: "employee" as const, unitId: unit.id }
-                    : {
-                        staffingSlotId: row.staffingSlot.id,
-                        type: "staffingSlot" as const,
-                        unitId: unit.id,
-                      },
-              },
-            }));
-            targets.push({
-              anchors: employeeAnchors,
-              bounds: employeeBounds,
-              containsPointer: isPointInsideRect(point, employeeBounds),
-              distance: Math.min(
-                ...employeeAnchors.map((candidate) =>
-                  Math.hypot(candidate.point.x - point.x, candidate.point.y - point.y),
-                ),
-              ),
-              ownerKey:
-                row.type === "employee"
-                  ? `employee:${unit.id}:${row.employeeId}`
-                  : `staffingSlot:${unit.id}:${row.staffingSlot.id}`,
-              priority: 300,
-              rotation: 0,
-            });
-          }
-        }
-      }
-      for (const element of canvasElementSpatialIndex.query(queryRect).items) {
-        if (element.id === sourceElementId) continue;
-        const anchorIds =
-          element.type === "arrow" ? ORG_EDITOR_ARROW_ANCHOR_IDS : ORG_EDITOR_RECT_ANCHOR_IDS;
-        const anchors = anchorIds.flatMap((anchorId) => {
-          const anchorPoint = getOrgEditorCanvasElementAnchorPoint(element, anchorId);
-          return anchorPoint
-            ? [
-                {
-                  point: anchorPoint,
-                  ref: {
-                    anchorId,
-                    owner: { elementId: element.id, type: "element" as const },
-                  },
-                },
-              ]
-            : [];
-        });
-        if (anchors.length === 0) continue;
-        const elementOrder = canvasElementOrderById.get(element.id) ?? 0;
-        targets.push({
-          anchors,
-          bounds:
-            element.type === "arrow"
-              ? getOrgEditorCanvasElementBounds(element)
-              : {
-                  height: element.height,
-                  width: element.width,
-                  x: element.x,
-                  y: element.y,
-                },
-          containsPointer: isPointInsideCanvasElement(point, element),
-          distance: Math.min(
-            ...anchors.map((candidate) =>
-              Math.hypot(candidate.point.x - point.x, candidate.point.y - point.y),
-            ),
-          ),
-          ownerKey: `element:${element.id}`,
-          priority: (element.layer === "aboveUnits" ? 400 : 100) + elementOrder / 10_000,
-          rotation: element.type === "arrow" ? 0 : element.rotation,
-        });
-      }
-      const target =
-        targets
-          .filter((candidate) => candidate.containsPointer)
-          .sort((first, second) => second.priority - first.priority)[0] ??
-        targets
-          .filter((candidate) => candidate.distance <= radius)
-          .sort(
-            (first, second) => first.distance - second.distance || second.priority - first.priority,
-          )[0];
-      if (!target) return null;
-      const nearest =
-        target.anchors
-          .map((candidate) => ({
-            ...candidate,
-            distance: Math.hypot(candidate.point.x - point.x, candidate.point.y - point.y),
-          }))
-          .filter((candidate) => candidate.distance <= radius)
-          .sort((first, second) => first.distance - second.distance)[0] ?? null;
-      return {
-        anchors: target.anchors,
-        bounds: target.bounds,
-        nearest,
-        ownerKey: target.ownerKey,
-        rotation: target.rotation,
-      } satisfies OrgEditorAnchorTarget;
-    },
-    [canvasElementOrderById, canvasElementSpatialIndex, unitSpatialIndex, withUnitPreviewPosition],
-  );
-  const getNearestCanvasAnchor = useCallback(
-    (point: CanvasPoint, sourceElementId?: OrgEditorCanvasElementId) =>
-      getCanvasAnchorTarget(point, sourceElementId)?.nearest ?? null,
-    [getCanvasAnchorTarget],
-  );
-
-  const visibleUnits = useMemo(() => {
-    const nextVisibleUnits = [...visibleUnitQuery.items];
-    const queriedUnitIds = new Set(nextVisibleUnits.map((unit) => unit.id));
-
-    for (const unitId of pinnedVisibleUnitIds) {
-      const unit = unitById.get(unitId);
-      if (unit && !queriedUnitIds.has(unitId)) nextVisibleUnits.push(unit);
-    }
-
-    return nextVisibleUnits.map(withUnitPreviewPosition);
-  }, [pinnedVisibleUnitIds, unitById, visibleUnitQuery.items, withUnitPreviewPosition]);
-
-  const connectionEntries = useMemo(() => {
-    void unitGeometryRevision;
-    const entries: OrgEditorConnectionEntry[] = [];
-
-    for (const unit of displayUnits) {
-      if (!unit.parentId) continue;
-
-      const parentUnit = unitById.get(unit.parentId);
-      if (!parentUnit) continue;
-
-      const parentBounds = getOrgEditorUnitBounds(parentUnit);
-      const unitBounds = getOrgEditorUnitBounds(unit);
-      entries.push({
-        bounds: {
-          height:
-            Math.max(parentBounds.y + parentBounds.height, unitBounds.y + unitBounds.height) -
-            Math.min(parentBounds.y, unitBounds.y),
-          width:
-            Math.max(parentBounds.x + parentBounds.width, unitBounds.x + unitBounds.width) -
-            Math.min(parentBounds.x, unitBounds.x),
-          x: Math.min(parentBounds.x, unitBounds.x),
-          y: Math.min(parentBounds.y, unitBounds.y),
-        },
-        parentUnit,
-        unit,
-      });
-    }
-
-    return entries;
-  }, [displayUnits, unitById, unitGeometryRevision]);
-  const connectionSpatialIndex = useMemo(
-    () =>
-      createSpatialIndex(connectionEntries, (entry) => entry.bounds, ORG_EDITOR_SPATIAL_CELL_SIZE),
-    [connectionEntries],
-  );
-  const visibleConnectionQuery = useMemo(
-    () => connectionSpatialIndex.query(visibleWorldRect),
-    [connectionSpatialIndex, visibleWorldRect],
-  );
-  const dragConnectionEntries = useMemo(() => {
-    if (dragState?.type !== "unit") return [];
-
-    const movingUnitIds = new Set(dragState.selectedUnitIds);
-    return connectionEntries.filter(
-      (entry) => movingUnitIds.has(entry.unit.id) || movingUnitIds.has(entry.parentUnit.id),
-    );
-  }, [connectionEntries, dragState]);
-
-  const visibleConnectionUnits = useMemo(() => {
-    const entriesByUnitId = new Map<OrgEditorUnitId, OrgEditorConnectionEntry>();
-
-    for (const entry of visibleConnectionQuery.items) entriesByUnitId.set(entry.unit.id, entry);
-    for (const entry of dragConnectionEntries) entriesByUnitId.set(entry.unit.id, entry);
-
-    return [...entriesByUnitId.values()].map((entry) => ({
-      parentUnit: withUnitPreviewPosition(entry.parentUnit),
-      unit: withUnitPreviewPosition(entry.unit),
-    }));
-  }, [dragConnectionEntries, visibleConnectionQuery.items, withUnitPreviewPosition]);
-
-  const distributionConnections = useMemo(() => {
-    const selectedItems = selectionPreview ?? editor.selectedItems;
-    const selectedItem = getEditorDistributionSelection(selectedItems, distributionModeUnitIdSet);
-    if (!selectedItem) return [];
-    if (
-      !distributionUnitIdsByEmployeeId.get(selectedItem.employeeId)?.includes(selectedItem.unitId)
-    ) {
-      return [];
-    }
-
-    const sourceUnit = unitById.get(selectedItem.unitId);
-    if (!sourceUnit) return [];
-    const sourcePlacement = getEditorDistributionPlacement({
-      groupByTag: viewSettings.groupByTag,
-      employeeById,
-      employeeId: selectedItem.employeeId,
-      unit: withUnitPreviewPosition(sourceUnit),
-    });
-
-    return getEditorEmployeeOtherUnitIds(
-      distributionUnitIdsByEmployeeId,
-      selectedItem.employeeId,
-      selectedItem.unitId,
-    ).flatMap((targetUnitId) => {
-      const targetUnit = unitById.get(targetUnitId);
-      if (!targetUnit) return [];
-      const targetPlacement = getEditorDistributionPlacement({
-        groupByTag: viewSettings.groupByTag,
-        employeeById,
-        employeeId: selectedItem.employeeId,
-        unit: withUnitPreviewPosition(targetUnit),
-      });
-      const connection = createEditorDistributionConnection({
-        source: sourcePlacement.bounds,
-        target: targetPlacement.bounds,
-        targetHiddenByCollapse: targetPlacement.hiddenByCollapse,
-      });
-      if (!editorDistributionConnectionIntersectsRect(connection, visibleWorldRect)) return [];
-      return [{ ...connection, targetUnitId }];
-    });
-  }, [
-    viewSettings.groupByTag,
-    distributionModeUnitIdSet,
-    distributionUnitIdsByEmployeeId,
-    editor.selectedItems,
-    employeeById,
+    visibleCanvasElementQuery,
+    visibleCanvasElements,
+    selectedCanvasElementBounds,
+    getCanvasAnchorTarget,
+    getNearestCanvasAnchor,
+    visibleUnits,
+    visibleConnectionUnits,
+    distributionConnections,
+    getConnectionDropTarget,
+    getEmployeeDropTarget,
+    getStaffingSlotDropTarget,
+    getUnitsInsideCanvasRect,
+  } = useEditorSceneQueries({
+    editor,
+    display,
+    dragState,
     selectionPreview,
-    unitById,
+    contextMenu,
+    exportUnitId,
+    searchPinnedUnitId,
+    renderViewportRef,
     visibleWorldRect,
-    withUnitPreviewPosition,
-  ]);
-
-  const getConnectionDropTarget = useCallback(
-    (unitId: OrgEditorUnitId, point: CanvasPoint) => {
-      const forbiddenUnitIds = new Set(getOrgEditorUnitDescendantIds(editor.units, unitId));
-
-      return (
-        [...visibleUnits]
-          .reverse()
-          .find(
-            (unit) =>
-              !forbiddenUnitIds.has(unit.id) &&
-              isPointInsideRect(point, getOrgEditorUnitBounds(unit)),
-          ) ?? null
-      );
-    },
-    [editor.units, visibleUnits],
-  );
-
-  const getEmployeeDropTarget = useCallback(
-    (point: CanvasPoint, excludedUnitIds?: ReadonlySet<OrgEditorUnitId>) => {
-      const unit = [...visibleUnits]
-        .reverse()
-        .find(
-          (unit) =>
-            !excludedUnitIds?.has(unit.id) &&
-            unit.liveFilter === null &&
-            isPointInsideRect(point, getOrgEditorUnitBounds(unit)),
-        );
-      if (!unit) return null;
-      return unit;
-    },
-    [visibleUnits],
-  );
-
-  const getStaffingSlotDropTarget = useCallback(
-    (point: CanvasPoint) =>
-      [...visibleUnits]
-        .reverse()
-        .find((unit) => isPointInsideRect(point, getOrgEditorUnitBounds(unit))) ?? null,
-    [visibleUnits],
-  );
-
-  const getUnitsInsideCanvasRect = useCallback(
-    (firstPoint: CanvasPoint, secondPoint: CanvasPoint) => {
-      const selectedItems: OrgEditorSelectedItem[] = [];
-      const canvasRect = {
-        height: Math.abs(secondPoint.y - firstPoint.y),
-        width: Math.abs(secondPoint.x - firstPoint.x),
-        x: Math.min(firstPoint.x, secondPoint.x),
-        y: Math.min(firstPoint.y, secondPoint.y),
-      };
-
-      for (const unit of unitSpatialIndex.query(canvasRect).items) {
-        selectedItems.push({ type: "unit", unitId: unit.id });
-      }
-      for (const element of canvasElementSpatialIndex.query(canvasRect).items) {
-        selectedItems.push({ elementId: element.id, type: "element" });
-      }
-
-      return selectedItems;
-    },
-    [canvasElementSpatialIndex, unitSpatialIndex],
-  );
-
+    unitDragDelta,
+    sourceCanvasElementById,
+    screenToCanvasPoint,
+  });
   const setActiveDragState = useCallback((nextDragState: DragState | null) => {
     dragStateFrameSchedulerRef.current?.cancel();
     dragStateRef.current = nextDragState;
@@ -2061,183 +1038,14 @@ export const OrgStructureEditorTab = observer(() => {
     setTransientSelectionPreview,
   });
 
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      const target = event.target;
-      if (target instanceof Element && target.closest("input, textarea, [contenteditable=true]")) {
-        return;
-      }
-
-      const key = event.key.toLocaleLowerCase();
-
-      if (event.key === "Escape") {
-        if (
-          event.defaultPrevented ||
-          contextMenu ||
-          dragStateRef.current ||
-          editor.selectedElementIds.size === 0
-        ) {
-          return;
-        }
-        event.preventDefault();
-        editor.clearSelection();
-        return;
-      }
-
-      if ((event.metaKey || event.ctrlKey) && key === "z") {
-        if (!canEditLayout) return;
-        event.preventDefault();
-        if (event.shiftKey) {
-          editor.redo();
-        } else {
-          editor.undo();
-        }
-        return;
-      }
-
-      if ((event.metaKey || event.ctrlKey) && key === "y") {
-        if (!canEditLayout) return;
-        event.preventDefault();
-        editor.redo();
-        return;
-      }
-
-      if ((event.metaKey || event.ctrlKey) && key === "a") {
-        event.preventDefault();
-        editor.selectAllCanvasItems();
-        return;
-      }
-
-      if ((event.metaKey || event.ctrlKey) && key === "c") {
-        const clipboard = editor.copySelected();
-        pendingKeyboardCopyTokenRef.current = clipboard?.token ?? null;
-        if (clipboard) void writeEditorClipboardMarker(clipboard.token);
-        const pendingToken = clipboard?.token ?? null;
-        window.setTimeout(() => {
-          if (pendingKeyboardCopyTokenRef.current === pendingToken) {
-            pendingKeyboardCopyTokenRef.current = null;
-          }
-        }, 0);
-        return;
-      }
-
-      if ((event.metaKey || event.ctrlKey) && key === "v" && canEditLayout && editor.canPaste) {
-        const requestId = pasteRequestSequenceRef.current + 1;
-        pasteRequestSequenceRef.current = requestId;
-        pendingPasteRequestIdsRef.current.push(requestId);
-        lastPasteFallbackAtRef.current = 0;
-        const timeoutId = window.setTimeout(() => {
-          pasteFallbackTimeoutsRef.current.delete(requestId);
-          if (!pendingPasteRequestIdsRef.current.includes(requestId)) return;
-          pendingPasteRequestIdsRef.current = pendingPasteRequestIdsRef.current.filter(
-            (pendingId) => pendingId !== requestId,
-          );
-          lastPasteFallbackAtRef.current = Date.now();
-          editor.pasteAt(getCanvasCenterPoint());
-        }, 100);
-        pasteFallbackTimeoutsRef.current.set(requestId, timeoutId);
-        return;
-      }
-
-      if ((event.metaKey || event.ctrlKey) && key === "d") {
-        if (!canEditLayout) return;
-        event.preventDefault();
-        editor.duplicateSelectedCanvasElements();
-        return;
-      }
-
-      if (event.key === "Backspace" || event.key === "Delete") {
-        const permitted = editor.selectedItems.every((item) => {
-          if (item.type === "element") return canEditLayout;
-          if (item.type === "unit") return can("unit.delete", { unitId: item.unitId });
-          if (item.type === "employee") {
-            return can("employee.assignments.update", { unitId: item.unitId });
-          }
-          return can("staffingSlot.delete", { unitId: item.unitId });
-        });
-        if (!permitted) return;
-        event.preventDefault();
-        store.deleteEditorSelection();
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [can, canEditLayout, contextMenu, editor, getCanvasCenterPoint, store]);
-
-  useEffect(() => {
-    const handleCopy = (event: ClipboardEvent) => {
-      const target = event.target;
-      if (target instanceof Element && target.closest("input, textarea, [contenteditable=true]")) {
-        return;
-      }
-      const pendingToken = pendingKeyboardCopyTokenRef.current;
-      const clipboard =
-        pendingToken && editor.clipboard?.token === pendingToken
-          ? editor.clipboard
-          : editor.copySelected();
-      pendingKeyboardCopyTokenRef.current = null;
-      if (!clipboard) return;
-
-      if (event.clipboardData) {
-        try {
-          setEditorClipboardMarker(event.clipboardData, clipboard.token);
-          event.preventDefault();
-          return;
-        } catch {
-          // A restricted clipboard falls back to the async API without affecting internal copy.
-        }
-      }
-      void writeEditorClipboardMarker(clipboard.token);
-    };
-    window.addEventListener("copy", handleCopy);
-    return () => window.removeEventListener("copy", handleCopy);
-  }, [editor]);
-
-  useEffect(() => {
-    const handlePaste = (event: ClipboardEvent) => {
-      const target = event.target;
-      if (target instanceof Element && target.closest("input, textarea, [contenteditable=true]")) {
-        return;
-      }
-      if (!event.clipboardData) {
-        if (Date.now() - lastPasteFallbackAtRef.current < 250) event.preventDefault();
-        return;
-      }
-      const requestId = pendingPasteRequestIdsRef.current.shift();
-      const hadPendingKeyboardPaste = requestId !== undefined;
-      if (requestId !== undefined) {
-        const timeoutId = pasteFallbackTimeoutsRef.current.get(requestId);
-        if (timeoutId !== undefined) window.clearTimeout(timeoutId);
-        pasteFallbackTimeoutsRef.current.delete(requestId);
-      }
-      if (!hadPendingKeyboardPaste && Date.now() - lastPasteFallbackAtRef.current < 250) {
-        event.preventDefault();
-        return;
-      }
-      lastPasteFallbackAtRef.current = 0;
-      const imageFile = [...event.clipboardData.items]
-        .find((item) => item.kind === "file" && item.type.startsWith("image/"))
-        ?.getAsFile();
-      const pasteSource = resolveEditorClipboardPasteSource({
-        currentToken: editor.clipboard?.token ?? null,
-        hasImage: Boolean(imageFile),
-        markerToken: readEditorClipboardMarker(event.clipboardData),
-      });
-      event.preventDefault();
-      if (pasteSource === "structure") {
-        if (canEditLayout && editor.canPaste) editor.pasteAt(getCanvasCenterPoint());
-        return;
-      }
-      if (pasteSource === "image" && imageFile) {
-        void insertCanvasImageFile(imageFile);
-      }
-    };
-    window.addEventListener("paste", handlePaste);
-    return () => window.removeEventListener("paste", handlePaste);
-  }, [canEditLayout, editor, getCanvasCenterPoint, insertCanvasImageFile]);
-
+  useEditorKeyboard({
+    store,
+    canEditLayout,
+    contextMenu,
+    dragStateRef,
+    getCanvasCenterPoint,
+    insertCanvasImageFile,
+  });
   const handleWheel = useCallback(
     (event: WheelEvent) => {
       event.preventDefault();
@@ -2278,8 +1086,6 @@ export const OrgStructureEditorTab = observer(() => {
     canvas.addEventListener("wheel", handleWheel, { passive: false });
     return () => canvas.removeEventListener("wheel", handleWheel);
   }, [handleWheel, units]);
-
-  if (!units) return null;
 
   const openCreateUnit = (point: CanvasPoint, parentId: OrgEditorUnitId | null = null) => {
     if (!can("unit.create", parentId ? { unitId: parentId } : undefined)) return;
@@ -2881,363 +1687,29 @@ export const OrgStructureEditorTab = observer(() => {
     setEditingCanvasRichTextDraft(draft);
   };
 
-  const handleUnitPointerDown = (
-    event: React.PointerEvent<HTMLFieldSetElement>,
-    unit: OrgEditorUnit,
-  ) => {
-    if (event.button !== 0) return;
-    if (startCanvasArrowGesture(event)) return;
-    event.preventDefault();
-    event.stopPropagation();
-
-    const item = { type: "unit", unitId: unit.id } satisfies OrgEditorSelectedItem;
-    const mode = selectionModeFromEvent(event);
-    const selectionIntent = getUnitPointerSelectionIntent({
-      clickedUnitId: unit.id,
-      selectedUnitIds,
-      toggle: mode === "toggle",
-    });
-    const selectedUnitIdsForDrag = selectionIntent.dragUnitIds;
-    const screenPoint = getPointerScreenPoint(event.nativeEvent);
-
-    if (!selectionIntent.preserveForPotentialGroupDrag) editor.selectItem(item, mode);
-    if (!canEditLayout) return;
-    const mixedElementIds = [...editor.selectedElementIds];
-    if (mixedElementIds.length > 0 && editor.selectedUnitIds.has(unit.id)) {
-      const sourceElements = mixedElementIds.flatMap((elementId) => {
-        const resolved = resolvedCanvasElementById.get(elementId)?.element;
-        return resolved ? [cloneOrgEditorCanvasElement(resolved)] : [];
-      });
-      const sourceBounds = getOrgEditorCanvasElementsBounds(sourceElements);
-      if (sourceBounds) {
-        setActiveDragState({
-          currentScreenPoint: screenPoint,
-          elementIds: mixedElementIds,
-          handle: { type: "move" },
-          preserveAspectRatio: event.shiftKey,
-          selectOnClick: selectionIntent.preserveForPotentialGroupDrag ? item : null,
-          sourceBounds,
-          sourceElements,
-          startCanvasPoint: screenToCanvasPoint(screenPoint),
-          startScreenPoint: screenPoint,
-          startUnitPositions: editor.units
-            .filter((currentUnit) => editor.selectedUnitIds.has(currentUnit.id))
-            .map((currentUnit) => ({
-              unitId: currentUnit.id,
-              x: currentUnit.x,
-              y: currentUnit.y,
-            })),
-          startViewport: { ...renderViewportRef.current },
-          type: "canvasElement",
-        });
-        return;
-      }
-    }
-    setActiveDragState({
-      historySnapshot: editor.createCommandSnapshot(),
-      selectOnClick: selectionIntent.preserveForPotentialGroupDrag ? item : null,
-      selectedUnitIds: selectedUnitIdsForDrag,
-      currentScreenPoint: screenPoint,
-      startCanvasPoint: screenToCanvasPoint(screenPoint),
-      startUnitPositions: editor.units
-        .filter((currentUnit) => selectedUnitIdsForDrag.includes(currentUnit.id))
-        .map((currentUnit) => ({
-          unitId: currentUnit.id,
-          x: currentUnit.x,
-          y: currentUnit.y,
-        })),
-      startScreenPoint: screenPoint,
-      startViewport: { ...renderViewportRef.current },
-      type: "unit",
-    });
-  };
-
-  const handleUnitDoubleClick = (
-    event: React.MouseEvent<HTMLFieldSetElement>,
-    unit: OrgEditorUnit,
-  ) => {
-    if (!canEditLayout) return;
-    const target = event.target;
-
-    if (
-      target instanceof Element &&
-      target.closest("button,input,textarea,select,a,[contenteditable='true']")
-    ) {
-      return;
-    }
-
-    if (!selectedUnitIds.has(unit.id)) return;
-
-    event.preventDefault();
-    event.stopPropagation();
-    editor.setUnitsCollapsed([unit.id], !unit.collapsed);
-  };
-
-  const handleConnectionPointerDown = (
-    event: React.PointerEvent<HTMLButtonElement>,
-    unit: OrgEditorUnit,
-  ) => {
-    if (!canEditLayout || event.button !== 0) return;
-    if (startCanvasArrowGesture(event)) return;
-    event.preventDefault();
-    event.stopPropagation();
-
-    const screenPoint = getPointerScreenPoint(event.nativeEvent);
-
-    editor.setSelectedItems([{ type: "unit", unitId: unit.id }]);
-    setActiveDragState({
-      currentScreenPoint: screenPoint,
-      startScreenPoint: screenPoint,
-      startViewport: { ...renderViewportRef.current },
-      type: "connection",
-      unitId: unit.id,
-    });
-  };
-
-  const handleUnitContextMenu = (
-    event: React.MouseEvent<HTMLFieldSetElement>,
-    unit: OrgEditorUnit,
-  ) => {
-    event.preventDefault();
-    event.stopPropagation();
-
-    const unitIsSelected = selectedUnitIds.has(unit.id);
-    const hasOnlyUnitSelection =
-      editor.selectedItems.length > 0 &&
-      editor.selectedItems.every((selectedItem) => selectedItem.type === "unit");
-    const unitIds = unitIsSelected && hasOnlyUnitSelection ? [...selectedUnitIds] : [unit.id];
-
-    if (!unitIsSelected || !hasOnlyUnitSelection) {
-      editor.setSelectedItems([{ type: "unit", unitId: unit.id }]);
-    }
-
-    const screenPoint = { x: event.clientX, y: event.clientY };
-
-    setContextMenu({
-      anchorUnitId: unit.id,
-      canvasPoint: screenToCanvasPoint(screenPoint),
-      screenPoint,
-      type: "units",
-      unitIds,
-    });
-  };
-
-  const getNextEmployeeSelection = (
-    event: React.PointerEvent<HTMLButtonElement>,
-    unit: OrgEditorUnit,
-    employeeId: EmployeeId,
-  ) => {
-    const item = {
-      employeeId,
-      type: "employee",
-      unitId: unit.id,
-    } satisfies OrgEditorSelectedItem;
-
-    if (event.shiftKey) {
-      const visibleEmployeeIds = getOrgEditorVisibleEmployeeIds(
-        unit,
-        employeeById,
-        viewSettings.groupByTag,
-      );
-      const sameUnitAnchor =
-        lastEmployeeSelectionRef.current?.unitId === unit.id
-          ? lastEmployeeSelectionRef.current.employeeId
-          : null;
-      const selectedSameUnitEmployeeId = editor.selectedItems.find(
-        (selectedItem): selectedItem is Extract<OrgEditorSelectedItem, { type: "employee" }> =>
-          selectedItem.type === "employee" && selectedItem.unitId === unit.id,
-      )?.employeeId;
-      const anchorEmployeeId = sameUnitAnchor ?? selectedSameUnitEmployeeId ?? employeeId;
-      const anchorIndex = visibleEmployeeIds.indexOf(anchorEmployeeId);
-      const employeeIndex = visibleEmployeeIds.indexOf(employeeId);
-      const rangeEmployeeIds =
-        anchorIndex >= 0 && employeeIndex >= 0
-          ? visibleEmployeeIds.slice(
-              Math.min(anchorIndex, employeeIndex),
-              Math.max(anchorIndex, employeeIndex) + 1,
-            )
-          : [employeeId];
-      const rangeItems = rangeEmployeeIds.map((rangeEmployeeId) => ({
-        employeeId: rangeEmployeeId,
-        type: "employee" as const,
-        unitId: unit.id,
-      }));
-
-      if (event.metaKey || event.ctrlKey) {
-        return [...editor.selectedItems, ...rangeItems];
-      }
-
-      return rangeItems;
-    }
-
-    const itemKey = createOrgEditorSelectedItemKey(item);
-
-    lastEmployeeSelectionRef.current = { employeeId, unitId: unit.id };
-
-    if (event.metaKey || event.ctrlKey) {
-      const existingItems = editor.selectedItems.filter(
-        (selectedItem) => createOrgEditorSelectedItemKey(selectedItem) !== itemKey,
-      );
-
-      return existingItems.length === editor.selectedItems.length
-        ? [...existingItems, item]
-        : existingItems;
-    }
-
-    return [item];
-  };
-
-  const handleEmployeePointerDown = (
-    event: React.PointerEvent<HTMLButtonElement>,
-    unit: OrgEditorUnit,
-    employeeId: EmployeeId,
-  ) => {
-    if (event.button !== 0) return;
-    if (startCanvasArrowGesture(event)) return;
-    event.preventDefault();
-    event.stopPropagation();
-    if (unit.liveFilter !== null) {
-      editor.setSelectedItems([{ employeeId, type: "employee", unitId: unit.id }]);
-      return;
-    }
-
-    const item = {
-      employeeId,
-      type: "employee",
-      unitId: unit.id,
-    } satisfies OrgEditorSelectedItem;
-    const hasOnlyEmployeeSelection =
-      editor.selectedItems.length > 0 &&
-      editor.selectedItems.every((selectedItem) => selectedItem.type === "employee");
-    const shouldKeepCurrentSelectionForDrag =
-      !event.metaKey &&
-      !event.ctrlKey &&
-      !event.shiftKey &&
-      hasOnlyEmployeeSelection &&
-      selectedItemKeySet.has(createOrgEditorSelectedItemKey(item));
-    const selectedItems = shouldKeepCurrentSelectionForDrag
-      ? editor.selectedItems
-      : getNextEmployeeSelection(event, unit, employeeId);
-    const selectedItemsForDrag = selectedItems.filter(
-      (selectedItem) =>
-        selectedItem.type === "employee" &&
-        editor.units.find((candidateUnit) => candidateUnit.id === selectedItem.unitId)
-          ?.liveFilter === null,
-    );
-    const screenPoint = getPointerScreenPoint(event.nativeEvent);
-
-    editor.setSelectedItems(selectedItemsForDrag);
-    if (!can("employee.assignments.update", { unitId: unit.id })) return;
-    setActiveDragState({
-      currentScreenPoint: screenPoint,
-      selectedItems: selectedItemsForDrag,
-      startCanvasPoint: screenToCanvasPoint(screenPoint),
-      startScreenPoint: screenPoint,
-      startViewport: { ...renderViewportRef.current },
-      type: "employee",
-    });
-  };
-
-  const handleEmployeeContextMenu = (
-    event: React.MouseEvent<HTMLButtonElement>,
-    unit: OrgEditorUnit,
-    employeeId: EmployeeId,
-  ) => {
-    event.preventDefault();
-    event.stopPropagation();
-
-    const item = {
-      employeeId,
-      type: "employee",
-      unitId: unit.id,
-    } satisfies OrgEditorSelectedItem;
-    const itemKey = createOrgEditorSelectedItemKey(item);
-    const hasOnlyEmployeeSelection =
-      editor.selectedItems.length > 0 &&
-      editor.selectedItems.every((selectedItem) => selectedItem.type === "employee");
-
-    if (!selectedItemKeySet.has(itemKey) || !hasOnlyEmployeeSelection) {
-      editor.setSelectedItems([item]);
-    }
-
-    const screenPoint = { x: event.clientX, y: event.clientY };
-
-    setContextMenu({
-      canvasPoint: screenToCanvasPoint(screenPoint),
-      employeeId,
-      screenPoint,
-      type: "employees",
-      unitId: unit.id,
-    });
-  };
-
-  const handleStaffingSlotPointerDown = (
-    event: React.PointerEvent<HTMLButtonElement>,
-    unit: OrgEditorUnit,
-    staffingSlotId: OrgEditorStaffingSlotId,
-  ) => {
-    if (event.button !== 0) return;
-    if (startCanvasArrowGesture(event)) return;
-    event.preventDefault();
-    event.stopPropagation();
-    const item = { staffingSlotId, type: "staffingSlot", unitId: unit.id } as const;
-    const hasOnlyStaffingSlotSelection =
-      editor.selectedItems.length > 0 &&
-      editor.selectedItems.every((selectedItem) => selectedItem.type === "staffingSlot");
-    const itemSelected = selectedItemKeySet.has(createOrgEditorSelectedItemKey(item));
-    const selectedItems =
-      !event.metaKey && !event.ctrlKey && hasOnlyStaffingSlotSelection && itemSelected
-        ? editor.selectedItems.filter(
-            (
-              selectedItem,
-            ): selectedItem is Extract<OrgEditorSelectedItem, { type: "staffingSlot" }> =>
-              selectedItem.type === "staffingSlot",
-          )
-        : event.metaKey || event.ctrlKey
-          ? itemSelected
-            ? editor.selectedItems.filter(
-                (selectedItem) =>
-                  createOrgEditorSelectedItemKey(selectedItem) !==
-                  createOrgEditorSelectedItemKey(item),
-              )
-            : [...editor.selectedItems, item]
-          : [item];
-    const selectedSlots = selectedItems.filter(
-      (selectedItem): selectedItem is Extract<OrgEditorSelectedItem, { type: "staffingSlot" }> =>
-        selectedItem.type === "staffingSlot",
-    );
-    editor.setSelectedItems(selectedSlots);
-    if (!can("staffingSlot.update", { slotId: staffingSlotId })) return;
-    const screenPoint = getPointerScreenPoint(event.nativeEvent);
-    setActiveDragState({
-      currentScreenPoint: screenPoint,
-      selectedItems: selectedSlots,
-      startCanvasPoint: screenToCanvasPoint(screenPoint),
-      startScreenPoint: screenPoint,
-      startViewport: { ...renderViewportRef.current },
-      type: "staffingSlot",
-    });
-  };
-
-  const handleStaffingSlotContextMenu = (
-    event: React.MouseEvent<HTMLButtonElement>,
-    unit: OrgEditorUnit,
-    staffingSlotId: OrgEditorStaffingSlotId,
-  ) => {
-    event.preventDefault();
-    event.stopPropagation();
-    const item = { staffingSlotId, type: "staffingSlot", unitId: unit.id } as const;
-    if (!selectedItemKeySet.has(createOrgEditorSelectedItemKey(item))) {
-      editor.setSelectedItems([item]);
-    }
-    setContextMenu({
-      staffingSlotId,
-      screenPoint: { x: event.clientX, y: event.clientY },
-      type: "staffingSlot",
-      unitId: unit.id,
-    });
-  };
-
+  const {
+    handleUnitPointerDown,
+    handleUnitDoubleClick,
+    handleConnectionPointerDown,
+    handleUnitContextMenu,
+    handleEmployeePointerDown,
+    handleEmployeeContextMenu,
+    handleStaffingSlotPointerDown,
+    handleStaffingSlotContextMenu,
+  } = useEditorRows({
+    lastEmployeeSelectionRef,
+    editor,
+    canEditLayout,
+    employeeById,
+    screenToCanvasPoint,
+    setActiveDragState,
+    setContextMenu,
+    resolvedCanvasElementById,
+    renderViewportRef,
+    selectedItemKeySet,
+    startCanvasArrowGesture,
+  });
+  if (!units) return null;
   const selectedEmployeeCount = editor.selectedItems.filter(
     (item) => item.type === "employee",
   ).length;

@@ -208,8 +208,12 @@ checks policy references, ancestors and descendants before committing changes. T
 transaction groups changes by action and records stable IDs under one correlation ID. Explicit
 copy and save requests pass through the CSRF-protected commands endpoint before local output.
 
-The Editor tab coordinates selection, View state and indexes. Its client feature owns pointer
-subscriptions, previews, scene nodes, menus, controls and dialogs. Only release of a gesture
+The Editor tab coordinates selection, View state and presentation through the Editor feature entry.
+The display hook derives measured rows, search results and export inputs. The scene query hook
+owns the spatial indexes, preview geometry, pinned candidates and hit testing. Row handlers
+share the selection anchor with search navigation. Keyboard and clipboard subscriptions own
+their fallback timers and discard pending paste requests on unmount. The feature also owns
+pointer subscriptions, scene nodes, menus, controls and dialogs. Only release of a gesture
 commits its preview to history. The foundational Editor module computes hierarchy curves and
 external anchors from supplied geometry. Hover and attachment use the same row surface as PNG.
 The image renderer supplies only filtered rows and its own heights and offsets. A missing row
