@@ -10,6 +10,7 @@ import type {
   SessionBootstrap,
   TargetedCommand,
   TargetedResult,
+  UiReadResult,
   UiWriteResult,
 } from "@org-tools/types";
 
@@ -51,6 +52,19 @@ export const sendAdminCommand = (token: string, command: AdminCommand) =>
   request<AdminCommandResult>("/api/admin", mutation(token, command));
 
 export const readAdministration = () => request<AdminData>("/api/admin", { cache: "no-store" });
+
+export async function reconcilePreferences(baseline: SessionBootstrap): Promise<SessionBootstrap> {
+  const result = await request<UiReadResult>("/api/ui", { cache: "no-store" });
+  if (!result.ok) throw new Error("preferences_read_failed");
+  const { accountId, organizationRevision, securityRevision, ui } = result.value;
+  if (
+    accountId !== baseline.account.id ||
+    organizationRevision !== baseline.organizationRevision ||
+    securityRevision !== baseline.securityRevision
+  )
+    return readSessionBootstrap();
+  return { ...baseline, ui };
+}
 
 export async function readSessionBootstrap() {
   const result = await request<SessionBootstrap>("/api/session", { cache: "no-store" });

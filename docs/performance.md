@@ -45,8 +45,10 @@ validation and the document write still process the full graph. UI event inserti
 revisions directly in PostgreSQL after the authorized UI projection.
 
 Authorized projections build normalized membership and hierarchy indexes once per cache entry. A
-bounded LRU keys entries by organization revision, security revision, and account ID; security,
-role, ACL, relationship, and organization changes invalidate affected results. Filtering remains
+process-local LRU retains at most 64 detached, frozen results and an estimated 64 MiB of
+projection data. This estimate excludes engine overhead and auxiliary indexes. Oversized
+results bypass retention. A hit needs only a version lookup to reuse the projection and its
+visible identifier sets. One Employee set serves every View. Cold filtering remains
 linear in visible Employees, Units, assignments, Tags, fields, slots, Views, and Canvas elements.
 Alternate image-export projections reuse this cache, return one View, and use a separate bounded
 browser cache keyed by account, View, optional root Unit, and both revisions. In-flight work is

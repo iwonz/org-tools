@@ -20,7 +20,12 @@ import { createBlankOrgToolsState, parseOrgToolsState } from "@/lib/org-file";
 import { organizationBusinessHash, organizationBusinessJson } from "@/lib/organization-equality";
 import type { OrgStore } from "@/stores/org-store";
 import { SyncCoordinator } from "./coordinator";
-import { readSessionBootstrap, sendOrganizationCommand, writeAccountUi } from "./transport";
+import {
+  readSessionBootstrap,
+  reconcilePreferences,
+  sendOrganizationCommand,
+  writeAccountUi,
+} from "./transport";
 
 const hydrateState = (bootstrap: SessionBootstrap): OrgToolsState => {
   const blank = createBlankOrgToolsState(bootstrap.ui.theme, bootstrap.ui.locale);
@@ -84,7 +89,8 @@ export class StateSession {
         return result.value.eventId;
       },
       refresh: async (kind, current) => {
-        const incoming = await readSessionBootstrap();
+        const incoming =
+          kind === "ui" ? await reconcilePreferences(this.current) : await readSessionBootstrap();
         if (!current() || incoming.account.id !== this.current.account.id) return;
         if (
           incoming.organizationRevision < this.current.organizationRevision ||

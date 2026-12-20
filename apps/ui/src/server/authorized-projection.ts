@@ -21,7 +21,14 @@ import {
 import type { Pool, PoolClient } from "pg";
 
 import { evaluateCustomEmployeeFields } from "@/lib/custom-employee-fields";
+import {
+  AuthorizedProjectionCache,
+  type ProjectionResult,
+  type ProjectionSubject,
+  projectionKey,
+} from "@/server/authorized-projection-cache";
 import { getDatabasePool } from "@/server/database";
+
 import { buildEffectiveAccess, hasPermission } from "@/server/permissions";
 
 const BUILT_IN_EMPLOYEE_FIELDS = [
@@ -54,30 +61,17 @@ export type ProjectionContext = {
 
 export type ResourcePolicyMap = Map<string, StoredResourcePolicy>;
 
-type ProjectionResult = {
-  access: EffectiveAccess;
-  projection: AuthorizedOrganizationProjection;
+type CurrentVersion = {
+  revision: number;
+  securityRevision: number;
+  cacheEpoch?: string | undefined;
+};
+type ProjectionReader = {
+  version(): Promise<CurrentVersion>;
+  read(): Promise<CurrentVersion & { organization: OrganizationDocument }>;
 };
 
-const PROJECTION_CACHE_LIMIT = 64;
-const projectionCache = new Map<string, ProjectionResult>();
-
-const cacheGet = (key: string): ProjectionResult | null => {
-  const value = projectionCache.get(key);
-  if (!value) return null;
-  projectionCache.delete(key);
-  projectionCache.set(key, value);
-  return structuredClone(value);
-};
-
-const cacheSet = (key: string, value: ProjectionResult): void => {
-  projectionCache.set(key, structuredClone(value));
-  while (projectionCache.size > PROJECTION_CACHE_LIMIT) {
-    const oldest = projectionCache.keys().next().value;
-    if (typeof oldest !== "string") break;
-    projectionCache.delete(oldest);
-  }
-};
+const projectionCache = new AuthorizedProjectionCache();
 
 export class InvalidPolicyError extends SyntaxError {
   constructor() {
@@ -537,25 +531,40 @@ export class AuthorizedProjectionService {
     return parsePolicies(policyRows.rows);
   }
 
+  async current(subject: ProjectionSubject, repository: ProjectionReader) {
+    const version = await repository.version();
+    const cached = projectionCache.get(
+      projectionKey(subject, { ...version, organizationRevision: version.revision }),
+    );
+    if (cached)
+      return {
+        ...cached,
+        organizationRevision: version.revision,
+        securityRevision: version.securityRevision,
+      };
+    // A concurrent write may have advanced the generation since the metadata read.
+    const { organization, revision, securityRevision, cacheEpoch } = await repository.read();
+    const result = await this.build({
+      account: subject.account,
+      role: subject.role,
+      organization,
+      organizationRevision: revision,
+      securityRevision,
+      cacheEpoch,
+    });
+    return { ...result, organizationRevision: revision, securityRevision };
+  }
+
   async build(input: {
+    cacheEpoch?: string | undefined;
     account: Account;
     organization: OrganizationDocument;
     organizationRevision?: number;
     role: Role;
     securityRevision?: number;
   }): Promise<ProjectionResult> {
-    const cacheKey =
-      input.organizationRevision === undefined || input.securityRevision === undefined
-        ? null
-        : JSON.stringify([
-            input.account.id,
-            input.account.employeeId,
-            input.account.directGrants,
-            input.role,
-            input.organizationRevision,
-            input.securityRevision,
-          ]);
-    const cached = cacheKey ? cacheGet(cacheKey) : null;
+    const cacheKey = projectionKey(input, input);
+    const cached = projectionCache.get(cacheKey);
     if (cached) return cached;
     const linkedAccounts = await this.pool.query<{ employee_id: string }>(
       "SELECT employee_id::text FROM accounts WHERE employee_id IS NOT NULL",
@@ -727,8 +736,7 @@ export class AuthorizedProjectionService {
     };
     if (!access.isSuperAdmin)
       result.access.writable = writableResources(context, policies, result.projection);
-    if (cacheKey) cacheSet(cacheKey, result);
-    return result;
+    return cacheKey ? projectionCache.put(cacheKey, result) : result;
   }
 }
 

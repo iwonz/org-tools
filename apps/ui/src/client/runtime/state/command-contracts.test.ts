@@ -1,8 +1,14 @@
-import type { EffectiveAccess, OrganizationCommand, OutputCommand } from "@org-tools/types";
+import type {
+  EffectiveAccess,
+  OrganizationCommand,
+  OutputCommand,
+  SessionBootstrap,
+} from "@org-tools/types";
 import { allowedTabs } from "@org-tools/types/security";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   authorizeOutput,
+  reconcilePreferences,
   sendAdminCommand,
   sendOrganizationCommand,
   writeAccountUi,
@@ -47,6 +53,40 @@ describe("command envelopes", () => {
   ])("rejects invalid command %#", (command) => {
     expect(() => parseCommand(command)).toThrow(SyntaxError);
   });
+  it.each([{}, { accountId: "other" }, { securityRevision: 2 }, { organizationRevision: 2 }])(
+    "checks both revisions and account during reconciliation %j",
+    async (delta) => {
+      const baseline = {
+        account: { id: "current" },
+        securityRevision: 1,
+        organizationRevision: 1,
+        projection: organization,
+      } as SessionBootstrap;
+      const request = vi
+        .fn()
+        .mockResolvedValueOnce(
+          Response.json({
+            accountId: "current",
+            organizationRevision: 1,
+            securityRevision: 1,
+            ui,
+            ...delta,
+          }),
+        )
+        .mockResolvedValueOnce(Response.json({ account: { id: "refreshed" } }));
+      vi.stubGlobal("fetch", request);
+      const result = await reconcilePreferences(baseline);
+      expect(request.mock.calls[0]?.[0]).toBe("/api/ui");
+      if (Object.keys(delta).length) {
+        expect(request.mock.calls[1]?.[0]).toBe("/api/session");
+        expect(result.account.id).toBe("refreshed");
+      } else {
+        expect(result.projection).toBe(baseline.projection);
+        expect(result.ui).toEqual(ui);
+        expect(request).toHaveBeenCalledTimes(1);
+      }
+    },
+  );
   it("preserves conflict status and routes administrative and UI writes", async () => {
     const post = vi
       .fn()

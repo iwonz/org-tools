@@ -6,6 +6,36 @@ import type {
 import { allowedTabs } from "@org-tools/types/security";
 import { createBlankOrgToolsState } from "@/lib/org-file";
 
+function buildIndex(projection: AuthorizedOrganizationProjection) {
+  const views = projection.views.map(({ id, kind, structure }) => ({
+    id,
+    kind,
+    unitIds: new Set(structure.units.map((unit) => unit.id)),
+    staffingSlotIds: new Set(
+      structure.units.flatMap((unit) => unit.staffingSlots.map((slot) => slot.id)),
+    ),
+    elementIds: new Set(structure.canvasElements.map((element) => element.id)),
+  }));
+  return {
+    views,
+    viewById: new Map(views.map((view) => [view.id, view])),
+    firstView: views.find((view) => view.kind === "system") ?? views[0],
+    visibleUnitIds: new Set(views.flatMap((view) => Array.from(view.unitIds))),
+    visibleTagIds: new Set(projection.tags.map((tag) => tag.id)),
+    visibleCustomFieldIds: new Set(projection.employeeFieldDefinitions.map((field) => field.id)),
+    visibleEmployeeIds: new Set(projection.employees.map((employee) => employee.id)),
+  };
+}
+
+const indexes = new WeakMap<AuthorizedOrganizationProjection, ReturnType<typeof buildIndex>>();
+function visibilityIndex(projection: AuthorizedOrganizationProjection) {
+  const current = indexes.get(projection);
+  if (current) return current;
+  const index = buildIndex(projection);
+  if (Object.isFrozen(projection)) indexes.set(projection, index);
+  return index;
+}
+
 export const projectAccountUi = (input: {
   access: EffectiveAccess;
   projection: AuthorizedOrganizationProjection;
@@ -16,9 +46,15 @@ export const projectAccountUi = (input: {
   const activeTab = tabs.includes(input.ui.activeTab)
     ? input.ui.activeTab
     : (tabs[0] ?? "employees");
-  const viewById = new Map(input.projection.views.map((view) => [view.id, view]));
-  const firstView =
-    input.projection.views.find((view) => view.kind === "system") ?? input.projection.views[0];
+  const indexed = visibilityIndex(input.projection);
+  const {
+    viewById,
+    firstView,
+    visibleUnitIds,
+    visibleEmployeeIds,
+    visibleCustomFieldIds,
+    visibleTagIds,
+  } = indexed;
   const activeViewId = viewById.has(input.ui.editor.activeViewId)
     ? input.ui.editor.activeViewId
     : (firstView?.id ?? blank.editor.activeViewId);
@@ -26,14 +62,8 @@ export const projectAccountUi = (input: {
   const blankViewUi = blank.editor.views[0];
   if (!blankViewUi) throw new Error("Blank UI state is invalid.");
 
-  const views = input.projection.views.map((view) => {
-    const source = sourceViewUiById.get(view.id);
-    const unitIds = new Set(view.structure.units.map((unit) => unit.id));
-    const employeeIds = new Set(input.projection.employees.map((employee) => employee.id));
-    const staffingSlotIds = new Set(
-      view.structure.units.flatMap((unit) => unit.staffingSlots.map((slot) => slot.id)),
-    );
-    const elementIds = new Set(view.structure.canvasElements.map((element) => element.id));
+  const views = indexed.views.map(({ id, unitIds, staffingSlotIds, elementIds }) => {
+    const source = sourceViewUiById.get(id);
     return {
       ...blankViewUi,
       distributionModeUnitIds: (source?.distributionModeUnitIds ?? []).filter((id) =>
@@ -42,25 +72,17 @@ export const projectAccountUi = (input: {
       selectedItems: (source?.selectedItems ?? []).filter((item) => {
         if (item.type === "unit") return unitIds.has(item.unitId);
         if (item.type === "employee") {
-          return unitIds.has(item.unitId) && employeeIds.has(item.employeeId);
+          return unitIds.has(item.unitId) && visibleEmployeeIds.has(item.employeeId);
         }
         if (item.type === "staffingSlot") {
           return unitIds.has(item.unitId) && staffingSlotIds.has(item.staffingSlotId);
         }
         return elementIds.has(item.elementId);
       }),
-      viewId: view.id,
+      viewId: id,
       viewport: source?.viewport ?? blankViewUi.viewport,
     };
   });
-  const visibleUnitIds = new Set(
-    input.projection.views.flatMap((view) => view.structure.units.map((unit) => unit.id)),
-  );
-  const visibleTagIds = new Set(input.projection.tags.map((tag) => tag.id));
-  const visibleCustomFieldIds = new Set(
-    input.projection.employeeFieldDefinitions.map((field) => field.id),
-  );
-  const visibleEmployeeIds = new Set(input.projection.employees.map((employee) => employee.id));
   const safeFilters = (filters: AccountUiState["employees"]["filters"]) => ({
     ...filters,
     customFields: filters.customFields.filter((filter) =>
@@ -70,7 +92,7 @@ export const projectAccountUi = (input: {
     selectedUnitIds: filters.selectedUnitIds.filter((unitId) => visibleUnitIds.has(unitId)),
   });
   const downloadSourceView = viewById.get(input.ui.download.sourceViewId) ?? firstView;
-  const downloadUnitIds = new Set(downloadSourceView?.structure.units.map((unit) => unit.id) ?? []);
+  const downloadUnitIds = downloadSourceView?.unitIds ?? new Set<string>();
   const downloadFilters = (filters: AccountUiState["download"]["employeeFilters"]) => ({
     ...safeFilters(filters),
     selectedUnitIds: filters.selectedUnitIds.filter((unitId) => downloadUnitIds.has(unitId)),

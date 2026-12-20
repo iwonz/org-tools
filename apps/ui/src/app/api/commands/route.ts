@@ -79,6 +79,7 @@ export const POST = (request: Request) =>
       projectionService.build({
         account: session.account,
         organization: current.organization,
+        cacheEpoch: current.cacheEpoch,
         organizationRevision: current.revision,
         role: session.role,
         securityRevision: current.securityRevision,
@@ -132,6 +133,7 @@ export const POST = (request: Request) =>
     const { access: nextAccess, projection } = await new AuthorizedProjectionService().build({
       account: session.account,
       organization: snapshot.organization,
+      cacheEpoch: snapshot.cacheEpoch,
       organizationRevision: snapshot.revision,
       role: session.role,
       securityRevision: snapshot.securityRevision,

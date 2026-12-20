@@ -406,6 +406,11 @@ export type TargetedResult = Pick<SessionBootstrap, "organizationRevision" | "se
       }
   );
 
+export type UiReadResult = Pick<
+  SessionBootstrap,
+  "ui" | "organizationRevision" | "securityRevision"
+> & { accountId: AccountId };
+
 export type UiWriteResult = { eventId: string; ui: AccountUiState };
 export type OutputCommand = { type: "image.request" | "download.request" };
 export type OutputResult = { allowed: true };

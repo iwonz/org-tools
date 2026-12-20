@@ -21,6 +21,7 @@ import {
   type ResourcePolicyMap,
   unitAllowsEdit,
 } from "@/server/authorized-projection";
+import { AuthorizedProjectionCache } from "@/server/authorized-projection-cache";
 import { organizationEvents } from "@/server/organization-audit";
 import {
   AuthorizationDeniedError,
@@ -156,6 +157,39 @@ const fakePool = (policies: StoredResourcePolicy[], linkedEmployeeIds: string[] 
   }) as unknown as Pool;
 
 describe("authorized organization projection", () => {
+  it("uses metadata on hits and rejects stale or oversized entries", async () => {
+    clearAuthorizedProjectionCacheForTests();
+    const service = new AuthorizedProjectionService(fakePool([], []));
+    const subject = { account: account(), role: role([]) };
+    const organization = document();
+    const version = { revision: 1, securityRevision: 2, cacheEpoch: "10" };
+    let reads = 0;
+    const repository = {
+      version: async () => version,
+      read: async () => {
+        reads++;
+        return { organization, ...version };
+      },
+    };
+    const first = await service.current(subject, repository);
+    const second = await service.current(subject, repository);
+    expect(reads).toBe(1);
+    expect(first.projection).toBe(second.projection);
+    expect(Object.isFrozen(first.projection.employees[0])).toBe(true);
+    expect(Object.isFrozen(organization.employees[0])).toBe(false);
+    expect(() => first.projection.employees.pop()).toThrow();
+    version.cacheEpoch = "11";
+    expect((await service.current(subject, repository)).projection).not.toBe(first.projection);
+    await service.current(
+      { ...subject, account: { ...subject.account, id: uuid(66) } },
+      repository,
+    );
+    expect(reads).toBe(3);
+    const small = new AuthorizedProjectionCache(128);
+    small.put("large", first);
+    expect(small.size).toBe(0);
+  });
+
   it("bounds cached projections and invalidates them by organization or security revision", async () => {
     clearAuthorizedProjectionCacheForTests();
     let queryCount = 0;
@@ -173,6 +207,7 @@ describe("authorized organization projection", () => {
       account: account(),
       organization: document(),
       organizationRevision: 1,
+      cacheEpoch: "9",
       role: role([{ permission: "employee.read" as const, scope: "all" as const }]),
       securityRevision: 1,
     };

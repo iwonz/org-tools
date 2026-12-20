@@ -144,6 +144,7 @@ export class EditorImageExportAccessService {
         const result = await new AuthorizedProjectionService(client).build({
           account: target.account,
           organization: snapshot.organization,
+          cacheEpoch: snapshot.cacheEpoch,
           organizationRevision: snapshot.revision,
           role: target.role,
           securityRevision: snapshot.securityRevision,

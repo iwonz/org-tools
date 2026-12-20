@@ -79,6 +79,7 @@ export const modules = {
       "components/use-access",
       "lib/authorized-projection-client",
       "server/authorized-projection",
+      "server/authorized-projection-cache",
       "server/authorized-ui",
       "server/organization-authorization",
       "server/permissions",

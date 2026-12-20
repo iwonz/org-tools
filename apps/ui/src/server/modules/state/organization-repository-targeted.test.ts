@@ -60,8 +60,10 @@ it("keeps a single edit independent of the other 19,999 employees and their phot
   ]) {
     expect(() => parseCommand({ ...command, edit })).toThrow();
   }
-  const query = vi.fn().mockResolvedValue({ rowCount: 1 });
-  await persistDocument({ query } as unknown as PoolClient, base, next, 14, true);
+  const query = vi.fn().mockResolvedValue({ rowCount: 1, rows: [{ cache_epoch: "50" }] });
+  expect(await persistDocument({ query } as unknown as PoolClient, base, next, 14, true)).toBe(
+    "50",
+  );
   expect(query).toHaveBeenCalledTimes(1);
   const [sql, args] = query.mock.calls[0] ?? [];
   expect(sql).toContain("jsonb_set");
@@ -150,7 +152,7 @@ it.each(["canvas.update", "canvas.delete", "unit.update", "view.settings"])(
     expect(Buffer.byteLength(JSON.stringify(command))).toBeLessThan(5120);
     expect(parseCommand(command)).toEqual(command);
     expect(overlayView(before, command.change)).toEqual(next);
-    const query = vi.fn().mockResolvedValue({ rowCount: 1 });
+    const query = vi.fn().mockResolvedValue({ rowCount: 1, rows: [{ cache_epoch: "50" }] });
     await persistDocument({ query } as unknown as PoolClient, before, next, 14, true);
     const params = query.mock.calls[0]?.[1];
     expect(params[0].slice(0, 3)).toEqual(["views", "0", "structure"]);

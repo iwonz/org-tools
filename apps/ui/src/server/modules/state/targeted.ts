@@ -18,7 +18,7 @@ async function persistViewChange(client: PoolClient, change: ViewChange, revisio
       : change.kind === "canvas.delete"
         ? change.id
         : change.row.id;
-  const updated = await client.query(
+  const updated = await client.query<{ cache_epoch: string }>(
     `UPDATE organization_documents
     SET organization_json=jsonb_set(
       CASE WHEN $2::jsonb IS NULL THEN organization_json #- $1::text[]
@@ -26,10 +26,11 @@ async function persistViewChange(client: PoolClient, change: ViewChange, revisio
       $3::text[],to_jsonb($4::text),false),
       revision=$5,updated_at=clock_timestamp()
     WHERE singleton AND (organization_json #> $6::text[]) ->> 'id'=$7
-      AND ($8::text IS NULL OR (organization_json #> $1::text[]) ->> 'id'=$8)`,
+      AND ($8::text IS NULL OR (organization_json #> $1::text[]) ->> 'id'=$8) RETURNING xmin::text AS cache_epoch`,
     [path, value, [...view, "updatedAt"], change.updatedAt, revision, view, change.viewId, id],
   );
   if (updated.rowCount !== 1) throw new Error("Stored View changed");
+  return updated.rows[0]?.cache_epoch;
 }
 
 // Only parsed server documents reach this function. Always derive the storage index from
@@ -51,22 +52,23 @@ export async function persistDocument(
   }
   if (edit) {
     const path = [edit.collection, String(edit.index)];
-    const updated = await client.query(
+    const updated = await client.query<{ cache_epoch: string }>(
       `UPDATE organization_documents
        SET organization_json=jsonb_set(organization_json,$1::text[],$2::jsonb,false),
            revision=$3, updated_at=clock_timestamp()
-       WHERE singleton AND (organization_json #> $1::text[]) ->> 'id'=$4`,
+       WHERE singleton AND (organization_json #> $1::text[]) ->> 'id'=$4 RETURNING xmin::text AS cache_epoch`,
       [path, JSON.stringify(edit.row), revision, edit.row.id],
     );
     if (updated.rowCount !== 1) throw new Error("Stored record changed");
-    return;
+    return updated.rows[0]?.cache_epoch;
   }
-  await client.query(
+  const replaced = await client.query<{ cache_epoch: string }>(
     `UPDATE organization_documents
      SET organization_json = $1::jsonb, revision = $2, updated_at = clock_timestamp()
-     WHERE singleton = TRUE`,
+     WHERE singleton = TRUE RETURNING xmin::text AS cache_epoch`,
     [JSON.stringify(stored), revision],
   );
+  return replaced.rows[0]?.cache_epoch;
 }
 
 // The fast path never accepts a caller-supplied JSON path or an entire Unit.

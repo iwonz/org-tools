@@ -32,6 +32,7 @@ import { organizationEvents } from "@/server/organization-audit";
 import { AuthorizationDeniedError } from "@/server/organization-authorization";
 
 type DocumentRow = {
+  cache_epoch: string;
   organization_json: unknown;
   avatars: Record<string, string> | null;
   revision: string | number;
@@ -39,6 +40,7 @@ type DocumentRow = {
 };
 
 export type OrganizationSnapshot = {
+  cacheEpoch?: string | undefined;
   organization: OrganizationDocument;
   revision: number;
   securityRevision: number;
@@ -84,6 +86,7 @@ const parseDocumentRow = (row: DocumentRow): OrganizationSnapshot => {
   const organization = readStoredDocument(row.organization_json, row.avatars);
   return {
     organization,
+    cacheEpoch: row.cache_epoch,
     revision: asNumber(row.revision),
     securityRevision: asNumber(row.security_revision),
   };
@@ -92,7 +95,7 @@ const parseDocumentRow = (row: DocumentRow): OrganizationSnapshot => {
 const readRow = async (client: PoolClient, lock = false): Promise<DocumentRow> => {
   if (lock) await lockIdentityDirectory(client);
   const result = await client.query<DocumentRow>(
-    `SELECT organization_json, revision, security_revision, ${avatarColumn}
+    `SELECT organization_json, revision, security_revision, xmin::text AS cache_epoch, ${avatarColumn}
      FROM organization_documents WHERE singleton = TRUE`,
   );
   const row = result.rows[0];
@@ -104,7 +107,7 @@ export const readOrganizationSnapshot = async (
   database: Pool | PoolClient,
 ): Promise<OrganizationSnapshot> => {
   const result = await database.query<DocumentRow>(
-    `SELECT organization_json, revision, security_revision, ${avatarColumn}
+    `SELECT organization_json, revision, security_revision, xmin::text AS cache_epoch, ${avatarColumn}
      FROM organization_documents WHERE singleton = TRUE`,
   );
   const row = result.rows[0];
@@ -190,9 +193,27 @@ export class OrganizationRepository {
     }, this.pool);
   }
 
+  async version() {
+    const { rows } = await this.pool.query<
+      Pick<DocumentRow, "revision" | "security_revision" | "cache_epoch">
+    >(
+      "SELECT revision, security_revision, xmin::text AS cache_epoch FROM organization_documents WHERE singleton",
+    );
+    const row = rows[0];
+    if (!row) {
+      const { revision, securityRevision, cacheEpoch } = await this.ensureInitialized();
+      return { revision, securityRevision, cacheEpoch };
+    }
+    return {
+      revision: asNumber(row.revision),
+      securityRevision: asNumber(row.security_revision),
+      cacheEpoch: row.cache_epoch,
+    };
+  }
+
   async read(): Promise<OrganizationSnapshot> {
     const result = await this.pool.query<DocumentRow>(
-      `SELECT organization_json, revision, security_revision, ${avatarColumn}
+      `SELECT organization_json, revision, security_revision, xmin::text AS cache_epoch, ${avatarColumn}
        FROM organization_documents WHERE singleton = TRUE`,
     );
     const row = result.rows[0];
@@ -376,7 +397,13 @@ export class OrganizationRepository {
         }
       }
       const revision = current.revision + 1;
-      await persistDocument(client, current.organization, candidate, revision, !!input.checkedBase);
+      const cacheEpoch = await persistDocument(
+        client,
+        current.organization,
+        candidate,
+        revision,
+        !!input.checkedBase,
+      );
       await notifyOrganization(client, revision, current.securityRevision);
       const events = organizationEvents(current.organization, candidate);
       if (!events.length) events.push({ action: "organization.replace", targetIds: [] });
@@ -389,6 +416,7 @@ export class OrganizationRepository {
         });
       return {
         organization: candidate,
+        cacheEpoch,
         revision,
         securityRevision: current.securityRevision,
       };

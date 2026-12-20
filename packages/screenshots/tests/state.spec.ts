@@ -301,7 +301,7 @@ test("@regression @state @editor preserves an arrow across a delayed account UI 
     expect(result.ok()).toBe(true);
   };
 
-  // Return the previous session only after the browser has submitted the new arrow.
+  // Return the previous preferences only after the browser has submitted the new arrow.
   const command = page.waitForRequest("**/api/commands");
   const saved = page.waitForResponse("**/api/commands");
   // Selecting the tool can save UI before drawing finishes. Only the selection write
@@ -319,21 +319,23 @@ test("@regression @state @editor preserves an arrow across a delayed account UI 
       !!selected && selected.elementId === (await arrows.getAttribute("data-canvas-element-id"))
     );
   });
-  const delivered = page.waitForResponse("**/api/session");
+  const delivered = page.waitForResponse(
+    (response) =>
+      response.request().method() === "GET" && new URL(response.url()).pathname === "/api/ui",
+  );
   let onSnapshot = () => {};
   const snapshot = new Promise<void>((resolve) => {
     onSnapshot = resolve;
   });
-  await page.route(
-    "**/api/session",
-    async (route) => {
-      const response = await route.fetch();
-      onSnapshot();
-      await command;
-      await route.fulfill({ response });
-    },
-    { times: 1 },
-  );
+  let delayed = false;
+  await page.route("**/api/ui", async (route) => {
+    if (delayed || route.request().method() !== "GET") return route.continue();
+    delayed = true;
+    const response = await route.fetch();
+    onSnapshot();
+    await command;
+    await route.fulfill({ response });
+  });
   await expandSidebar();
   await snapshot;
   await page.locator('[data-canvas-tool="arrow"]').click();
@@ -344,6 +346,12 @@ test("@regression @state @editor preserves an arrow across a delayed account UI 
   await page.mouse.move(box.x + 600, box.y + 400, { steps: 4 });
   await page.mouse.up();
   expect((await delivered).ok()).toBe(true);
+  expect(Object.keys(await (await delivered).json()).sort()).toEqual([
+    "accountId",
+    "organizationRevision",
+    "securityRevision",
+    "ui",
+  ]);
   expect((await saved).ok()).toBe(true);
   expect((await uiSaved).ok()).toBe(true);
   await waitForAccountUi(page);

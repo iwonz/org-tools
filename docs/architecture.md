@@ -204,7 +204,9 @@ allow reading. Custom fields and custom Views start closed except for the View c
 Each non-administrator projection includes edit capabilities for visible resources only.
 
 The projection engine filters the organization before serialization and uses a bounded cache keyed
-by organization revision, security revision, account, Employee link, role and grants. IDs and values that are unavailable are
+by organization revision, security revision, account, Employee link, role, grants and the
+PostgreSQL document row generation (`xmin`). A restored row can repeat both revision numbers.
+Only the server uses the row generation. IDs and values that are unavailable are
 absent from objects, arrays, search inputs, counts, Calendar, Data Download, and PNG sources.
 Template fields are resolved on the server from the complete document. Each output is authorized
 per Employee. Editing a template requires model permission and a writable field policy. Management
@@ -257,7 +259,9 @@ and revisions. `/api/commands` handles typed document commands, `/api/ui` handle
 projection after organization or security events. A PostgreSQL listener shared by the pool
 wakes streams after committed events and session revocation. Notifications carry no data. Each
 stream serializes durable reads, checks the session and selects only its account's UI events.
-Connection and reconnection trigger client reconciliation. Cancellation releases the subscription.
+Connection, reconnection and peer UI events trigger a no-store read of `/api/ui`. The browser
+reuses its projection only if the account ID and both revisions match. A mismatch triggers a
+full session read. Restore always uses the full session path. Cancellation releases the subscription.
 
 One state session per mounted store binds MobX reactions to a synchronization coordinator.
 React manages the lifetime and presentation. Language changes flush the same queue as other
