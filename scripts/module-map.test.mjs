@@ -23,6 +23,15 @@ describe("module metadata", () => {
     }
   });
 
+  it("keeps focused evidence for extracted helpers", () => {
+    const placement = "apps/ui/src/lib/modules/editor/placement.ts";
+    expect(ownerOf(placement)).toBe("editor");
+    expect(affectedModules("editor", placement)).toContain("state");
+    expect(ownerOf("apps/ui/src/lib/modules/state/canvas-document.ts")).toBe("state");
+    expect(ownerOf("apps/ui/src/server/modules/backup/validation.ts")).toBe("backup");
+    expect(modules.backup.tests).toContain("modules/backup/");
+  });
+
   it("returns owned paths and dependent consumers without accepting arbitrary filters", () => {
     const toolbar = "apps/ui/src/components/org-view-toolbar.tsx";
     expect(ownerOf(toolbar)).toBe("views");

@@ -335,4 +335,6 @@ export function validateUiReferences(
   assertUniqueIds(ui.expandedUnitIds, "Expanded Unit IDs must be unique.");
 }
 
+export { normalizeCanvasElement } from "./canvas-document";
+export { hasExactKeys, isFiniteNumber, isRecord, isString } from "./document-guards";
 export { overlayView, viewChange } from "./view-change";

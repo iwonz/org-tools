@@ -76,3 +76,31 @@ export function sceneAnchor(
 }
 
 export { changedRows, type HistoryRow, replayRows } from "./history";
+export {
+  avoidUnitOverlaps,
+  createUnitIdMap,
+  getGroupBounds,
+  getRootUnitId,
+  getRootUnitIdsForUnitIds,
+  layoutRootSubtreeKeepingRootPosition,
+  shiftUnits,
+} from "./placement";
+export {
+  filterSelectedItemsForUnits,
+  getSelectionUnitIds,
+  type OrgEditorClipboard,
+  type OrgEditorClipboardController,
+  rekeyCanvasElementEmployee,
+  rekeyCanvasElementStaffingSlotUnit,
+  remapCanvasElementForPaste,
+} from "./selection";
+export {
+  areHistorySnapshotsEqual,
+  areUnitsEqual,
+  areViewSettingsEqual,
+  cloneHistorySnapshot,
+  cloneSelectedItem,
+  cloneUnit,
+  cloneViewport,
+  type OrgEditorHistorySnapshot,
+} from "./snapshots";

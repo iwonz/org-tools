@@ -845,3 +845,14 @@ The large Editor test SHALL record numeric commit preparation and response times
 #### Scenario: Commit a long text
 - **WHEN** typing ends and the user commits a draft
 - **THEN** the test verifies a single acknowledged write and checks the recorded bounds
+
+### Requirement: Verifiable module entry points
+Production architecture checks SHALL resolve directory imports to tracked TypeScript entry files and include them in layer and cycle validation. Editor placement and history helpers, canvas parsing and backup transfer details SHALL live behind module entry points. Public behavior, file format and transactions SHALL remain unchanged.
+
+#### Scenario: Directory imports
+- **WHEN** a production import names a directory containing an index file
+- **THEN** the graph includes the edge and detects any cycle or layer violation
+
+#### Scenario: Focused changes
+- **WHEN** a maintainer edits an extracted helper
+- **THEN** the module map selects its owner and the affected tests

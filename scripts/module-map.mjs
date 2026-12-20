@@ -105,10 +105,10 @@ export const modules = {
     screenshots: ["administration"],
   },
   backup: {
-    sources: ["app/api/backup/route", "components/backup-restore-panel", "server/backup-service"],
+    sources: ["app/api/backup/route", "components/backup-restore-panel"],
     owns: "Complete encrypted transfer and transactional restore",
     specs: ["backup-restore", "state-transfer"],
-    tests: ["backup-service"],
+    tests: ["backup-service", "modules/backup/"],
     tags: ["@access", "@output"],
     screenshots: ["administration", "access", "authentication", "download"],
   },
@@ -134,6 +134,7 @@ export const modules = {
       "modules/state/",
       "client/runtime/state/",
     ],
+    dependsOn: ["editor"],
     tags: ["@access", "@state"],
     screenshots: ["access", "administration", "authentication"],
   },
@@ -352,7 +353,6 @@ const consumers = {
   "lib/live-unit-position": ["editor"],
   "lib/tag-color": ["editor"],
   "stores/export-session-store": ["access", "state"],
-  "stores/org-editor-store": ["state"],
 };
 
 for (const [source, names] of Object.entries(consumers)) {

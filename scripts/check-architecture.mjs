@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { dirname, extname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -114,7 +114,7 @@ const listSourceFiles = (root) =>
       .map((path) => normalize(relative(root, path)));
   }).sort();
 
-const resolveSourceImport = (root, from, specifier) => {
+const resolveSourceImport = (root, files, from, specifier) => {
   let target;
   if (specifier === "@org-tools/types") target = "packages/types/index.ts";
   else if (specifier.startsWith("@org-tools/types/")) {
@@ -124,7 +124,10 @@ const resolveSourceImport = (root, from, specifier) => {
     target = normalize(relative(root, resolve(root, dirname(from), specifier)));
   } else return null;
 
-  const withoutJavaScriptExtension = target.replace(/\.(?:js|jsx|mjs)$/u, "");
+  const withoutJavaScriptExtension = normalize(relative(root, resolve(root, target))).replace(
+    /\.(?:js|jsx|mjs)$/u,
+    "",
+  );
   const candidates = extname(withoutJavaScriptExtension)
     ? [withoutJavaScriptExtension]
     : [
@@ -134,7 +137,7 @@ const resolveSourceImport = (root, from, specifier) => {
         `${withoutJavaScriptExtension}/index.ts`,
         `${withoutJavaScriptExtension}/index.tsx`,
       ];
-  return candidates.find((candidate) => existsSync(join(root, candidate))) ?? null;
+  return candidates.find((candidate) => files.has(candidate)) ?? null;
 };
 
 export const analyzeArchitecture = (root = process.cwd()) => {
@@ -145,8 +148,8 @@ export const analyzeArchitecture = (root = process.cwd()) => {
     const source = readFileSync(join(root, from), "utf8");
     const imports = ts.preProcessFile(source, true, true).importedFiles;
     for (const imported of imports) {
-      const to = resolveSourceImport(root, from, imported.fileName);
-      if (to && fileSet.has(to)) edges.push({ from, to });
+      const to = resolveSourceImport(root, fileSet, from, imported.fileName);
+      if (to) edges.push({ from, to });
     }
   }
   return {

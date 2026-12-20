@@ -1,7 +1,8 @@
 import { MAX_BACKUP_BYTES, MAX_RESTORE_METADATA } from "@/lib/modules/backup";
 import { exactRecord } from "@/server/request-security";
 
-export { auditPages, backupStream, serializeBackup } from "./stream";
+export { BackupService } from "./service";
+export { backupStream } from "./stream";
 
 // Consume the prefix separately so no second copy of the archive or Base64 string is needed.
 export async function readRestoreBody(request: Request) {

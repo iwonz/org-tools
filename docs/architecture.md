@@ -73,6 +73,18 @@ and Unit positions and IDs, finite coordinates and update timestamps. The transa
 the revisions, checks the session and role, updates fixed JSONB paths and records the audit
 and server event before commit. Other drag operations use the regular authorization path.
 
+## Module entry points
+
+The architecture graph resolves directory imports against production TypeScript files,
+including re-exports through `index.ts` and `index.tsx`. Use `just context editor`,
+`just context state` and `just context backup` for ownership and focused checks.
+
+The editor store orchestrates actions and reactions. The shared editor module owns placement,
+selection and snapshot operations. Its changes also select state synchronization tests.
+Canvas document parsing and its structural guards belong to the shared state module.
+The server backup module exposes the transfer service and HTTP body and stream adapters.
+Payload validation, archive encoding and transactional database work are private to this module.
+
 ## Document validation
 
 `parseOrganizationDocument` normalizes a complete organization or an authorized projection.

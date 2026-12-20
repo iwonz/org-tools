@@ -22,13 +22,40 @@ import type {
   ViewId,
 } from "@org-tools/types";
 import { makeAutoObservable, observableRef, observableShallow } from "mobx";
+import { LocalizedError, uiMessage } from "@/i18n/messages";
 import { createUuid } from "@/lib/employee-data";
 import {
   cloneEmployeeLiveFilterRule,
   validateEmployeeLiveFilterRule,
 } from "@/lib/live-unit-filter";
 import { normalizeLivePositionOverrides } from "@/lib/live-unit-position";
-import { changedRows, type HistoryRow, replayRows } from "@/lib/modules/editor";
+import {
+  areHistorySnapshotsEqual,
+  areUnitsEqual,
+  areViewSettingsEqual,
+  avoidUnitOverlaps,
+  changedRows,
+  cloneHistorySnapshot,
+  cloneSelectedItem,
+  cloneUnit,
+  cloneViewport,
+  createUnitIdMap,
+  filterSelectedItemsForUnits,
+  getGroupBounds,
+  getRootUnitId,
+  getRootUnitIdsForUnitIds,
+  getSelectionUnitIds,
+  type HistoryRow,
+  layoutRootSubtreeKeepingRootPosition,
+  type OrgEditorClipboard,
+  type OrgEditorClipboardController,
+  type OrgEditorHistorySnapshot,
+  rekeyCanvasElementEmployee,
+  rekeyCanvasElementStaffingSlotUnit,
+  remapCanvasElementForPaste,
+  replayRows,
+  shiftUnits,
+} from "@/lib/modules/editor";
 import {
   createDefaultOrgEditorState,
   createDefaultOrgEditorViewSettings,
@@ -43,10 +70,8 @@ import {
   layoutOrgEditorUnits,
   normalizeOrgEditorStaffingSlotName,
   normalizeOrgEditorUnitNoteMarkdown,
-  ORG_EDITOR_GRID_SIZE,
   ORG_EDITOR_UNIT_HORIZONTAL_GAP,
   snapOrgEditorPoint,
-  snapOrgEditorUnits,
 } from "@/lib/org-editor";
 import {
   cloneOrgEditorCanvasElement,
@@ -62,34 +87,17 @@ import {
   moveOrgEditorCanvasElement,
   ORG_EDITOR_EMPLOYEE_ANCHOR_IDS,
   ORG_EDITOR_RECT_ANCHOR_IDS,
-  remapOrgEditorAnchorRef,
   resolveOrgEditorCanvasElements,
   transformOrgEditorCanvasElements,
 } from "@/lib/org-editor-canvas";
-import { recordOrgEditorPerformance } from "@/lib/org-editor-performance";
+
+export type {
+  OrgEditorClipboard,
+  OrgEditorClipboardController,
+  OrgEditorHistorySnapshot,
+} from "@/lib/modules/editor";
 
 type SelectionMode = "add" | "replace" | "toggle";
-
-export type OrgEditorClipboard = {
-  canvasElements: OrgEditorCanvasElement[];
-  employeeIds: EmployeeId[];
-  resolvedEmployeeIdsByUnitId: Map<OrgEditorUnitId, EmployeeId[]>;
-  sourceViewId: ViewId | null;
-  token: string;
-  units: OrgEditorUnit[];
-};
-
-export type OrgEditorClipboardController = {
-  get: () => OrgEditorClipboard | null;
-  set: (clipboard: OrgEditorClipboard | null) => void;
-};
-
-export type OrgEditorHistorySnapshot = {
-  canvasElements: OrgEditorCanvasElement[];
-  settings: OrgEditorViewSettings;
-  layoutMode: OrgEditorLayoutMode;
-  units: OrgEditorUnit[];
-};
 
 export type OrgEditorEmployeeAssignment = {
   isBoss: boolean;
@@ -128,16 +136,6 @@ type OrgEditorUnitPosition = {
   y: number;
 };
 
-type UnitBounds = {
-  bottom: number;
-  height: number;
-  right: number;
-  width: number;
-  x: number;
-  y: number;
-};
-
-const MIN_UNIT_SPACING = 30;
 const ORG_EDITOR_HISTORY_LIMIT = 100;
 
 const normalizeUnitConfiguration = (
@@ -180,83 +178,6 @@ const normalizeUnitConfiguration = (
   };
 };
 
-const cloneUnit = (unit: OrgEditorUnit): OrgEditorUnit => ({
-  ...unit,
-  collapsed: unit.collapsed ?? false,
-  employeeIds: !unit.liveFilter ? [...unit.employeeIds] : [],
-  employeePositions: (unit.employeePositions ?? []).map((employeePosition) => ({
-    ...employeePosition,
-  })),
-  liveFilter: unit.liveFilter ? cloneEmployeeLiveFilterRule(unit.liveFilter) : null,
-  staffingSlots: unit.staffingSlots.map((slot) => ({
-    ...slot,
-    tags: slot.tags.map((tag) => ({ ...tag })),
-  })),
-  order: Number.isFinite(unit.order) ? unit.order : 0,
-});
-
-const cloneSelectedItem = (item: OrgEditorSelectedItem): OrgEditorSelectedItem => ({ ...item });
-
-const remapCanvasElementForPaste = (
-  source: OrgEditorCanvasElement,
-  unitIdMap: ReadonlyMap<string, string>,
-  elementIdMap: ReadonlyMap<string, string>,
-  preserveExternal: boolean,
-  offset: OrgEditorCanvasPoint,
-  staffingSlotIdMap: ReadonlyMap<string, string> = new Map(),
-): OrgEditorCanvasElement => {
-  const moved = moveOrgEditorCanvasElement(source, offset, (target) =>
-    target.owner.type === "element"
-      ? !elementIdMap.has(target.owner.elementId)
-      : !unitIdMap.has(target.owner.unitId),
-  );
-  const id = elementIdMap.get(source.id) ?? createUuid();
-  if (moved.type === "arrow") {
-    const remapEndpoint = (endpoint: typeof moved.start) => {
-      if (!endpoint.attachment) return endpoint;
-      const target = remapOrgEditorAnchorRef(
-        endpoint.attachment.target,
-        unitIdMap,
-        elementIdMap,
-        preserveExternal,
-        staffingSlotIdMap,
-      );
-      return {
-        ...endpoint,
-        attachment: target ? { ...endpoint.attachment, target } : null,
-      };
-    };
-    return { ...moved, end: remapEndpoint(moved.end), id, start: remapEndpoint(moved.start) };
-  }
-  if (!moved.attachment) return { ...moved, id };
-  const target = remapOrgEditorAnchorRef(
-    moved.attachment.target,
-    unitIdMap,
-    elementIdMap,
-    preserveExternal,
-    staffingSlotIdMap,
-  );
-  return {
-    ...moved,
-    attachment: target ? { ...moved.attachment, target } : null,
-    id,
-  };
-};
-
-const cloneViewport = (viewport: OrgEditorCanvasViewport): OrgEditorCanvasViewport => ({
-  ...viewport,
-});
-
-const cloneHistorySnapshot = (snapshot: OrgEditorHistorySnapshot): OrgEditorHistorySnapshot => {
-  recordOrgEditorPerformance("historySnapshots");
-  return {
-    canvasElements: snapshot.canvasElements.map(cloneOrgEditorCanvasElement),
-    settings: { ...snapshot.settings },
-    layoutMode: snapshot.layoutMode,
-    units: snapshot.units.map(cloneUnit),
-  };
-};
-
 const ensureStateHasCanvasShape = (state: OrgEditorState): OrgEditorState => {
   const fallbackState = createDefaultOrgEditorState();
 
@@ -276,362 +197,6 @@ const ensureStateHasCanvasShape = (state: OrgEditorState): OrgEditorState => {
     settings: { ...state.settings },
   };
 };
-
-const createUnitIdMap = (units: OrgEditorUnit[]) =>
-  new Map(units.map((unit) => [unit.id, unit] as const));
-
-const getRootUnitId = (units: OrgEditorUnit[], unitId: OrgEditorUnitId) => {
-  const unitById = createUnitIdMap(units);
-  let currentUnit = unitById.get(unitId);
-  const visitedUnitIds = new Set<OrgEditorUnitId>();
-
-  while (currentUnit) {
-    if (!currentUnit.parentId || visitedUnitIds.has(currentUnit.parentId)) {
-      return currentUnit.id;
-    }
-
-    visitedUnitIds.add(currentUnit.id);
-    const parentUnit = unitById.get(currentUnit.parentId);
-
-    if (!parentUnit) {
-      return currentUnit.id;
-    }
-
-    currentUnit = parentUnit;
-  }
-
-  return null;
-};
-
-const getRootUnitIdsForUnitIds = (units: OrgEditorUnit[], unitIds: Iterable<OrgEditorUnitId>) => {
-  const rootUnitIds = new Set<OrgEditorUnitId>();
-
-  for (const unitId of unitIds) {
-    const rootUnitId = getRootUnitId(units, unitId);
-
-    if (rootUnitId) {
-      rootUnitIds.add(rootUnitId);
-    }
-  }
-
-  return [...rootUnitIds];
-};
-
-const filterSelectedItemsForUnits = (
-  selectedItems: OrgEditorSelectedItem[],
-  units: OrgEditorUnit[],
-  canvasElements: OrgEditorCanvasElement[],
-) => {
-  const unitById = new Map(units.map((unit) => [unit.id, unit]));
-  const elementIds = new Set(canvasElements.map((element) => element.id));
-
-  return selectedItems.filter((item) => {
-    if (item.type === "element") return elementIds.has(item.elementId);
-    const unit = unitById.get(item.unitId);
-    if (!unit) return false;
-    if (item.type === "unit") return true;
-    if (item.type === "staffingSlot") {
-      return unit.staffingSlots.some((position) => position.id === item.staffingSlotId);
-    }
-    return unit.liveFilter !== null || unit.employeeIds.includes(item.employeeId);
-  });
-};
-
-const getSelectionUnitIds = (selectedItems: OrgEditorSelectedItem[]) =>
-  new Set(
-    selectedItems.flatMap((item) => {
-      if (item.type === "unit") return [item.unitId];
-
-      return [];
-    }),
-  );
-
-const rekeyCanvasElementEmployee = (
-  source: OrgEditorCanvasElement,
-  previousEmployeeId: EmployeeId,
-  nextEmployeeId: EmployeeId,
-) => {
-  const element = cloneOrgEditorCanvasElement(source);
-  const rekeyAttachment = <Attachment extends { target: { owner: unknown } } | null>(
-    attachment: Attachment,
-  ): Attachment => {
-    if (!attachment) return attachment;
-    const owner = attachment.target.owner;
-    if (
-      typeof owner !== "object" ||
-      owner === null ||
-      !("type" in owner) ||
-      owner.type !== "employee" ||
-      !("employeeId" in owner) ||
-      owner.employeeId !== previousEmployeeId
-    ) {
-      return attachment;
-    }
-    return {
-      ...attachment,
-      target: {
-        ...attachment.target,
-        owner: { ...owner, employeeId: nextEmployeeId },
-      },
-    } as Attachment;
-  };
-  if (element.type === "arrow") {
-    return {
-      ...element,
-      end: { ...element.end, attachment: rekeyAttachment(element.end.attachment) },
-      start: { ...element.start, attachment: rekeyAttachment(element.start.attachment) },
-    };
-  }
-  return { ...element, attachment: rekeyAttachment(element.attachment) };
-};
-
-const rekeyCanvasElementStaffingSlotUnit = (
-  source: OrgEditorCanvasElement,
-  previousUnitId: OrgEditorUnitId,
-  nextUnitId: OrgEditorUnitId,
-  staffingSlotId: OrgEditorStaffingSlotId,
-) => {
-  const element = cloneOrgEditorCanvasElement(source);
-  const rekeyAttachment = <Attachment extends { target: OrgEditorAnchorRef } | null>(
-    attachment: Attachment,
-  ): Attachment => {
-    if (
-      attachment?.target.owner.type !== "staffingSlot" ||
-      attachment.target.owner.unitId !== previousUnitId ||
-      attachment.target.owner.staffingSlotId !== staffingSlotId
-    ) {
-      return attachment;
-    }
-    return {
-      ...attachment,
-      target: {
-        ...attachment.target,
-        owner: { staffingSlotId, type: "staffingSlot", unitId: nextUnitId },
-      },
-    } as Attachment;
-  };
-  if (element.type === "arrow") {
-    return {
-      ...element,
-      end: { ...element.end, attachment: rekeyAttachment(element.end.attachment) },
-      start: { ...element.start, attachment: rekeyAttachment(element.start.attachment) },
-    };
-  }
-  return { ...element, attachment: rekeyAttachment(element.attachment) };
-};
-
-const getBoundsForUnit = (unit: OrgEditorUnit): UnitBounds => {
-  const bounds = getOrgEditorUnitBounds(unit);
-
-  return {
-    ...bounds,
-    bottom: bounds.y + bounds.height,
-    right: bounds.x + bounds.width,
-  };
-};
-
-const getGroupBounds = (units: OrgEditorUnit[]): UnitBounds | null => {
-  if (units.length === 0) return null;
-
-  const unitBounds = units.map(getBoundsForUnit);
-  const x = Math.min(...unitBounds.map((bounds) => bounds.x));
-  const y = Math.min(...unitBounds.map((bounds) => bounds.y));
-  const right = Math.max(...unitBounds.map((bounds) => bounds.right));
-  const bottom = Math.max(...unitBounds.map((bounds) => bounds.bottom));
-  const width = right - x;
-  const height = bottom - y;
-
-  return {
-    bottom,
-    height,
-    right,
-    width,
-    x,
-    y,
-  };
-};
-
-const doUnitBoundsOverlap = (firstBounds: UnitBounds, secondBounds: UnitBounds) =>
-  firstBounds.x < secondBounds.right + MIN_UNIT_SPACING &&
-  firstBounds.right + MIN_UNIT_SPACING > secondBounds.x &&
-  firstBounds.y < secondBounds.bottom + MIN_UNIT_SPACING &&
-  firstBounds.bottom + MIN_UNIT_SPACING > secondBounds.y;
-
-const shiftUnits = (units: OrgEditorUnit[], offset: { x: number; y: number }) =>
-  units.map((unit) => ({
-    ...unit,
-    x: unit.x + offset.x,
-    y: unit.y + offset.y,
-  }));
-
-const snapOffsetAwayFromZero = (value: number) =>
-  (value < 0 ? Math.floor(value / ORG_EDITOR_GRID_SIZE) : Math.ceil(value / ORG_EDITOR_GRID_SIZE)) *
-  ORG_EDITOR_GRID_SIZE;
-
-const layoutRootSubtreeKeepingRootPosition = ({
-  layoutMode,
-  rootId,
-  units,
-}: {
-  layoutMode: OrgEditorLayoutMode;
-  rootId: OrgEditorUnitId;
-  units: OrgEditorUnit[];
-}) => {
-  const rootUnit = units.find((unit) => unit.id === rootId);
-
-  if (!rootUnit) return units;
-
-  const layoutUnits = layoutOrgEditorUnits(units, layoutMode, { x: 0, y: 0 });
-  const layoutRootUnit = layoutUnits.find((unit) => unit.id === rootId);
-
-  if (!layoutRootUnit) return units;
-
-  return shiftUnits(layoutUnits, {
-    x: rootUnit.x - layoutRootUnit.x,
-    y: rootUnit.y - layoutRootUnit.y,
-  });
-};
-
-const avoidUnitOverlaps = ({
-  movingUnits,
-  staticUnits,
-}: {
-  movingUnits: OrgEditorUnit[];
-  staticUnits: OrgEditorUnit[];
-}) => {
-  let nextMovingUnits = snapOrgEditorUnits(movingUnits);
-
-  for (let iteration = 0; iteration < 80; iteration += 1) {
-    const movingBounds = getGroupBounds(nextMovingUnits);
-    if (!movingBounds) return nextMovingUnits;
-
-    const overlappingStaticBounds = staticUnits
-      .map(getBoundsForUnit)
-      .find((staticBounds) => doUnitBoundsOverlap(movingBounds, staticBounds));
-
-    if (!overlappingStaticBounds) return nextMovingUnits;
-
-    const candidateOffsets = [
-      {
-        x: overlappingStaticBounds.x - movingBounds.right - MIN_UNIT_SPACING,
-        y: 0,
-      },
-      {
-        x: overlappingStaticBounds.right + MIN_UNIT_SPACING - movingBounds.x,
-        y: 0,
-      },
-      {
-        x: 0,
-        y: overlappingStaticBounds.y - movingBounds.bottom - MIN_UNIT_SPACING,
-      },
-      {
-        x: 0,
-        y: overlappingStaticBounds.bottom + MIN_UNIT_SPACING - movingBounds.y,
-      },
-    ].sort((firstOffset, secondOffset) => {
-      const firstDistance = Math.abs(firstOffset.x) + Math.abs(firstOffset.y);
-      const secondDistance = Math.abs(secondOffset.x) + Math.abs(secondOffset.y);
-
-      return firstDistance - secondDistance;
-    });
-
-    const candidateOffset = candidateOffsets[0] ?? { x: 0, y: 0 };
-    nextMovingUnits = shiftUnits(nextMovingUnits, {
-      x: snapOffsetAwayFromZero(candidateOffset.x),
-      y: snapOffsetAwayFromZero(candidateOffset.y),
-    });
-  }
-
-  return nextMovingUnits;
-};
-
-const areEmployeeIdsEqual = (firstIds: EmployeeId[], secondIds: EmployeeId[]) => {
-  if (firstIds.length !== secondIds.length) return false;
-
-  return firstIds.every((employeeId, index) => employeeId === secondIds[index]);
-};
-
-const areEmployeePositionsEqual = (
-  firstPositions: OrgEditorEmployeePosition[],
-  secondPositions: OrgEditorEmployeePosition[],
-) => {
-  if (firstPositions.length !== secondPositions.length) return false;
-
-  return firstPositions.every((firstPosition, index) => {
-    const secondPosition = secondPositions[index];
-
-    return (
-      secondPosition !== undefined &&
-      firstPosition.employeeId === secondPosition.employeeId &&
-      firstPosition.position === secondPosition.position
-    );
-  });
-};
-
-const areStaffingSlotsEqual = (
-  firstSlots: OrgEditorStaffingSlot[],
-  secondSlots: OrgEditorStaffingSlot[],
-) =>
-  firstSlots.length === secondSlots.length &&
-  firstSlots.every((slot, index) => {
-    const secondSlot = secondSlots[index];
-    return (
-      secondSlot !== undefined &&
-      slot.id === secondSlot.id &&
-      slot.name === secondSlot.name &&
-      JSON.stringify(slot.tags) === JSON.stringify(secondSlot.tags)
-    );
-  });
-
-const areUnitsEqual = (
-  firstUnits: OrgEditorUnit[],
-  secondUnits: OrgEditorUnit[],
-  ignoreGeometry = false,
-) => {
-  if (firstUnits === secondUnits) return true;
-  if (firstUnits.length !== secondUnits.length) return false;
-
-  return firstUnits.every((firstUnit, index) => {
-    const secondUnit = secondUnits[index];
-    if (!secondUnit) return false;
-    if (firstUnit === secondUnit) return true;
-
-    return (
-      firstUnit.id === secondUnit.id &&
-      firstUnit.parentId === secondUnit.parentId &&
-      firstUnit.name === secondUnit.name &&
-      firstUnit.noteMarkdown === secondUnit.noteMarkdown &&
-      firstUnit.order === secondUnit.order &&
-      (ignoreGeometry ||
-        (firstUnit.x === secondUnit.x &&
-          firstUnit.y === secondUnit.y &&
-          firstUnit.updatedAt === secondUnit.updatedAt)) &&
-      firstUnit.bossEmployeeId === secondUnit.bossEmployeeId &&
-      firstUnit.collapsed === secondUnit.collapsed &&
-      firstUnit.createdAt === secondUnit.createdAt &&
-      JSON.stringify(firstUnit.liveFilter) === JSON.stringify(secondUnit.liveFilter) &&
-      areEmployeeIdsEqual(firstUnit.employeeIds, secondUnit.employeeIds) &&
-      areEmployeePositionsEqual(firstUnit.employeePositions, secondUnit.employeePositions) &&
-      areStaffingSlotsEqual(firstUnit.staffingSlots, secondUnit.staffingSlots)
-    );
-  });
-};
-
-const areHistorySnapshotsEqual = (
-  firstSnapshot: OrgEditorHistorySnapshot,
-  secondSnapshot: OrgEditorHistorySnapshot,
-) =>
-  JSON.stringify(firstSnapshot.canvasElements) === JSON.stringify(secondSnapshot.canvasElements) &&
-  areViewSettingsEqual(firstSnapshot.settings, secondSnapshot.settings) &&
-  firstSnapshot.layoutMode === secondSnapshot.layoutMode &&
-  areUnitsEqual(firstSnapshot.units, secondSnapshot.units);
-
-const areViewSettingsEqual = (a: OrgEditorViewSettings, b: OrgEditorViewSettings) =>
-  areEmployeeIdsEqual(a.excludedEmployeeTagIds ?? [], b.excludedEmployeeTagIds ?? []) &&
-  a.groupByTag === b.groupByTag &&
-  a.showTagCloud === b.showTagCloud &&
-  a.distributedColor === b.distributedColor &&
-  a.undistributedColor === b.undistributedColor;
 
 export class OrgEditorStore {
   settings = createDefaultOrgEditorViewSettings();
@@ -2593,5 +2158,3 @@ export class OrgEditorStore {
     });
   }
 }
-
-import { LocalizedError, uiMessage } from "@/i18n/messages";

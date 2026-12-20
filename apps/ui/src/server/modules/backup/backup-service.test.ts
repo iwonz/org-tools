@@ -3,19 +3,11 @@ import type { PoolClient } from "pg";
 import { describe, expect, it, vi } from "vitest";
 import { restoreBody } from "@/lib/modules/backup";
 import { createBlankOrgToolsState } from "@/lib/org-file";
-import {
-  type BackupPayload,
-  decryptBackup,
-  encryptBackupSegments,
-  insertRows,
-  validateBackupPayload,
-} from "@/server/backup-service";
-import {
-  auditPages,
-  backupStream,
-  readRestoreBody,
-  serializeBackup,
-} from "@/server/modules/backup";
+import { backupStream, readRestoreBody } from "@/server/modules/backup";
+import { decryptBackup, encryptBackupSegments } from "./archive";
+import { insertRows } from "./service";
+import { auditPages, serializeBackup } from "./stream";
+import { type BackupPayload, validateBackupPayload } from "./validation";
 
 const encryptBackup = async (...args: Parameters<typeof encryptBackupSegments>) =>
   Buffer.concat(await encryptBackupSegments(...args));

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  analyzeArchitecture,
   architectureZone,
   findArchitectureCycles,
   validateArchitectureEdges,
@@ -8,6 +9,18 @@ import {
 } from "./check-architecture.mjs";
 
 describe("architecture import graph", () => {
+  it("counts imports through a directory index and re-exports in the production graph", () => {
+    const { edges } = analyzeArchitecture();
+    expect(edges).toContainEqual({
+      from: "apps/ui/src/stores/org-editor-store.ts",
+      to: "apps/ui/src/lib/modules/editor/index.ts",
+    });
+    expect(edges).toContainEqual({
+      from: "apps/ui/src/server/modules/state/index.ts",
+      to: "apps/ui/src/server/modules/state/events.ts",
+    });
+  });
+
   it("requires ownership even for an isolated source", () => {
     const path = "apps/ui/src/unclassified/new.ts";
     expect(validateOwnership([path])).toContain(path + ": unknown architecture layer");

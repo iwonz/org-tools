@@ -1,7 +1,6 @@
 import { RESTORE_MEDIA_TYPE } from "@/lib/modules/backup";
-import { BackupService } from "@/server/backup-service";
 import { authenticateRequest, json, withApi } from "@/server/http-api";
-import { backupStream, readRestoreBody } from "@/server/modules/backup";
+import { BackupService, backupStream, readRestoreBody } from "@/server/modules/backup";
 import { AuthorizationDeniedError } from "@/server/organization-authorization";
 import { exactRecord, readJson } from "@/server/request-security";
 
