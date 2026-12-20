@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.4.1](https://github.com/iwonz/org-tools/compare/v3.4.0...v3.4.1) (2026-12-20)
+
+
+### Bug Fixes
+
+* **editor:** retain reversible row changes for ordinary undo and redo ([824c3b7](https://github.com/iwonz/org-tools/commit/824c3b7aa3d2fcf2571d8f51dbe2b8f391445871))
+
 ## [3.4.0](https://github.com/iwonz/org-tools/compare/v3.3.4...v3.4.0) (2026-12-20)
 
 
