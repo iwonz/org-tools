@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.4.2](https://github.com/iwonz/org-tools/compare/v3.4.1...v3.4.2) (2026-12-20)
+
+
+### Bug Fixes
+
+* **state:** reconcile account preferences without reloading the directory ([5ede7f2](https://github.com/iwonz/org-tools/commit/5ede7f2f7584dd46071acf47b939daa0bfc3fdbd))
+
 ## [3.4.1](https://github.com/iwonz/org-tools/compare/v3.4.0...v3.4.1) (2026-12-20)
 
 
