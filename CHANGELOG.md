@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.4.4](https://github.com/iwonz/org-tools/compare/v3.4.3...v3.4.4) (2026-12-20)
+
+
+### Bug Fixes
+
+* **architecture:** verify entry points and isolate editor and backup responsibilities ([c7de341](https://github.com/iwonz/org-tools/commit/c7de341870c2ba40eceaccf243c1e080e250e8b0))
+
 ## [3.4.3](https://github.com/iwonz/org-tools/compare/v3.4.2...v3.4.3) (2026-12-20)
 
 
