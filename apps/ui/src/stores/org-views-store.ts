@@ -273,6 +273,16 @@ export class OrgViewsStore {
     return true;
   }
 
+  // Shallow observable rows are replaced on edit. Hold those references across a save.
+  commandViews(): OrgToolsViewDocument[] {
+    return this.viewRecords.map((view) => {
+      const editor = this.editorByViewId.get(view.id);
+      if (!editor) throw new Error("Missing View editor");
+      const { canvasElements, settings, layoutMode, units } = editor;
+      return { ...view, structure: { canvasElements, settings, layoutMode, units } };
+    });
+  }
+
   createState(): OrgToolsViewDocument[] {
     return this.viewRecords.map((view) => {
       const { canvasElements, settings, layoutMode, units } =

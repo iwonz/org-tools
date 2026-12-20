@@ -2,7 +2,14 @@ import { readFile } from "node:fs/promises";
 import type { OrganizationDocument } from "@org-tools/types";
 import type { PoolClient } from "pg";
 import { expect, it, vi } from "vitest";
-import { overlayMove, overlayRecord, singleEdit, targetedCommand } from "@/lib/modules/state";
+import {
+  overlayMove,
+  overlayRecord,
+  overlayView,
+  singleEdit,
+  targetedCommand,
+} from "@/lib/modules/state";
+import { createOrgEditorTextElement } from "@/lib/org-editor-canvas";
 import { parseOrganizationDocument } from "@/lib/org-file";
 import { moveUnit, parseCommand, persistDocument } from "@/server/modules/state";
 
@@ -110,12 +117,47 @@ it("restricts the scalar move to one Unit and verifies both database identifiers
   ]) {
     expect(() => parseCommand({ ...command, move: { ...move, ...change } })).toThrow();
   }
-  expect(targetedCommand(before, next, baseline(before, false))?.type).toBe("organization.edit");
+  expect(targetedCommand(before, next, baseline(before, false))?.type).toBe("organization.view");
   unit.name = "New name";
-  expect(targetedCommand(before, next, baseline(before))?.type).toBe("organization.edit");
+  expect(targetedCommand(before, next, baseline(before))?.type).toBe("organization.view");
   const query = vi.fn().mockResolvedValue({ rowCount: 0 });
   await expect(moveUnit({ query } as unknown as PoolClient, move, 14)).rejects.toThrow(SyntaxError);
   expect(query).toHaveBeenCalledTimes(1);
   expect(query.mock.calls[0]?.[1].slice(-2)).toEqual([move.viewId, move.unitId]);
   expect(query.mock.calls[0]?.[0]).not.toMatch(/avatar|SELECT/iu);
 });
+
+it.each(["canvas.update", "canvas.delete", "unit.update", "view.settings"])(
+  "round trips %s on a closed authorized path",
+  async (kind) => {
+    const before = await fixture();
+    const view = before.views[0];
+    if (!view) throw new Error();
+    view.structure.canvasElements.push(createOrgEditorTextElement({ x: 10, y: 10 }));
+    const next = structuredClone(before);
+    const structure = next.views[0]?.structure;
+    const element = structure?.canvasElements.at(-1);
+    const unit = structure?.units[0];
+    if (!structure || !element || !unit) throw new Error();
+    if (kind === "canvas.update" && element.type === "text") element.text = "Updated";
+    if (kind === "canvas.delete") structure.canvasElements.pop();
+    if (kind === "unit.update") unit.name = "Studio";
+    if (kind === "view.settings")
+      structure.settings.showTagCloud = !structure.settings.showTagCloud;
+    const command = targetedCommand(before, next, baseline(before, false));
+    if (command?.type !== "organization.view") throw new Error();
+    expect(command.change.kind).toBe(kind);
+    expect(Buffer.byteLength(JSON.stringify(command))).toBeLessThan(5120);
+    expect(parseCommand(command)).toEqual(command);
+    expect(overlayView(before, command.change)).toEqual(next);
+    const query = vi.fn().mockResolvedValue({ rowCount: 1 });
+    await persistDocument({ query } as unknown as PoolClient, before, next, 14, true);
+    const params = query.mock.calls[0]?.[1];
+    expect(params[0].slice(0, 3)).toEqual(["views", "0", "structure"]);
+    expect(params[1] === null).toBe(kind === "canvas.delete");
+    expect(Buffer.byteLength(JSON.stringify(params))).toBeLessThan(5120);
+    expect(() => overlayView(before, { ...command.change, viewId: crypto.randomUUID() })).toThrow();
+    for (const extra of [{ viewIndex: -1 }, { kind: "unknown" }, { path: "units" }])
+      expect(() => parseCommand({ ...command, change: { ...command.change, ...extra } })).toThrow();
+  },
+);

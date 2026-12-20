@@ -1,4 +1,5 @@
 import type {
+  IncomingViewChange,
   OrganizationCommand,
   OutputCommand,
   TargetedCommand,
@@ -53,10 +54,41 @@ function decodeMove(value: unknown): UnitMove {
   };
 }
 
+function decodeView(input: unknown): IncomingViewChange {
+  if (!input || typeof input !== "object" || !("kind" in input)) throw new SyntaxError();
+  const { kind } = input;
+  if (
+    kind !== "canvas.update" &&
+    kind !== "canvas.delete" &&
+    kind !== "unit.update" &&
+    kind !== "view.settings"
+  )
+    throw new SyntaxError();
+  const fields =
+    kind === "view.settings" ? ["settings"] : ["index", kind === "canvas.delete" ? "id" : "row"];
+  const data = exactRecord(input, ["kind", "viewId", "viewIndex", "updatedAt", ...fields]);
+  const { viewId, updatedAt } = data;
+  if (!isUuid(viewId) || !timestamp(updatedAt)) throw new SyntaxError();
+  const target = { viewId, updatedAt, viewIndex: ordinal(data.viewIndex) };
+  if (kind === "view.settings") return { ...target, kind, settings: data.settings };
+  const index = ordinal(data.index);
+  if (kind === "canvas.delete") {
+    if (!isUuid(data.id)) throw new SyntaxError();
+    return { ...target, kind, index, id: data.id };
+  }
+  const row = data.row;
+  if (!row || typeof row !== "object" || Array.isArray(row) || !("id" in row) || !isUuid(row.id))
+    throw new SyntaxError();
+  return { ...target, kind, index, row: { ...row, id: row.id } };
+}
+
 // Only the envelope is decoded here. The graph parser still receives unknown input.
 export function parseCommand(
   value: unknown,
-): OrganizationCommand<unknown> | OutputCommand | TargetedCommand<{ id: string }> {
+):
+  | OrganizationCommand<unknown>
+  | OutputCommand
+  | TargetedCommand<{ id: string }, IncomingViewChange> {
   if (!value || typeof value !== "object" || Array.isArray(value) || !("type" in value))
     throw new SyntaxError();
   const { type } = value;
@@ -64,17 +96,23 @@ export function parseCommand(
     exactRecord(value, ["type"]);
     return { type };
   }
-  if (type === "organization.edit" || type === "organization.move") {
+  if (
+    type === "organization.edit" ||
+    type === "organization.move" ||
+    type === "organization.view"
+  ) {
     const input = exactRecord(value, [
       "type",
       "expectedOrganizationRevision",
       "expectedSecurityRevision",
-      type === "organization.edit" ? "edit" : "move",
+      type === "organization.edit" ? "edit" : type === "organization.view" ? "change" : "move",
     ]);
     const revisions = {
       expectedOrganizationRevision: revision(input.expectedOrganizationRevision),
       expectedSecurityRevision: revision(input.expectedSecurityRevision),
     };
+    if (type === "organization.view")
+      return { type, change: decodeView(input.change), ...revisions };
     if (type === "organization.move") return { type, move: decodeMove(input.move), ...revisions };
     const keys = ["collection", "index", "row"];
     if (input.edit && typeof input.edit === "object" && "retainAvatar" in input.edit)

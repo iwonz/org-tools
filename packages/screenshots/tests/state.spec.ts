@@ -108,6 +108,25 @@ test("@regression @state saves targeted edits and rejects stale revisions", asyn
     (await post({ ...command, expectedSecurityRevision: before.securityRevision + 1 })).status(),
   ).toBe(409);
   expect((await post({ ...command, move: { ...move, unitId: view.id } })).status()).toBe(400);
+  const change = {
+    viewId: view.id,
+    viewIndex: 0,
+    updatedAt,
+    kind: "unit.update",
+    index: 0,
+    row: { ...unit, name: "Revised unit" },
+  };
+  const updateUnit = {
+    type: "organization.view",
+    change,
+    expectedOrganizationRevision: before.organizationRevision,
+    expectedSecurityRevision: before.securityRevision,
+  };
+  expect(
+    (
+      await post({ ...updateUnit, change: { ...change, row: { ...change.row, id: view.id } } })
+    ).status(),
+  ).toBe(400);
   const moved = await post(command);
   expect(moved.ok(), await moved.text()).toBe(true);
   expect(await moved.json()).toEqual({
@@ -116,6 +135,7 @@ test("@regression @state saves targeted edits and rejects stale revisions", asyn
     securityRevision: before.securityRevision,
   });
   expect((await post(command)).status()).toBe(409);
+  expect((await post(updateUnit)).status()).toBe(409);
   const edit = { collection: "tags", index: 0, row: { ...tag, label: "Revised label" } };
   const update = {
     type: "organization.edit",

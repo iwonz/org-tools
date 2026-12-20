@@ -4,8 +4,10 @@ import { hydrateAuthorizedEmployee } from "@/lib/authorized-projection-client";
 import {
   omitUnchangedAvatars,
   overlayRecord,
+  overlayView,
   restoreRetainedAvatars,
   singleEdit,
+  viewChange,
 } from "@/lib/modules/state";
 import { AuthorizedProjectionService } from "@/server/authorized-projection";
 import { assertActiveSession, withDatabaseTransaction } from "@/server/database";
@@ -64,9 +66,10 @@ export const POST = (request: Request) =>
     }
     const repository = new OrganizationRepository();
     const current = await repository.read();
-    const retained = command.type === "organization.edit" ? undefined : command.retainedAvatarIds;
+    const targeted = command.type === "organization.edit" || command.type === "organization.view";
+    const retained = targeted ? undefined : command.retainedAvatarIds;
     if (
-      (command.type === "organization.edit" || retained) &&
+      (targeted || retained) &&
       (command.expectedOrganizationRevision !== current.revision ||
         command.expectedSecurityRevision !== current.securityRevision)
     )
@@ -85,18 +88,17 @@ export const POST = (request: Request) =>
     if (command.type === "organization.replace" && !access.isSuperAdmin) {
       throw new AuthorizationDeniedError();
     }
-    const patch =
-      command.type === "organization.patch" ||
-      (command.type === "organization.edit" && !access.isSuperAdmin);
+    const patch = command.type === "organization.patch" || (targeted && !access.isSuperAdmin);
+    const origin =
+      targeted && patch
+        ? { ...baseline, employees: baseline.employees.map(hydrateAuthorizedEmployee) }
+        : current.organization;
     const candidate = repository.parseOrganization(
-      command.type === "organization.edit"
-        ? overlayRecord(
-            patch
-              ? { ...baseline, employees: baseline.employees.map(hydrateAuthorizedEmployee) }
-              : current.organization,
-            command.edit,
-          )
-        : command.organization,
+      command.type === "organization.view"
+        ? overlayView(origin, command.change)
+        : command.type === "organization.edit"
+          ? overlayRecord(origin, command.edit)
+          : command.organization,
       patch ? "projection" : "complete",
     );
     candidate.employees = restoreRetainedAvatars(candidate.employees, baseline.employees, retained);
@@ -122,10 +124,8 @@ export const POST = (request: Request) =>
       expectedSecurityRevision: command.expectedSecurityRevision,
       organization,
       sessionId: session.sessionId,
-      ...(command.type === "organization.edit" ? { checkedBase: current } : {}),
-      ...(access.isSuperAdmin &&
-      command.type !== "organization.edit" &&
-      command.expectedOrganizationHash
+      ...(targeted ? { checkedBase: current } : {}),
+      ...(access.isSuperAdmin && !targeted && command.expectedOrganizationHash
         ? { expectedOrganizationHash: command.expectedOrganizationHash }
         : {}),
     });
@@ -136,8 +136,19 @@ export const POST = (request: Request) =>
       role: session.role,
       securityRevision: snapshot.securityRevision,
     });
-    if (command.type === "organization.edit") {
+    if (targeted) {
       const edit = isDeepStrictEqual(access, nextAccess) ? singleEdit(baseline, projection) : null;
+      if (edit?.collection === "views" && command.type === "organization.view") {
+        const prev = baseline.views[edit.index],
+          next = projection.views[edit.index];
+        const change = prev && next && viewChange(prev, next, edit.index);
+        if (change)
+          return json({
+            change,
+            organizationRevision: snapshot.revision,
+            securityRevision: snapshot.securityRevision,
+          } satisfies TargetedResult);
+      }
       if (edit)
         return json({
           edit,

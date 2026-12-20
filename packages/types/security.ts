@@ -369,18 +369,37 @@ export type UnitMove = {
   viewUpdatedAt: string;
 };
 
-export type TargetedCommand<Row = OrganizationDocument[EditCollection][number]> = Pick<
-  OrganizationCommand,
-  "expectedOrganizationRevision" | "expectedSecurityRevision"
-> &
+type ViewStructure = OrgToolsViewDocument["structure"];
+export type ViewChange<
+  Canvas = ViewStructure["canvasElements"][number],
+  Unit = ViewStructure["units"][number],
+  Settings = ViewStructure["settings"],
+> = {
+  viewId: ViewId;
+  viewIndex: number;
+  updatedAt: string;
+} & (
+  | { kind: "canvas.update"; index: number; row: Canvas }
+  | { kind: "canvas.delete"; index: number; id: string }
+  | { kind: "unit.update"; index: number; row: Unit }
+  | { kind: "view.settings"; settings: Settings }
+);
+export type IncomingViewChange = ViewChange<{ id: string }, { id: string }, unknown>;
+
+export type TargetedCommand<
+  Row = OrganizationDocument[EditCollection][number],
+  Change = ViewChange,
+> = Pick<OrganizationCommand, "expectedOrganizationRevision" | "expectedSecurityRevision"> &
   (
     | { type: "organization.edit"; edit: RecordEdit<Row> }
     | { type: "organization.move"; move: UnitMove }
+    | { type: "organization.view"; change: Change }
   );
 
 export type TargetedResult = Pick<SessionBootstrap, "organizationRevision" | "securityRevision"> &
   (
     | { move: UnitMove }
+    | { change: ViewChange }
     | {
         access: EffectiveAccess;
         edit: RecordEdit<AuthorizedOrganizationProjection[EditCollection][number]>;

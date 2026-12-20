@@ -7,6 +7,7 @@ import type {
   TargetedCommand,
   UnitMove,
 } from "@org-tools/types";
+import { equalRows, sameView, viewChange } from "./view-change";
 
 export const editCollections = ["employees", "tags", "employeeFieldDefinitions", "views"] as const;
 const same = (left: unknown, right: unknown) =>
@@ -35,6 +36,7 @@ export function singleEdit(
   for (const collection of editCollections) {
     const previous = before[collection],
       next = after[collection];
+    if (previous === next) continue;
     if (previous.length !== next.length) return null;
     for (const [index, row] of next.entries()) {
       const old = previous[index];
@@ -52,7 +54,8 @@ export function singleEdit(
         if (edit) return null;
         edit = { collection, index, row: compact, retainAvatar: true };
       } else {
-        if (same(old, row)) continue;
+        if ("structure" in old && "structure" in row ? sameView(old, row) : same(old, row))
+          continue;
         if (edit) return null;
         edit = { collection, index, row };
       }
@@ -93,11 +96,13 @@ function singleMove(
 ): UnitMove | null {
   const { updatedAt: _, structure: prev, ...prevView } = before;
   const { updatedAt: viewUpdatedAt, structure: next, ...nextView } = after;
-  const { units: oldUnits, ...oldStructure } = prev;
-  const { units, ...nextStructure } = next;
+  const { units: oldUnits } = prev;
+  const { units } = next;
   if (
     !same(prevView, nextView) ||
-    !same(oldStructure, nextStructure) ||
+    prev.layoutMode !== next.layoutMode ||
+    !same(prev.settings, next.settings) ||
+    !equalRows(prev.canvasElements, next.canvasElements) ||
     oldUnits.length !== units.length
   )
     return null;
@@ -162,11 +167,13 @@ export function targetedCommand(
     expectedOrganizationRevision: baseline.organizationRevision,
     expectedSecurityRevision: baseline.securityRevision,
   };
-  if (baseline.access.isSuperAdmin && edit.collection === "views") {
+  if (edit.collection === "views") {
     const prev = before.views[edit.index],
       next = after.views[edit.index];
-    const move = prev && next && singleMove(prev, next, edit.index);
+    const move = baseline.access.isSuperAdmin && prev && next && singleMove(prev, next, edit.index);
     if (move) return { type: "organization.move", move, ...revisions };
+    const change = prev && next && viewChange(prev, next, edit.index);
+    if (change) return { type: "organization.view", change, ...revisions };
   }
   return { type: "organization.edit", edit, ...revisions };
 }

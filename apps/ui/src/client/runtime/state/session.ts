@@ -12,6 +12,7 @@ import {
   omitUnchangedAvatars,
   overlayMove,
   overlayRecord,
+  overlayView,
   restoreRetainedAvatars,
   targetedCommand,
 } from "@/lib/modules/state";
@@ -59,7 +60,7 @@ export class StateSession {
   private active = true;
   private applying = false;
   private current: SessionBootstrap;
-  private committed = "";
+  private committed!: OrgToolsState["organization"];
   private readonly local = new WeakSet<SessionBootstrap>();
   private readonly sync: SyncCoordinator;
   private readonly stop: Array<() => void>;
@@ -142,7 +143,7 @@ export class StateSession {
       installAuthorizedTemplateValues(bootstrap.projection.employees);
       this.store.loadOrgToolsState(state, null, null, "projection");
       this.store.resetChangeTracking();
-      this.committed = JSON.stringify(state.organization);
+      this.committed = this.store.commandBaseline();
       this.current = bootstrap;
       this.hooks.present(state.ui);
       this.hooks.error(null);
@@ -166,26 +167,26 @@ export class StateSession {
   private async saveDocument() {
     for (let attempt = 0; this.active; attempt++) {
       const baseline = this.current;
-      const organization = this.store.createOrgToolsState().organization;
-      const serialized = JSON.stringify(organization);
-      if (serialized === this.committed) return;
-      const committed = JSON.parse(this.committed) as OrgToolsState["organization"];
+      const organization = this.store.commandBaseline();
+      const committed = this.committed;
       let command: OrganizationCommand | TargetedCommand | null = targetedCommand(
         committed,
         organization,
         baseline,
       );
       if (!command) {
+        if (JSON.stringify(organization) === JSON.stringify(committed)) return;
+        const validated = this.store.createOrgToolsState().organization;
         const expectedOrganizationHash = baseline.access.isSuperAdmin
           ? await organizationBusinessHash(committed)
           : undefined;
         if (!this.active) return;
-        const compact = omitUnchangedAvatars(organization.employees, baseline.projection.employees);
+        const compact = omitUnchangedAvatars(validated.employees, baseline.projection.employees);
         command = {
           ...(expectedOrganizationHash ? { expectedOrganizationHash } : {}),
           expectedOrganizationRevision: baseline.organizationRevision,
           expectedSecurityRevision: baseline.securityRevision,
-          organization: { ...organization, employees: compact.employees },
+          organization: { ...validated, employees: compact.employees },
           ...(compact.retainedAvatarIds ? { retainedAvatarIds: compact.retainedAvatarIds } : {}),
           type: baseline.access.isSuperAdmin ? "organization.replace" : "organization.patch",
         };
@@ -195,19 +196,21 @@ export class StateSession {
       if (response.ok) {
         const value = response.value;
         const projection =
-          "move" in value
-            ? overlayMove(baseline.projection, value.move)
-            : "edit" in value
-              ? overlayRecord(baseline.projection, value.edit)
-              : {
-                  ...value.projection,
-                  employees: restoreRetainedAvatars(
-                    value.projection.employees,
-                    baseline.projection.employees,
-                    value.retainedAvatarIds,
-                  ),
-                };
-        this.committed = serialized;
+          "change" in value
+            ? overlayView(baseline.projection, value.change)
+            : "move" in value
+              ? overlayMove(baseline.projection, value.move)
+              : "edit" in value
+                ? overlayRecord(baseline.projection, value.edit)
+                : {
+                    ...value.projection,
+                    employees: restoreRetainedAvatars(
+                      value.projection.employees,
+                      baseline.projection.employees,
+                      value.retainedAvatarIds,
+                    ),
+                  };
+        this.committed = organization;
         this.publish({
           ...baseline,
           projection,

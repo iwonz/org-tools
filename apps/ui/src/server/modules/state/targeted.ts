@@ -1,7 +1,36 @@
-import type { OrganizationDocument, UnitMove } from "@org-tools/types";
+import type { OrganizationDocument, UnitMove, ViewChange } from "@org-tools/types";
 import type { PoolClient } from "pg";
-import { singleEdit } from "@/lib/modules/state";
+import { singleEdit, viewChange } from "@/lib/modules/state";
 import { storedDocument } from "./avatars";
+
+async function persistViewChange(client: PoolClient, change: ViewChange, revision: number) {
+  const view = ["views", String(change.viewIndex)];
+  const path = [...view, "structure"];
+  if (change.kind === "view.settings") path.push("settings");
+  else path.push(change.kind === "unit.update" ? "units" : "canvasElements", String(change.index));
+  const value =
+    change.kind === "canvas.delete"
+      ? null
+      : JSON.stringify(change.kind === "view.settings" ? change.settings : change.row);
+  const id =
+    change.kind === "view.settings"
+      ? null
+      : change.kind === "canvas.delete"
+        ? change.id
+        : change.row.id;
+  const updated = await client.query(
+    `UPDATE organization_documents
+    SET organization_json=jsonb_set(
+      CASE WHEN $2::jsonb IS NULL THEN organization_json #- $1::text[]
+           ELSE jsonb_set(organization_json,$1::text[],$2::jsonb,true) END,
+      $3::text[],to_jsonb($4::text),false),
+      revision=$5,updated_at=clock_timestamp()
+    WHERE singleton AND (organization_json #> $6::text[]) ->> 'id'=$7
+      AND ($8::text IS NULL OR (organization_json #> $1::text[]) ->> 'id'=$8)`,
+    [path, value, [...view, "updatedAt"], change.updatedAt, revision, view, change.viewId, id],
+  );
+  if (updated.rowCount !== 1) throw new Error("Stored View changed");
+}
 
 // Only parsed server documents reach this function. Always derive the storage index from
 // the full document: an account's projection can contain a different number of rows.
@@ -14,6 +43,12 @@ export async function persistDocument(
 ) {
   const stored = storedDocument(next);
   const edit = targeted ? singleEdit(storedDocument(previous), stored) : null;
+  if (edit?.collection === "views") {
+    const before = previous.views[edit.index],
+      after = next.views[edit.index];
+    const change = before && after && viewChange(before, after, edit.index);
+    if (change) return persistViewChange(client, change, revision);
+  }
   if (edit) {
     const path = [edit.collection, String(edit.index)];
     const updated = await client.query(

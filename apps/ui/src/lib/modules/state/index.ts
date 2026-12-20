@@ -334,3 +334,5 @@ export function validateUiReferences(
   }
   assertUniqueIds(ui.expandedUnitIds, "Expanded Unit IDs must be unique.");
 }
+
+export { overlayView, viewChange } from "./view-change";

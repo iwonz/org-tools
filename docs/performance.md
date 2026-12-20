@@ -160,3 +160,10 @@ Persistence observes each View revision. The directory cache follows Unit member
 configuration, View settings, Employees, Tags and field definitions. Canvas content and position
 changes preserve the directory and membership indexes. Views without live filters share manual
 and final search documents. The large text commit must cause zero model builds.
+
+## Command sizes
+
+A short single-element edit uses less than 5 KiB in the synthetic unit test. The 60,000-character
+browser scenario allows 70 KiB including metadata. The ordinary targeted path reuses references
+for unchanged arrays. Server-side document validation and PostgreSQL JSONB rewriting still
+depend on total organization size.

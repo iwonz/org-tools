@@ -1598,6 +1598,17 @@ export class OrgStore {
     );
   }
 
+  commandBaseline(): OrgToolsState["organization"] {
+    return {
+      employeeDisplayFormats: this.employeeDisplayFormats,
+      employeeDisplayLineGaps: this.employeeDisplayLineGaps,
+      employeeFieldDefinitions: this.employeeFieldDefinitions,
+      employees: this.organizationEmployees,
+      tags: this.tagDefinitions,
+      views: this.orgViews.commandViews(),
+    };
+  }
+
   createOrganizationState(): OrgToolsState["organization"] {
     return {
       employeeDisplayFormats: { ...this.employeeDisplayFormats },

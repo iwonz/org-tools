@@ -969,6 +969,22 @@ test("@core @regression @access enforces roles, relationships, ACL projections, 
         })
       ).status(),
     ).toBe(404);
+    const targetIndex = system.structure.units.indexOf(candidateProduct);
+    expect(
+      (
+        await targeted({
+          type: "organization.view",
+          change: {
+            kind: "unit.update",
+            index: targetIndex,
+            viewId: system.id,
+            viewIndex: candidate.views.indexOf(system),
+            updatedAt: new Date().toISOString(),
+            row: { ...candidateProduct, id: crypto.randomUUID() },
+          },
+        })
+      ).status(),
+    ).toBe(400);
     const partial = await targeted({
       type: "organization.edit",
       edit: {

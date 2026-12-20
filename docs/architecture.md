@@ -383,3 +383,13 @@ The audit wrapper currently recognizes one exact, unpatched, development-only Op
 path for `GHSA-vfj7-8cjw-p6xm`. Its code and tests reject production paths, path drift, a published
 patched version, and dates on or after 2026-11-05, forcing an explicit upgrade or review instead of
 silently suppressing future findings.
+
+## View commands
+
+The session retains shallow references to replace-on-write rows. The writer compares those
+references before materializing a complete document. A single Unit replacement, canvas update,
+canvas deletion or View settings edit uses `organization.view` with stable IDs and positions.
+The server overlays the authorized baseline, parses the result and runs ordinary access checks.
+SQL paths come from the difference between validated storage documents. A changed projection
+or access set falls back to a fresh authorized response. Multi-record and structural changes
+retain the existing revision and conflict handling.
