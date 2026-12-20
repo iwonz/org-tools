@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.4.3](https://github.com/iwonz/org-tools/compare/v3.4.2...v3.4.3) (2026-12-20)
+
+
+### Bug Fixes
+
+* **state:** batch event reads across active subscriptions ([6bc0cf2](https://github.com/iwonz/org-tools/commit/6bc0cf28793d3ed2e3088efc19582aa185f63c85))
+
 ## [3.4.2](https://github.com/iwonz/org-tools/compare/v3.4.1...v3.4.2) (2026-12-20)
 
 
