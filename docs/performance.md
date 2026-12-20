@@ -167,3 +167,10 @@ A short single-element edit uses less than 5 KiB in the synthetic unit test. The
 browser scenario allows 70 KiB including metadata. The ordinary targeted path reuses references
 for unchanged arrays. Server-side document validation and PostgreSQL JSONB rewriting still
 depend on total organization size.
+
+## Undo retention
+
+An ordinary edit captures replace-on-write array references until commit. History keeps
+defensive copies of the original and replacement rows only. Changes to membership of the
+arrays, row order, layout or settings and explicitly merged commands retain full snapshots.
+The stack holds up to 100 entries. The large browser text commit must retain zero full snapshots.

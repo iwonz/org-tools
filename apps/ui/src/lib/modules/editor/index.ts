@@ -74,3 +74,5 @@ export function sceneAnchor(
   if (index < 0) return null;
   return sideAnchor(unit.collapsed ? bounds : rowSurface(unit, layout, index), anchorId);
 }
+
+export { changedRows, type HistoryRow, replayRows } from "./history";

@@ -504,7 +504,7 @@ async function measureLargeEditor(page: Page): Promise<void> {
     expect(commit.bytes).toBeGreaterThan(0);
     expect(commit.bytes).toBeLessThan(70 * 1024);
     expect(commit.modelBuilds).toBe(0);
-    expect(commit.historySnapshots).toBeLessThanOrEqual(2);
+    expect(commit.historySnapshots).toBe(0);
     expect(evaluateTimingPolicy(timingMetrics)).toEqual([]);
     await assertLocalRequests();
   } finally {

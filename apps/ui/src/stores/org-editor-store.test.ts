@@ -630,3 +630,50 @@ describe("OrgEditorStore Unit notes", () => {
     expect(store.createState()).toEqual(before);
   });
 });
+
+test("retains only touched rows for a hundred movements and supports branching", () => {
+  const store = new OrgEditorStore();
+  const units = Array.from({ length: 200 }, (_, i) =>
+    createOrgEditorUnitFromScratch({ name: "Team", x: i * 400, y: 0 }),
+  );
+  const first = units[0];
+  if (!first) throw new Error();
+  store.loadState({
+    ...createDefaultOrgEditorState(),
+    units,
+    canvasElements: [createOrgEditorTextElement({ x: 0, y: 0 })],
+  });
+  for (let i = 0; i < 105; i++) store.moveUnits([first.id], { x: 0, y: 48 });
+  expect(store.undoStack).toHaveLength(100);
+  for (const entry of store.undoStack) {
+    if (entry.type !== "rows") throw new Error();
+    expect(entry.units).toHaveLength(1);
+    expect(entry.canvasElements).toHaveLength(0);
+  }
+  const final = store.createState();
+  for (let i = 0; i < 100; i++) store.undo();
+  for (let i = 0; i < 100; i++) store.redo();
+  expect(store.createState()).toEqual(final);
+  store.undo();
+  store.moveUnits([first.id], { x: 0, y: -48 });
+  expect(store.redoStack).toHaveLength(0);
+});
+test("undoes a canvas edit across a structural snapshot without retaining other elements", () => {
+  const editor = new OrgEditorStore();
+  const first = editor.addCanvasElement(createOrgEditorTextElement({ x: 0, y: 0 }));
+  editor.addCanvasElement(createOrgEditorStickerElement({ x: 100, y: 100 }));
+  const before = editor.createState();
+  editor.updateCanvasElements([first], (element) => ({ ...element, x: 50 }));
+  expect(editor.undoStack.at(-1)).toMatchObject({
+    type: "rows",
+    units: [],
+    canvasElements: [{ index: 0 }],
+  });
+  const after = editor.createState();
+  editor.addUnit({ x: 10, y: 10, name: "New" });
+  editor.undo();
+  editor.undo();
+  expect(editor.canvasElements).toEqual(before.canvasElements);
+  editor.redo();
+  expect(editor.canvasElements).toEqual(after.canvasElements);
+});

@@ -28,6 +28,7 @@ import {
   validateEmployeeLiveFilterRule,
 } from "@/lib/live-unit-filter";
 import { normalizeLivePositionOverrides } from "@/lib/live-unit-position";
+import { changedRows, type HistoryRow, replayRows } from "@/lib/modules/editor";
 import {
   createDefaultOrgEditorState,
   createDefaultOrgEditorViewSettings,
@@ -113,7 +114,13 @@ type OrgEditorExternalCommand = {
   undo: () => void;
 };
 
-type OrgEditorCommand = OrgEditorExternalCommand | OrgEditorSnapshotCommand;
+type RowCommand = {
+  type: "rows";
+  label: string;
+  units: HistoryRow<OrgEditorUnit>[];
+  canvasElements: HistoryRow<OrgEditorCanvasElement>[];
+};
+type OrgEditorCommand = OrgEditorExternalCommand | OrgEditorSnapshotCommand | RowCommand;
 
 type OrgEditorUnitPosition = {
   unitId: OrgEditorUnitId;
@@ -240,12 +247,15 @@ const cloneViewport = (viewport: OrgEditorCanvasViewport): OrgEditorCanvasViewpo
   ...viewport,
 });
 
-const cloneHistorySnapshot = (snapshot: OrgEditorHistorySnapshot): OrgEditorHistorySnapshot => ({
-  canvasElements: snapshot.canvasElements.map(cloneOrgEditorCanvasElement),
-  settings: { ...snapshot.settings },
-  layoutMode: snapshot.layoutMode,
-  units: snapshot.units.map(cloneUnit),
-});
+const cloneHistorySnapshot = (snapshot: OrgEditorHistorySnapshot): OrgEditorHistorySnapshot => {
+  recordOrgEditorPerformance("historySnapshots");
+  return {
+    canvasElements: snapshot.canvasElements.map(cloneOrgEditorCanvasElement),
+    settings: { ...snapshot.settings },
+    layoutMode: snapshot.layoutMode,
+    units: snapshot.units.map(cloneUnit),
+  };
+};
 
 const ensureStateHasCanvasShape = (state: OrgEditorState): OrgEditorState => {
   const fallbackState = createDefaultOrgEditorState();
@@ -861,12 +871,12 @@ export class OrgEditorStore {
   }
 
   createCommandSnapshot(): OrgEditorHistorySnapshot {
-    recordOrgEditorPerformance("historySnapshots");
+    // Editor mutations replace rows and arrays. Clone only the rows retained in history.
     return {
-      canvasElements: this.canvasElements.map(cloneOrgEditorCanvasElement),
+      canvasElements: this.canvasElements,
+      units: this.units,
       layoutMode: this.layoutMode,
-      settings: { ...this.settings },
-      units: this.units.map(cloneUnit),
+      settings: this.settings,
     };
   }
 
@@ -877,10 +887,27 @@ export class OrgEditorStore {
   ): void {
     const after = this.createCommandSnapshot();
 
+    if (
+      !options.mergeKey &&
+      before.layoutMode === after.layoutMode &&
+      areViewSettingsEqual(before.settings, after.settings)
+    ) {
+      const units = changedRows(before.units, after.units, cloneUnit);
+      const canvasElements = changedRows(
+        before.canvasElements,
+        after.canvasElements,
+        cloneOrgEditorCanvasElement,
+      );
+      if (units && canvasElements) {
+        if (units.length || canvasElements.length)
+          this.pushCommand({ type: "rows", label, units, canvasElements });
+        return;
+      }
+    }
     if (areHistorySnapshotsEqual(before, after)) return;
 
     this.pushCommand({
-      after,
+      after: cloneHistorySnapshot(after),
       before: cloneHistorySnapshot(before),
       label,
       type: "snapshot",
@@ -906,6 +933,8 @@ export class OrgEditorStore {
     this.undoStack = this.undoStack.slice(0, -1);
     if (command.type === "snapshot") {
       this.applyHistorySnapshot(command.before);
+    } else if (command.type === "rows") {
+      this.applyRows(command, "before");
     } else {
       command.undo();
     }
@@ -921,6 +950,8 @@ export class OrgEditorStore {
     this.redoStack = this.redoStack.slice(0, -1);
     if (command.type === "snapshot") {
       this.applyHistorySnapshot(command.after);
+    } else if (command.type === "rows") {
+      this.applyRows(command, "after");
     } else {
       command.redo();
     }
@@ -957,11 +988,28 @@ export class OrgEditorStore {
     this.redoStack = [];
   }
 
+  private applyRows(command: RowCommand, side: "before" | "after") {
+    const units = replayRows(this.units, command.units, side, cloneUnit);
+    const elements = replayRows(
+      this.canvasElements,
+      command.canvasElements,
+      side,
+      cloneOrgEditorCanvasElement,
+    );
+    if (command.units.length) this.units = units;
+    if (command.canvasElements.length) this.canvasElements = elements;
+    this.reconcileHistorySelection();
+  }
+
   private applyHistorySnapshot(snapshot: OrgEditorHistorySnapshot): void {
     this.units = snapshot.units.map(cloneUnit);
     this.canvasElements = snapshot.canvasElements.map(cloneOrgEditorCanvasElement);
     this.layoutMode = snapshot.layoutMode;
     this.settings = { ...snapshot.settings };
+    this.reconcileHistorySelection();
+  }
+
+  private reconcileHistorySelection() {
     this.selectedItems = filterSelectedItemsForUnits(
       this.selectedItems,
       this.units,
