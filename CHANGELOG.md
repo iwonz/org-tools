@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.4.0](https://github.com/iwonz/org-tools/compare/v3.3.4...v3.4.0) (2026-12-20)
+
+
+### Features
+
+* **state:** send typed incremental view commands and compact acknowledgements ([f38ab1f](https://github.com/iwonz/org-tools/commit/f38ab1f58c2c0559d0a8d13b2cc000c072ecc7db))
+
 ## [3.3.4](https://github.com/iwonz/org-tools/compare/v3.3.3...v3.3.4) (2026-12-19)
 
 
