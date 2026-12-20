@@ -32,10 +32,13 @@ in the same transaction, and use optimistic revisions to avoid lost updates. Sec
 a separate revision. SSE sends revision markers instead of documents.
 
 While streams are active, one PostgreSQL connection per pool listens for committed changes.
-A wakeup issues one combined session and event query per stream in pages of 100. Simultaneous
+A wakeup groups simultaneous subscriptions by pool in a microtask. One SQL query validates
+up to 100 sessions and returns up to 100 ordered markers for each subscription. A shared wake
+at 10, 50 or 100 idle subscriptions therefore costs one round trip. Concurrent
 wakeups during a read coalesce. A shared 15-second fallback reconciles missed notifications
 and checks expiry even on an idle installation. The last subscriber releases the listener.
-Opening or reconnecting an event stream costs one authorized session fetch.
+Opening or reconnecting an event stream reconciles preferences and checks both revisions.
+Unrelated UI notifications produce no extra heartbeat bytes.
 
 The identity pass compares normalized emails by UUID in linear time. On a roster of 20,000
 unchanged Employees it issues zero synchronization statements. An additions-only batch uses

@@ -258,7 +258,10 @@ and revisions. `/api/commands` handles typed document commands, `/api/ui` handle
 `/api/events` sends revision-only SSE notifications. The browser refetches the authorized
 projection after organization or security events. A PostgreSQL listener shared by the pool
 wakes streams after committed events and session revocation. Notifications carry no data. Each
-stream serializes durable reads, checks the session and selects only its account's UI events.
+stream serializes durable reads. A query joins up to 100 session IDs and cursors to active
+sessions, returns only global or own-account markers and separates tabs by ordinal.
+New streams start at the event head from the same statement. Periodic shared checks keep
+idle connections alive and close expired sessions.
 Connection, reconnection and peer UI events trigger a no-store read of `/api/ui`. The browser
 reuses its projection only if the account ID and both revisions match. A mismatch triggers a
 full session read. Restore always uses the full session path. Cancellation releases the subscription.

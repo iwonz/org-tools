@@ -4,7 +4,7 @@ const listeners = new WeakMap<Pool, Wakeups>();
 
 // A notification only schedules a read. Authorization and cursors stay with each stream.
 class Wakeups {
-  private readonly subscribers = new Set<() => void>();
+  private readonly subscribers = new Set<(heartbeat: boolean) => void>();
   private connection?: PoolClient | undefined;
   private connecting = false;
   private readonly fallback: ReturnType<typeof setInterval>;
@@ -12,12 +12,12 @@ class Wakeups {
   constructor(private readonly pool: Pool) {
     this.fallback = setInterval(() => {
       void this.listen();
-      this.wake();
+      for (const read of this.subscribers) read(true);
     }, 15_000);
   }
 
   private wake = () => {
-    for (const read of this.subscribers) read();
+    for (const read of this.subscribers) read(false);
   };
 
   private disconnect = () => {
@@ -53,7 +53,7 @@ class Wakeups {
     }
   }
 
-  subscribe(read: () => void) {
+  subscribe(read: (heartbeat: boolean) => void) {
     this.subscribers.add(read);
     void this.listen();
     return () => {
@@ -65,7 +65,7 @@ class Wakeups {
   }
 }
 
-export function subscribe(pool: Pool, read: () => void) {
+export function subscribe(pool: Pool, read: (heartbeat: boolean) => void) {
   let listener = listeners.get(pool);
   if (!listener) {
     listener = new Wakeups(pool);
