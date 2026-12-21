@@ -23,7 +23,6 @@ test.beforeEach(async ({ page }, info) => {
 
 test("@core @regression @landing explores the static product site at its project path", async ({
   page,
-  context,
 }) => {
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your team, in one view.");
   await expect(page.getByRole("link", { name: "Org Tools", exact: true })).toBeVisible();
@@ -36,7 +35,9 @@ test("@core @regression @landing explores the static product site at its project
   await expect(active).toHaveText("Data download");
   await page.keyboard.press("ArrowRight");
   await expect(page.locator(".count")).toHaveText("01 / 07");
-  await expect(page.locator(".intro a, .intro button, header [data-install]")).toHaveCount(0);
+  await expect(page.locator(".intro a, .intro button, footer, [data-install], #setup")).toHaveCount(
+    0,
+  );
   const preview = page.locator("#preview");
   await page.locator(".features a").nth(1).click();
   await preview.click();
@@ -54,6 +55,8 @@ test("@core @regression @landing explores the static product site at its project
     await page.setViewportSize({ width, height: 840 });
     await page.evaluate(() => document.fonts.ready.then(() => true));
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    await expect(page.locator("main > .showcase:last-child")).toBeVisible();
+    await expect(page.locator("main ~ :visible")).toHaveCount(0);
     const imageBox = await preview.boundingBox();
     const menuBox = await page.locator(".features").boundingBox();
     if (!menuBox || !imageBox) throw new Error("Missing product tour");
@@ -79,15 +82,6 @@ test("@core @regression @landing explores the static product site at its project
     await dialog.getByRole("button", { name: "Close" }).click();
     await expect(preview).toBeFocused();
   }
-  await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: base });
-  await page.getByRole("link", { name: "Installation" }).click();
-  await dialog.getByRole("button", { name: "Copy" }).click();
-  await expect(dialog.getByRole("status")).toHaveText("Copied");
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
-    await dialog.locator("pre").textContent(),
-  );
-  await page.keyboard.press("Escape");
-  await expect(dialog).toBeHidden();
 });
 
 test("@core @regression @landing changes language and direction without losing the preview", async ({
@@ -118,11 +112,8 @@ test("@core @regression @landing changes language and direction without losing t
     await page.setViewportSize({ width: 320, height: 820 });
     await page.evaluate(() => document.fonts.ready.then(() => true));
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
-    await page.locator("[data-install]").click();
-    await expect(page.getByRole("dialog")).toHaveAccessibleName(labels.setupTitle);
-    await expect(page.locator("pre")).toHaveCSS("direction", "ltr");
-    await expect(page.locator("#copy")).toHaveAccessibleName(labels.copyCommands);
-    await page.keyboard.press("Escape");
+    await expect(page.locator("header .docs")).toHaveAccessibleName(labels.docs);
+    await expect(page.locator("header .source")).toHaveAccessibleName(labels.repo);
     await page.setViewportSize({ width: 1280, height: 850 });
   }
   await preview.focus();
@@ -193,13 +184,18 @@ test.describe("browser defaults", () => {
 
 test.describe("static fallback", () => {
   test.use({ javaScriptEnabled: false });
-  test("@core @regression @landing links directly to setup and previews without scripts", async ({
+  test("@core @regression @landing links to docs, source and previews without scripts", async ({
     page,
   }) => {
     await expect(page.locator(".rail")).toBeHidden();
-    await expect(page.getByRole("link", { name: "Installation" })).toHaveAttribute(
+    await expect(page.locator("footer, #setup")).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Docs" })).toHaveAttribute(
       "href",
-      "https://github.com/iwonz/org-tools#quick-start",
+      "https://github.com/iwonz/org-tools/blob/main/docs/usage.md",
+    );
+    await expect(page.getByRole("link", { name: "Org Tools on GitHub" })).toHaveAttribute(
+      "href",
+      "https://github.com/iwonz/org-tools",
     );
     await expect(page.locator(".settings")).toBeHidden();
     await expect(page.locator('.features a[href$=".png"]')).toHaveCount(6);

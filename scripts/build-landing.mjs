@@ -27,8 +27,6 @@ const sharedLabels = [
   "Employees",
   "Calendar",
   "Close",
-  "Copy",
-  "Copied",
   "Choose interface theme",
   "Choose interface language",
 ];

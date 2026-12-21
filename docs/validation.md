@@ -68,7 +68,8 @@ Run `just test no-pages-runtime` to build and inspect the allowlisted static art
 Use `just test-browser --grep @landing` to exercise it in Chromium. The tests serve files
 from a temporary directory under a simulated repository path, block other requests and
 check all six locales, right-to-left navigation, light, dark and system modes, preference
-storage, keyboard controls, zoom, installation, narrow screens and script-free links.
+storage, keyboard controls, zoom and narrow screens. The page ends at the gallery.
+Check that the Docs and GitHub links also work without scripts.
 
 The Product site workflow publishes changes to the tour, shared logo, message catalogs or
 screenshot catalog from `main`. The repository uses the GitHub Actions source for Pages. Only the deployment
@@ -76,7 +77,7 @@ job has permission to publish. The artifact contains the landing files, licensed
 logo and selected synthetic captures. The build embeds only the `Landing` namespace and
 the shared labels listed in `scripts/build-landing.mjs`. Review translations in the six
 application catalogs. The English HTML remains usable without JavaScript. It omits the application and deployment configuration.
-After publication check the workflow URL, the installation command and the image gallery.
+After publication check the workflow URL, the header links and the image gallery.
 The self-hosted editor, GitHub release and container continue to use their own delivery paths.
 
 ## Profiles

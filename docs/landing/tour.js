@@ -4,7 +4,6 @@ const caption = document.querySelector(".label");
 const lightbox = document.querySelector("#lightbox");
 const enlarged = lightbox.querySelector("img");
 const zoom = lightbox.querySelector(".image-area button");
-const setup = document.querySelector("#setup");
 const features = Array.from(document.querySelectorAll(".features a"));
 let current = 0;
 
@@ -70,15 +69,6 @@ function applyLanguage() {
   for (const node of document.querySelectorAll("[data-label]")) {
     node.setAttribute("aria-label", messages[node.dataset.label]);
   }
-  // Keep technical strings isolated in their original direction, even in Arabic.
-  const parts = messages.setupOutro.split(/(\{url\}|\{file\})/u).map((part) => {
-    if (part !== "{url}" && part !== "{file}") return part;
-    const code = document.createElement("code");
-    code.dir = "ltr";
-    code.textContent = part === "{url}" ? "http://localhost:3000" : ".env";
-    return code;
-  });
-  document.querySelector("#outro").replaceChildren(...parts);
   languageTrigger.querySelector("span").textContent = locale.toUpperCase();
   updateTrigger(languageTrigger, messages.Language, messages.native);
   applyTheme();
@@ -183,9 +173,6 @@ enhance(preview, show);
 features.forEach((link, index) => {
   enhance(link, () => select(index));
 });
-for (const link of document.querySelectorAll("[data-install]")) {
-  enhance(link, () => setup.showModal());
-}
 for (const dialog of document.querySelectorAll("dialog")) {
   dialog.querySelector("[data-close]").addEventListener("click", () => dialog.close());
   dialog.addEventListener("click", (event) => {
@@ -232,25 +219,6 @@ zoom.addEventListener("click", (event) => {
 });
 lightbox.addEventListener("close", resetZoom);
 
-const copy = document.querySelector("#copy");
-const statusLabel = copy.querySelector("span");
-const commands = setup.querySelector("code");
-copy.addEventListener("click", async () => {
-  try {
-    await navigator.clipboard.writeText(commands.textContent);
-    statusLabel.textContent = messages.Copied;
-  } catch {
-    const range = document.createRange();
-    range.selectNodeContents(commands);
-    const selection = window.getSelection();
-    selection.removeAllRanges();
-    selection.addRange(range);
-    statusLabel.textContent = messages.manualCopy;
-  }
-});
-setup.addEventListener("close", () => {
-  statusLabel.textContent = messages.Copy;
-});
 applyLanguage();
 document.querySelector(".settings").hidden = false;
 document.querySelector(".rail").hidden = false;

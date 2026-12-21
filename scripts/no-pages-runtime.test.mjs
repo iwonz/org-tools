@@ -170,8 +170,6 @@ describe("server-only application and static product site", () => {
           "Employees",
           "Calendar",
           "Close",
-          "Copy",
-          "Copied",
           "Choose interface theme",
           "Choose interface language",
         ];
@@ -193,7 +191,8 @@ describe("server-only application and static product site", () => {
       expect(html).not.toMatch(/src="(?:https?:|\/)|<base |<iframe/iu);
       const readme = await readFile("README.md", "utf8");
       expect(readme).toContain("https://iwonz.github.io/org-tools/");
-      expect(readme).toContain(html.match(/<pre[^>]*><code>([^<]+)<\/code>/u)?.[1]);
+      expect(html).not.toMatch(/<footer\b|data-install|id="setup"/iu);
+      expect(readme).toContain("## Quick start");
       await expect(buildLanding(site)).rejects.toMatchObject({ code: "EEXIST" });
     } finally {
       await rm(temp, { recursive: true, force: true });

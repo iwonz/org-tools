@@ -25,7 +25,6 @@
 <body>
   <svg class="symbols" aria-hidden="true" width="0" height="0">
     <symbol id="github" viewBox="0 0 24 24"><path stroke="none" fill="currentColor" d="M12 .7a11.6 11.6 0 0 0-3.67 22.6c.58.11.79-.25.79-.56v-2.18c-3.22.7-3.9-1.37-3.9-1.37-.53-1.34-1.29-1.7-1.29-1.7-1.05-.72.08-.7.08-.7 1.17.08 1.78 1.2 1.78 1.2 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.74-1.55-2.57-.29-5.28-1.29-5.28-5.73 0-1.27.45-2.3 1.19-3.11-.12-.3-.52-1.48.11-3.07 0 0 .97-.31 3.19 1.19a11.1 11.1 0 0 1 5.8 0c2.21-1.5 3.18-1.19 3.18-1.19.64 1.59.24 2.77.12 3.07.74.81 1.19 1.84 1.19 3.11 0 4.45-2.71 5.43-5.3 5.72.42.36.79 1.07.79 2.16v3.19c0 .31.21.68.8.56A11.6 11.6 0 0 0 12 .7Z"/></symbol>
-    <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
     <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4" ry="9.5"/><path d="M2.5 12h19"/></symbol>
     <symbol id="book" viewBox="0 0 24 24"><path d="M12 6C9 4 6 4 2 5v14q5-1.5 10 1 5-2.5 10-1V5q-6-1.5-10 1v14"/></symbol>
     <symbol id="system" viewBox="0 0 24 24"><rect x="2" y="3.5" width="20" height="14" rx="2"/><path d="M9 21h6m-3-3.5V21"/></symbol>
@@ -43,8 +42,6 @@
     <symbol id="left" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
     <symbol id="right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
     <symbol id="close" viewBox="0 0 24 24"><path d="M6 6l12 12m0-12L6 18"/></symbol>
-    <symbol id="copy-icon" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15q-2 0-2-2V5q0-2 2-2h8q2 0 2 2"/></symbol>
-    <symbol id="terminal" viewBox="0 0 24 24"><path d="m4 6 6 6-6 6m9 0h7"/></symbol>
   </svg>
   <header>
     <div class="wrap bar">
@@ -107,17 +104,6 @@
       </a>
     </section>
   </main>
-  <footer>
-    <div class="wrap bar">
-      <span>© 2026 <span data-text="contributors">Org Tools contributors</span> · <a data-text="license" href="https://github.com/iwonz/org-tools/blob/main/LICENSE">MIT license</a></span>
-      <nav data-label="project" aria-label="Project links">
-        <a href="https://github.com/iwonz/org-tools#quick-start" data-install data-text="installation">Installation</a>
-        <a data-text="privacy" href="https://github.com/iwonz/org-tools/blob/main/docs/privacy.md">Privacy</a>
-        <a data-text="contribute" href="https://github.com/iwonz/org-tools/blob/main/CONTRIBUTING.md">Contribute</a>
-        <a data-text="issues" href="https://github.com/iwonz/org-tools/issues">Issues</a>
-      </nav>
-    </div>
-  </footer>
   <dialog id="theme" class="preferences" aria-labelledby="theme-title" aria-describedby="theme-description">
     <div class="dialog-bar">
       <h2 id="theme-title" data-text="Theme">Theme</h2>
@@ -144,22 +130,6 @@
       </div>
     </div>
     <div class="image-area" dir="ltr"><button type="button" data-label="zoom" aria-label="Zoom image" aria-pressed="false"><img alt=""><svg class="diagram" role="img" viewBox="0 0 1200 620" direction="ltr"><title data-text="overviewAlt">Three teams, nine people and one staffing slot for a product analyst.</title><use href="#overview-art"/></svg></button></div>
-  </dialog>
-  <dialog id="setup" aria-labelledby="start-title">
-    <div class="dialog-bar">
-      <h2 id="start-title" data-text="setupTitle">Run Org Tools locally</h2>
-      <button type="button" class="square" data-close data-label="Close" aria-label="Close"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><use href="#close"/></svg></button>
-    </div>
-    <p data-text="setupIntro">Start with Git and Docker Compose. Run these commands in a terminal.</p>
-    <div class="snippet">
-      <div class="terminal"><span><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><use href="#terminal"/></svg> <span data-text="terminal">Terminal</span></span><button type="button" id="copy" data-label="copyCommands" aria-label="Copy installation commands"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><use href="#copy-icon"/></svg> <span role="status" data-text="Copy">Copy</span></button></div>
-      <pre dir="ltr"><code>git clone https://github.com/iwonz/org-tools.git
-cd org-tools
-./bin/org-tools env init
-./bin/org-tools up</code></pre>
-    </div>
-    <p id="outro">Open <code>http://localhost:3000</code> and use the setup token from <code>.env</code> to create the first Super Administrator.</p>
-    <a class="guide" href="https://github.com/iwonz/org-tools#quick-start"><span data-text="guide">Read the installation guide</span> <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><use href="#arrow"/></svg></a>
   </dialog>
 </body>
 </html>

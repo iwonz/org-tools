@@ -28,6 +28,7 @@ The same illustration appears in the README. Its dotted canvas, unit cards, empl
 and tags follow the editor. The public site localizes the shared diagram and adapts it to
 the active palette. The README retains its English illustration. The 56 captured screens
 remain as recorded, independent of tour preferences.
+The gallery ends the page. Visitors can find setup instructions through Docs or GitHub in the header.
 The six gallery links in `docs/landing/index.html` select existing manifest images. Update
 `scripts/build-landing.mjs` together with those links when changing the selection.
 The website and README badges use local assets. The site bundles Latin and Cyrillic

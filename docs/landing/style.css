@@ -117,9 +117,6 @@
 }
 body {
   margin: 0;
-  min-height: 100svh;
-  display: flex;
-  flex-direction: column;
 }
 .settings[hidden],
 .rail[hidden] {
@@ -164,18 +161,13 @@ svg:where(:not(.diagram, .symbols)) {
 .features a,
 .rail,
 .steps,
-.dialog-bar,
-.terminal,
-:where(.terminal) span,
-#copy,
-.guide {
+.dialog-bar {
   display: flex;
   align-items: center;
 }
 .bar,
 .rail,
-.dialog-bar,
-.terminal {
+.dialog-bar {
   justify-content: space-between;
 }
 header {
@@ -196,8 +188,7 @@ header .bar {
   font-size: 14px;
   font-weight: 600;
 }
-.bar a:hover,
-.guide:hover {
+.bar a:hover {
   color: var(--primary);
 }
 .source {
@@ -208,7 +199,6 @@ header .bar {
   gap: 8px;
 }
 main {
-  flex: 1;
   padding-bottom: 32px;
 }
 .intro {
@@ -242,13 +232,12 @@ p {
   text-wrap: balance;
 }
 @media (min-width: 621px) {
-  .intro p span {
+  :where(.intro p) span {
     display: block;
   }
 }
 .source:hover,
-.square:hover,
-#copy:hover {
+.square:hover {
   background: var(--secondary);
 }
 .showcase {
@@ -352,23 +341,6 @@ p {
   color: var(--primary);
   border-color: var(--input);
 }
-footer {
-  border-top: 1px solid var(--border);
-  background: var(--background);
-  color: var(--muted-foreground);
-}
-footer .bar {
-  min-height: 58px;
-  padding-block: 12px;
-  flex-wrap: wrap;
-  gap: 14px;
-  font-size: 13px;
-}
-footer .bar nav {
-  flex-wrap: wrap;
-  justify-content: center;
-  font: inherit;
-}
 body:has(dialog[open]) {
   overflow: hidden;
 }
@@ -422,50 +394,6 @@ dialog::backdrop {
   display: block;
   width: 100%;
   height: auto;
-}
-.snippet {
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  overflow: hidden;
-  background: var(--shell);
-}
-.terminal {
-  padding-block: 6px;
-  padding-inline: 16px 10px;
-  color: var(--muted-foreground);
-  font-size: 14px;
-  border-bottom: 1px solid var(--border);
-}
-:where(.terminal) span,
-#copy {
-  gap: 8px;
-}
-#copy {
-  padding: 8px;
-  border-radius: 6px;
-  color: var(--primary);
-}
-code {
-  color: var(--foreground);
-  font-size: 0.94em;
-}
-pre {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  font-size: 14px;
-  margin: 0;
-  padding: 16px;
-  overflow-x: auto;
-  line-height: 1.8;
-}
-.guide {
-  gap: 8px;
-  width: fit-content;
-  font-weight: 600;
-  color: var(--primary);
-}
-.guide:hover {
-  text-decoration: underline;
 }
 .settings,
 .locale,
@@ -658,10 +586,6 @@ pre {
   .bar nav {
     gap: 18px;
   }
-  footer .bar {
-    flex-direction: column-reverse;
-    text-align: center;
-  }
 }
 @media (max-width: 620px) {
   .docs svg {
@@ -729,14 +653,6 @@ pre {
   main {
     padding-bottom: 24px;
   }
-  footer .bar nav {
-    gap: 10px 16px;
-  }
-  footer .bar {
-    flex-direction: column-reverse;
-    gap: 16px;
-    padding-block: 24px;
-  }
   #lightbox .dialog-bar {
     padding: 10px;
   }
@@ -772,6 +688,6 @@ pre {
 :root:lang(ar) :is(.brand, h1, h2) {
   letter-spacing: normal;
 }
-:dir(rtl) :is([data-step], .guide) svg {
+:dir(rtl) [data-step] svg {
   transform: scaleX(-1);
 }
