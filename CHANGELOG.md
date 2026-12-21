@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.5.0](https://github.com/iwonz/org-tools/compare/v3.4.4...v3.5.0) (2026-12-21)
+
+
+### Features
+
+* **site:** introduce the Org Tools product tour and installation guide ([5e9de2a](https://github.com/iwonz/org-tools/commit/5e9de2a767811dc47600a89a04f91de0e2e67be9))
+
 ## [3.4.4](https://github.com/iwonz/org-tools/compare/v3.4.3...v3.4.4) (2026-12-20)
 
 
