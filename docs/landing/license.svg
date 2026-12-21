@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="99" height="24" viewBox="0 0 99 24">
+  <title>License · MIT</title>
+  <rect width="60" height="24" fill="#203449"/>
+  <rect x="60" width="39" height="24" fill="#207951"/>
+  <g fill="white" text-anchor="middle" font-family="Arial, sans-serif" font-size="12" font-weight="600">
+    <text x="30" y="16">License</text><text x="79.5" y="16">MIT</text>
+  </g>
+</svg>

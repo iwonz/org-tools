@@ -21,6 +21,15 @@ capture, the harness waits for bundled fonts (including deferred editor fonts wh
 embedded images. It requires two consecutive pixel samples to match. An unstable frame fails with diagnostic samples instead of relying on a fixed
 delay.
 
+## Product tour
+
+The [public tour](https://iwonz.github.io/org-tools/) opens with an original example chart.
+The same illustration appears in the README. It is separate from the 56 captured screens.
+The six gallery links in `docs/landing/index.html` select existing manifest images. Update
+`scripts/build-landing.mjs` together with those links when changing the selection.
+The website and README badges use local assets. The site bundles the Latin Inter weights
+400, 600 and 800 from the existing `@fontsource/inter` package with its license.
+
 ## Authentication
 
 ### Account sign in

@@ -62,6 +62,20 @@ When updating the UI dependencies, run `just test scripts/ui-dependencies.test.m
 This checks the installed React renderer, shared modal handlers and the Tailwind compiler
 resolved by both the UI and the PostCSS adapter. Update the compiler and adapter together.
 
+## Public product site
+
+Run `just test no-pages-runtime` to build and inspect the allowlisted static artifact.
+Use `just test-browser --grep @landing` to exercise it in Chromium. The tests serve files
+from a temporary directory under a simulated repository path, block other requests and
+check keyboard navigation, zoom, clipboard content, narrow screens and script-free links.
+
+The Product site workflow publishes changes to the tour, shared logo or screenshot catalog
+from `main`. The repository uses the GitHub Actions source for Pages. Only the deployment
+job has permission to publish. The artifact contains the landing files, licensed fonts,
+logo and selected synthetic captures. It omits the application and deployment configuration.
+After publication check the workflow URL, the installation command and the image gallery.
+The self-hosted editor, GitHub release and container continue to use their own delivery paths.
+
 ## Profiles
 
 **Fast** is the required inner loop. It runs Biome, TypeScript, every Vitest test, the production
@@ -71,6 +85,9 @@ parallel:
 ```sh
 just fast
 ```
+
+On hosts with more than four available CPUs, Fast caps Vitest at four workers to leave
+room for concurrent static checks. Standalone tests keep the default worker count.
 
 Fast makes no registry request and starts no browser or database. Static CI checks the justfile with
 `sh scripts/check-just.sh`, then runs `just fast` and `just audit` without service dependencies. Fast targets 15 seconds

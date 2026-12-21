@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 import { spawn } from "node:child_process";
+import { availableParallelism } from "node:os";
 import { performance } from "node:perf_hooks";
 
 import {
@@ -65,10 +66,12 @@ function printSummary(totalMs) {
   console.log(`  TOTAL ${formatDuration(totalMs)}`);
 }
 
+// Leave capacity for the concurrent compiler and static checks on larger hosts.
+const unitArgs = availableParallelism() > 4 ? ["test:unit", "--maxWorkers=4"] : ["test:unit"];
 const fastCommands = [
   { args: ["lint"], command: "pnpm", name: "lint" },
   { args: ["typecheck"], command: "pnpm", name: "typecheck" },
-  { args: ["test:unit"], command: "pnpm", name: "unit tests" },
+  { args: unitArgs, command: "pnpm", name: "unit tests" },
   { args: ["architecture:check"], command: "pnpm", name: "architecture boundaries" },
   { args: ["hygiene:dead-code"], command: "pnpm", name: "dead source and dependencies" },
   { args: ["spec:validate"], command: "pnpm", name: "OpenSpec" },

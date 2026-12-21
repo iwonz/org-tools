@@ -123,21 +123,6 @@ be narrow, documented beside its matcher, and include no organization data.
 - **THEN** validation reports the runtime, scenario, diagnostic category, URL when available, and
   message without transmitting the diagnostic or synthetic state outside the local test process
 
-### Requirement: Current repository excludes GitHub Pages delivery
-The current repository SHALL contain no GitHub Pages application, static-export build path,
-deployment workflow, Pages action, Pages permission, Pages environment, or browser-only test
-configuration. The authenticated server image SHALL be the only production runtime. Historical
-OpenSpec archives and Git history MAY retain completed Pages records.
-
-#### Scenario: Validate current repository source
-- **WHEN** unit and publication checks inspect current workspace configuration and workflows
-- **THEN** no executable or configured GitHub Pages delivery surface is present
-
-#### Scenario: Complete server-only delivery
-- **WHEN** the server-only change reaches `main`
-- **THEN** the repository Pages site and `github-pages` environment are absent
-- **AND** CI, Release Please, and GHCR publication remain configured
-
 ### Requirement: Public automation uses supported action runtimes
 Repository CI, Release, and Container workflows SHALL use maintained official action major versions
 whose declared inputs are supported and whose JavaScript runtimes are accepted by GitHub-hosted
@@ -158,13 +143,17 @@ The repository SHALL consistently document the authenticated PostgreSQL server, 
 Backup/Restore, authorized Data Download and image export, six bundled locales, Arabic RTL,
 Employees, Units, global Tags, isolated Editor Views, staffing slots, Calendar, and container
 operations without presenting removed browser-only, SQLite, State Import/Export, Employee Import,
-Analytics, Open Position, or GitHub Pages behavior as current. Historical OpenSpec archives and
+Analytics or Open Position behavior as current. GitHub Pages SHALL describe the product and link to installation. Historical OpenSpec archives and
 Git history MAY retain completed records. The maintained gallery SHALL contain exactly 56 synthetic
-PNG files and README SHALL feature the nine current product surfaces.
+PNG files and README SHALL feature the nine current product surfaces, an illustrated overview and a Docker quick start.
 
 #### Scenario: Validate current documentation
 - **WHEN** repository validation scans current capability specs, documentation, contribution templates, and automation
 - **THEN** current behavior and terminology agree with implemented routes, persistence, delivery, and maintained tests
+
+#### Scenario: Run the site checks alongside static analysis
+- **WHEN** Fast runs the complete unit suite alongside the other static checks with more than four CPUs available
+- **THEN** Vitest uses at most four workers and preserves all tests and their existing time limits
 
 #### Scenario: Generate the current gallery
 - **WHEN** screenshot generation runs twice against the authenticated production server
@@ -276,7 +265,7 @@ while the README retains its nine featured frames.
 Repository validation SHALL cover strict View UI state, manual and Live membership, bounded
 derivation, context-switch accessibility, persisted highlighting, single-selection connections,
 multi-selection suppression, collapsed fallbacks, output exclusion, localization, and browser
-diagnostics. The deterministic gallery SHALL contain exactly 56 PNGs while README retains ten
+diagnostics. The deterministic gallery SHALL contain exactly 56 PNGs while README retains nine
 featured frames.
 
 #### Scenario: Generate distribution frames
@@ -856,3 +845,15 @@ Production architecture checks SHALL resolve directory imports to tracked TypeSc
 #### Scenario: Focused changes
 - **WHEN** a maintainer edits an extracted helper
 - **THEN** the module map selects its owner and the affected tests
+
+### Requirement: Public product landing page
+The project SHALL publish an English marketing site from main at the repository Pages path. It SHALL offer an illustrated introduction, a keyboard-accessible gallery of synthetic product screenshots and a working installation path. All page resources SHALL be local. The artifact SHALL contain only explicitly selected public files. The authenticated application SHALL remain a separate server deployment.
+
+#### Scenario: Explore the product
+- **WHEN** a visitor opens the project URL on desktop or mobile
+- **THEN** the visitor can explore product images, expand and dismiss previews, and reach installation, documentation and source without connecting to an installation
+
+#### Scenario: Publish a change
+- **WHEN** main changes a landing asset
+- **THEN** the dedicated workflow checks and uploads only the static public files and limits deployment to main
+- **AND** the site includes no application export, organization documents, credentials, analytics or calls to product APIs

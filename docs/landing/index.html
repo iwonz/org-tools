@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#071221">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="Build an org chart, find teammates and plan staffing with a self-hosted employee directory. Open source, with Docker Compose, PostgreSQL and OIDC.">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; font-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Org Tools — Self-hosted org charts and employee directory</title>
+  <link rel="canonical" href="https://iwonz.github.io/org-tools/">
+  <meta property="og:url" content="https://iwonz.github.io/org-tools/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Org Tools — Your team, mapped.">
+  <meta property="og:description" content="Map your teams and explore a reorganization on your own server. Open source under the MIT license.">
+  <meta property="og:image" content="https://iwonz.github.io/org-tools/demo-editor.png">
+  <meta property="og:image:alt" content="Org Tools visual editor with example teams and a staffing slot.">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="preload" href="inter-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <script src="tour.js" defer></script>
+</head>
+<body>
+  <svg class="symbols" aria-hidden="true" width="0" height="0">
+    <symbol id="github" viewBox="0 0 24 24"><path stroke="none" fill="currentColor" d="M12 .7a11.6 11.6 0 0 0-3.67 22.6c.58.11.79-.25.79-.56v-2.18c-3.22.7-3.9-1.37-3.9-1.37-.53-1.34-1.29-1.7-1.29-1.7-1.05-.72.08-.7.08-.7 1.17.08 1.78 1.2 1.78 1.2 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.74-1.55-2.57-.29-5.28-1.29-5.28-5.73 0-1.27.45-2.3 1.19-3.11-.12-.3-.52-1.48.11-3.07 0 0 .97-.31 3.19 1.19a11.1 11.1 0 0 1 5.8 0c2.21-1.5 3.18-1.19 3.18-1.19.64 1.59.24 2.77.12 3.07.74.81 1.19 1.84 1.19 3.11 0 4.45-2.71 5.43-5.3 5.72.42.36.79 1.07.79 2.16v3.19c0 .31.21.68.8.56A11.6 11.6 0 0 0 12 .7Z"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="m10 8.5 5.5 3.5-5.5 3.5z" fill="currentColor"/></symbol>
+    <symbol id="chart" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="6" rx="1.5"/><rect x="1.5" y="15" width="8" height="6" rx="1.5"/><rect x="14.5" y="15" width="8" height="6" rx="1.5"/><path d="M12 8v4m-6.5 3v-3h13v3"/></symbol>
+    <symbol id="people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2m1-17a4 4 0 0 1 0 8m2 3q3 1 3 5v1"/></symbol>
+    <symbol id="plan" viewBox="0 0 24 24"><path d="m12 3 10 5-10 5L2 8zm-10 9 10 5 10-5M2 16l10 5 10-5"/></symbol>
+    <symbol id="key" viewBox="0 0 24 24"><path d="M21 11c-1.2 8-9 11-9 11S3 19 3 11V5l9-3 9 3zM8.5 12l2.5 2.5 5-5"/></symbol>
+    <symbol id="calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M7 14h1m4 0h1m4 0h.1M7 17h1m4 0h1"/></symbol>
+    <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M3 15v3q0 3 3 3h12q3 0 3-3v-3"/></symbol>
+    <symbol id="expand" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></symbol>
+    <symbol id="left" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+    <symbol id="right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="M6 6l12 12m0-12L6 18"/></symbol>
+    <symbol id="copy-icon" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15q-2 0-2-2V5q0-2 2-2h8q2 0 2 2"/></symbol>
+    <symbol id="terminal" viewBox="0 0 24 24"><path d="m4 6 6 6-6 6m9 0h7"/></symbol>
+  </svg>
+  <header>
+    <div class="wrap bar">
+      <a class="brand" href="./"><img width="35" height="35" src="favicon.svg" alt="">Org Tools</a>
+      <nav aria-label="Main">
+        <a href="https://github.com/iwonz/org-tools/blob/main/docs/usage.md">Docs</a>
+        <a href="https://github.com/iwonz/org-tools#quick-start" data-install>Installation</a>
+        <a class="releases" href="https://github.com/iwonz/org-tools/releases">Releases</a>
+        <a class="source" href="https://github.com/iwonz/org-tools" aria-label="Org Tools on GitHub"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><use href="#github"/></svg><span>GitHub</span></a>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap">
+    <section class="intro" aria-labelledby="headline">
+      <a class="license" href="https://github.com/iwonz/org-tools/blob/main/LICENSE"><span>Open source</span> MIT license</a>
+      <h1 id="headline">Org Tools<span class="tagline">Your team, mapped.</span></h1>
+      <p>Build a living org chart, find the right person and plan your next hire. Keep your employee directory on your own server.</p>
+      <div class="actions">
+        <a class="button primary" href="https://github.com/iwonz/org-tools#quick-start" data-install>Get started <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><use href="#arrow"/></svg></a>
+        <a class="button secondary" href="https://github.com/iwonz/org-tools/blob/main/docs/screenshots.md" data-tour><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><use href="#play"/></svg> Take a tour</a>
+      </div>
+    </section>
+    <section class="showcase" aria-label="Product tour" aria-roledescription="carousel">
+      <a id="preview" href="overview.svg" aria-label="Expand company overview">
+        <img src="overview.svg" alt="Illustrated org chart showing three teams, nine people and one staffing slot." width="1080" height="750" fetchpriority="high">
+        <span class="expand"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><use href="#expand"/></svg></span>
+      </a>
+      <div class="rail" hidden>
+        <div class="caption" aria-live="polite" aria-atomic="true">
+          <span class="count"></span><span class="label">Company overview</span>
+        </div>
+        <nav class="markers" aria-label="Choose image"></nav>
+        <div class="steps">
+          <button type="button" class="square" data-step="-1" aria-label="Previous image"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><use href="#left"/></svg></button>
+          <button type="button" class="square" data-step="1" aria-label="Next image"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><use href="#right"/></svg></button>
+        </div>
+      </div>
+    </section>
+    <section class="features" aria-label="Explore features">
+      <a href="demo-editor.png" data-title="Visual editor" data-alt="Two connected units on the editor canvas with a hiring slot, arrow and sticky note.">
+        <span class="symbol"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><use href="#chart"/></svg></span>
+        <span><strong>Org chart editor</strong>Map teams and open roles.</span>
+      </a>
+      <a href="demo-employees.png" data-title="Employee directory" data-alt="Employee profiles with team assignments, contact details and tags.">
+        <span class="symbol"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><use href="#people"/></svg></span>
+        <span><strong>People directory</strong>Search by role or skill.</span>
+      </a>
+      <a href="feature-editor-view-create-copy.png" data-title="Planning a new view" data-alt="Creating a separate organization view from a copy.">
+        <span class="symbol"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><use href="#plan"/></svg></span>
+        <span><strong>Planning views</strong>Try out a reorganization.</span>
+      </a>
+      <a href="demo-calendar.png" data-title="Team calendar" data-alt="A monthly calendar with dated tags and employee birthdays.">
+        <span class="symbol"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><use href="#calendar"/></svg></span>
+        <span><strong>Team calendar</strong>Follow important dates.</span>
+      </a>
+      <a href="feature-access-policies.png" data-title="Resource access" data-alt="Access settings for different groups and individual users.">
+        <span class="symbol"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><use href="#key"/></svg></span>
+        <span><strong>Access & SSO</strong>Field access and OIDC.</span>
+      </a>
+      <a href="demo-download.png" data-title="Data download" data-alt="Choosing the data to include in an authorized download.">
+        <span class="symbol"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><use href="#download"/></svg></span>
+        <span><strong>Flexible exports</strong>Export PNG, JSON or text.</span>
+      </a>
+    </section>
+  </main>
+  <footer>
+    <div class="wrap bar">
+      <span>© 2026 Org Tools contributors</span>
+      <nav aria-label="Project">
+        <a href="https://github.com/iwonz/org-tools/blob/main/docs/privacy.md">Privacy</a>
+        <a href="https://github.com/iwonz/org-tools/blob/main/CONTRIBUTING.md">Contribute</a>
+        <a href="https://github.com/iwonz/org-tools/issues">Issues</a>
+      </nav>
+    </div>
+  </footer>
+  <dialog id="lightbox" aria-labelledby="slide-title">
+    <div class="dialog-bar">
+      <h2 id="slide-title" aria-live="polite">Company overview</h2>
+      <div class="steps">
+        <button type="button" class="square" data-step="-1" aria-label="Previous image"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><use href="#left"/></svg></button>
+          <button type="button" class="square" data-step="1" aria-label="Next image"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><use href="#right"/></svg></button>
+        <button type="button" class="square" data-close aria-label="Close"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><use href="#close"/></svg></button>
+      </div>
+    </div>
+    <div class="image-area"><button type="button" aria-label="Zoom image" aria-pressed="false"><img alt=""></button></div>
+  </dialog>
+  <dialog id="setup" aria-labelledby="start-title">
+    <div class="dialog-bar">
+      <h2 id="start-title">Run Org Tools locally</h2>
+      <button type="button" class="square" data-close aria-label="Close"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><use href="#close"/></svg></button>
+    </div>
+    <p>Start with Git and Docker Compose. Run these commands in a terminal.</p>
+    <div class="snippet">
+      <div class="terminal"><span><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><use href="#terminal"/></svg> Shell</span><button type="button" id="copy" aria-label="Copy installation commands"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><use href="#copy-icon"/></svg> <span role="status">Copy</span></button></div>
+      <pre><code>git clone https://github.com/iwonz/org-tools.git
+cd org-tools
+./bin/org-tools env init
+./bin/org-tools up</code></pre>
+    </div>
+    <p>Open <code>http://localhost:3000</code> and use the setup token from <code>.env</code> to create the first Super Administrator.</p>
+    <a class="guide" href="https://github.com/iwonz/org-tools#quick-start">Read the installation guide <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><use href="#arrow"/></svg></a>
+  </dialog>
+</body>
+</html>

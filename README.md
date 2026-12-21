@@ -1,13 +1,35 @@
-# Org Tools
+<div align="center">
 
-Org Tools is a self-hosted organization editor for Employees, Units, staffing slots, visual
-structure, Calendar, and authorized data/image output. One installation serves one organization.
-One profile can use [a password and several OIDC providers](docs/usage.md#sign-in-methods). PostgreSQL stores organization, access, UI, session, and audit
-data. The application sends no telemetry and loads no remote runtime assets.
+<h1>
+  <a href="https://iwonz.github.io/org-tools/"><img src="apps/ui/public/favicon.svg" alt="" width="92" height="92"></a><br>
+  Org Tools
+</h1>
 
-## Run with Docker Compose
+**A self-hosted org chart and employee directory for teams that want to keep their data in-house.**
 
-Docker and Git are the only host prerequisites.
+[![Website · Org Tools](docs/landing/website.svg)](https://iwonz.github.io/org-tools/)
+[![GHCR · Docker](docs/landing/package.svg)](https://github.com/iwonz/org-tools/pkgs/container/org-tools)
+[![License · MIT](docs/landing/license.svg)](LICENSE)
+
+<a href="https://iwonz.github.io/org-tools/"><img src="docs/landing/overview.svg" alt="Illustrated company chart with three teams, nine people and a staffing slot for a product analyst" width="860"></a>
+
+[Overview](#overview) · [Quick start](#quick-start) · [Features](#features) · [Screenshots](#screenshots) · [Operations](#operations) · [Contributing](#contributing)
+
+</div>
+
+## Overview
+
+Who runs the platform team? Where would a new hire fit? What would a different reporting structure look like?
+
+Org Tools connects a searchable directory to a visual editor. Keep the current structure in the system view and explore a reorganization in a separate view. Both use the same employee profiles, so a change to a person's details carries across the charts.
+
+One installation serves one organization. PostgreSQL holds the data on your infrastructure. The app has no telemetry or remote runtime assets.
+
+**[Take the product tour](https://iwonz.github.io/org-tools/)** · [Read the guide](docs/usage.md) · [Latest release](https://github.com/iwonz/org-tools/releases/latest)
+
+## Quick start
+
+Install Git and Docker with Compose, then run
 
 ```sh
 git clone https://github.com/iwonz/org-tools.git
@@ -16,95 +38,26 @@ cd org-tools
 ./bin/org-tools up
 ```
 
-Open `http://localhost:3000`, enter the setup token from the generated `.env`, and create the first
-Super Administrator. The generated secrets are mode `0600`. PostgreSQL and encrypted recovery
-backups use absolute bind paths under `~/.org-tools`; no database volume or data file is created in
-the checkout.
+Open [localhost:3000](http://localhost:3000), enter the setup token from the generated `.env` and create the first Super Administrator. Keep `.env` private. The launcher stores PostgreSQL data and encrypted recovery backups outside the checkout under `~/.org-tools` by default.
 
-For a non-local deployment, set `ORG_TOOLS_PUBLIC_ORIGIN` to the exact HTTPS origin and terminate
-TLS at a reverse proxy. The application port remains bound to `127.0.0.1` by default.
+For a public deployment, set `ORG_TOOLS_PUBLIC_ORIGIN` to the exact HTTPS origin and terminate TLS at a reverse proxy. The default host binding is `127.0.0.1`. For Docker Run, use `./bin/org-tools docker-run` with the same initialized environment and external storage.
 
-Useful operations:
+[First account and setup](docs/usage.md#start-and-first-account) · [Sign-in methods](docs/usage.md#sign-in-methods) · [Deployment architecture](docs/architecture.md)
 
-```sh
-./bin/org-tools logs
-./bin/org-tools down
-./bin/org-tools up
-./bin/org-tools reset-super-admin-password
-```
+## Features
 
-Run `./bin/org-tools docker-run` for the supported raw Docker equivalent. It reads only the
-allowlisted variables in `.env`, creates a private network, runs PostgreSQL and migrations, and
-starts the same non-root application image with the same external bind paths.
+| Task | What you can do |
+| --- | --- |
+| [Map your organization](docs/usage.md#units-and-editor) | Arrange teams on a canvas, show reporting lines and annotate changes with notes, arrows and stickers. |
+| [Plan headcount](docs/usage.md#units-and-editor) | Copy a view, move teams and add staffing slots without creating placeholder employees. |
+| [Find a colleague](docs/usage.md#employees-and-model) | Search employee profiles, add custom fields and filter by team or tag. |
+| [Follow important dates](docs/usage.md#calendar-and-data-download) | See birthdays and dated tags on a shared calendar. |
+| [Control access](docs/usage.md#access) | Set permissions by relationship or person, link multiple OIDC providers, review registrations and inspect the audit log. |
+| [Share the right details](docs/usage.md#calendar-and-data-download) | Export a chart as PNG or download JSON and template text with the same visibility rules as the app. |
 
-## Development
+The interface includes six languages, right-to-left Arabic and light and dark themes.
 
-Install [just](https://github.com/casey/just#installation) alongside Docker and Git
-(`brew install just` on macOS). Run `just` for the full command list. Node.js and the
-package manager run inside Compose.
-
-```sh
-just init
-just dev -d
-just lint
-just typecheck
-just test
-just build
-just fast
-just changed
-just down
-```
-
-Development uses Turbopack and reuses matching local images. Use `just dev-build` to force
-a rebuild or `just dev-clean` to stop and remove disposable volumes. See
-[development and validation](docs/validation.md) for isolated browser tests and webpack.
-
-`compose.dev.yaml` supplies hot reload and a toolbox container. Its application build cache and
-dependency tree use disposable project-scoped volumes, while toolbox production builds remain
-available in the checkout for validation. Development startup reconciles those dependency volumes
-non-interactively when tracked dependency inputs change, so the volumes do not need manual removal.
-Schema migrations run separately under the database owner; the web process has only the restricted
-application role and refuses to start when migrations are pending or unknown.
-
-The changed validator explains and runs conservative affected feedback during development. Ordinary
-CI repeats fast security and affected Core evidence; nightly, manual, and release CI owns exhaustive
-browser, performance, gallery, migration, publication, and image checks. See
-[Validation](docs/validation.md) for profiles, architecture boundaries, and measured results.
-
-The maintained hygiene gate rejects unreachable files and dependencies, and the architecture gate
-rejects production import cycles and reverse layer dependencies. CI security audit checks the
-complete locked dependency graph at moderate severity or higher. A narrow, tested,
-time-limited exception covers the unpatched dev-only `braces` advisory in OpenSpec and expires on
-2026-11-05; production paths, changed dependency paths, or a published fix still fail validation.
-Neither check runs in the application or receives deployment data.
-
-## Accounts and access
-
-The first account is a Super Administrator. **Administration** supports account creation,
-[registration review and OIDC providers](docs/usage.md#registration). Password signup starts
-closed. Every ordinary account links to one Employee with the same email. Accounts use Employee or Super
-Administrator. Direct managers get only the resource access selected by an administrator.
-Individual operations can be assigned to specific users. Resource policies can restrict fields, Tags, Units, staffing slots, and custom Views. The
-server removes inaccessible values before sending a response; Download and PNG export use the same
-authorized projection.
-
-## Backup and upgrades
-
-**Administration → Backup and Restore** creates a gzip compressed AES-256-GCM backup protected by
-an Argon2id-derived key. Restore validates the complete detached candidate, creates an encrypted
-recovery backup in `ORG_TOOLS_BACKUP_PATH`, replaces data atomically, and revokes every session.
-
-Before a PostgreSQL major upgrade, create an encrypted application Backup and a PostgreSQL-native
-backup appropriate for the deployment, stop the stack, and follow PostgreSQL's supported major
-upgrade procedure. Never copy a live data directory between major versions.
-
-Images are published as `ghcr.io/iwonz/org-tools`: `edge` and `sha-*` track `main`; stable releases
-publish `X.Y.Z`, `X.Y`, `X`, and `latest` for `linux/amd64` and `linux/arm64`. Release Please owns
-SemVer release PRs, `CHANGELOG.md`, GitHub Releases, and generated release notes. The
-[maintainer workflow](CONTRIBUTING.md#publish) verifies and merges the generated PR after CI and
-Full Regression. It checks the GitHub source release and the GHCR package for the same commit.
-
-## Screenshots and documentation
+## Screenshots
 
 | Sign in | Administration | Theme |
 | :---: | :---: | :---: |
@@ -114,7 +67,19 @@ Full Regression. It checks the GitHub source release and the GHCR package for th
 | Editor | Calendar | Data Download |
 | [![Visual Editor](docs/screenshots/demo-editor.png)](docs/screenshots/demo-editor.png) | [![Calendar](docs/screenshots/demo-calendar.png)](docs/screenshots/demo-calendar.png) | [![Authorized Download](docs/screenshots/demo-download.png)](docs/screenshots/demo-download.png) |
 
-The [56-frame gallery](docs/screenshots.md) documents maintained workflows. More:
-[Usage](docs/usage.md) · [Architecture](docs/architecture.md) · [Privacy](docs/privacy.md) ·
-[Performance](docs/performance.md) · [Validation](docs/validation.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) ·
-[License](LICENSE)
+[Browse all 56 screenshots](docs/screenshots.md) with fictional data.
+
+## Operations
+
+- **Manage the stack.** Run `./bin/org-tools logs` to follow logs or `./bin/org-tools down` to stop services while retaining your data.
+- **Back up and restore.** Use [Administration → Backup and Restore](docs/usage.md#backup-and-restore) to create an encrypted backup. Restore validates the archive, saves a recovery backup and revokes active sessions.
+- **Update Org Tools.** Back up first. Select a [published image](https://github.com/iwonz/org-tools/pkgs/container/org-tools) in `ORG_TOOLS_IMAGE` or pull the current tag, then run `./bin/org-tools up`. Migrations finish before startup. Stable images support `linux/amd64` and `linux/arm64`.
+- **Upgrade PostgreSQL.** Before changing major versions, make both an application backup and a PostgreSQL-native backup. Stop the stack and follow the supported major upgrade procedure. Never copy a live data directory across major versions.
+
+[Operations and password recovery](docs/usage.md#operations) · [Privacy](docs/privacy.md) · [Security policy](SECURITY.md) · [Changelog](CHANGELOG.md)
+
+## Contributing
+
+Read the [contributor guide](CONTRIBUTING.md) and install [just](https://github.com/casey/just#installation) alongside Docker and Git. For a fresh development checkout, run `just init` once, then `just dev -d`. Use `just fast` for local checks and `just down` to stop the stack. JavaScript tooling runs inside Compose.
+
+[Architecture](docs/architecture.md) · [Validation](docs/validation.md) · [Performance](docs/performance.md) · [Report an issue](https://github.com/iwonz/org-tools/issues) · [MIT license](LICENSE)

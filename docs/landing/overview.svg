@@ -1,0 +1,181 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1080" height="750" viewBox="0 0 1080 750">
+  <title>Example organization chart</title>
+  <desc>Avery Stone leads three teams. Product has a staffing slot for a product analyst. Engineering and Design each have three members.</desc>
+  <defs>
+    <pattern id="grid" width="25" height="25" patternUnits="userSpaceOnUse"><circle cx="12" cy="12" r="1.3" fill="#8ab6cc" opacity=".22"/></pattern>
+    <linearGradient id="board" x2=".9" y2="1"><stop stop-color="#102437"/><stop offset="1" stop-color="#0b1426"/></linearGradient>
+    <radialGradient id="aura"><stop stop-color="#108c9d" stop-opacity=".2"/><stop offset="1" stop-color="#108c9d" stop-opacity="0"/></radialGradient>
+    <linearGradient id="card" x2=".2" y2="1"><stop stop-color="#1b3447"/><stop offset="1" stop-color="#132438"/></linearGradient>
+    <linearGradient id="lead" x2="1" y2="1"><stop stop-color="#1a4a50"/><stop offset="1" stop-color="#152e40"/></linearGradient>
+    <linearGradient id="branches"><stop stop-color="#49c4fb"/><stop offset=".5" stop-color="#43dfbb"/><stop offset="1" stop-color="#ffc373"/></linearGradient>
+    <filter id="shade" x="-30%" y="-30%" width="160%" height="175%"><feDropShadow dx="0" dy="10" stdDeviation="11" flood-color="#020c18" flood-opacity=".45"/></filter>
+    <clipPath id="portrait"><circle cx="32" cy="32" r="32"/></clipPath>
+    <g id="eyes" fill="#242332">
+      <circle cx="25" cy="30" r="1.65"/><circle cx="39" cy="30" r="1.65"/>
+      <path d="M29 38q3 3 6 0" fill="none" stroke="#733e38" stroke-width="1.6" stroke-linecap="round"/>
+    </g>
+    <g id="glasses" fill="none" stroke="#203642" stroke-width="1.7">
+      <circle cx="25" cy="30" r="5.6"/><circle cx="39" cy="30" r="5.6"/><path d="M31 30h2m-14-1-4-1m30 1 4-1"/>
+    </g>
+    <path id="neck" d="M26 40h12v9l6 4-12 9-12-9 6-4z"/>
+    <path id="face" d="M16 27Q16 9 32 9t16 18h1q5 0 2 6-1 3-5 3-3 10-14 10T18 36q-4 0-5-3-3-6 2-6z"/>
+    <path id="shirt" d="M5 67Q6 51 24 49q8 10 16 0 18 2 19 18z"/>
+    <path id="bob" d="M11 46c7-10-5-33 14-39 22-7 28 12 27 22-1 9 1 12 3 17q-19 9-44 0Z"/>
+    <path id="sweep" d="M14 28Q10 7 31 6q21-1 19 22-9-2-15-13-6 9-21 13Z"/>
+    <path id="crop" d="M14 29Q10 8 33 7q20 1 17 22l-5-2-2-9q-9 5-23 1l-2 9Z"/>
+    <path id="curls" d="M14 29Q6 24 12 18q-1-9 7-9 4-8 12-4 5-4 11 1 9-1 10 9 6 3 0 13l-5 2-3-10q-4 2-7-1-8 5-12 0-2 4-6 3l-2 8z"/>
+    <path id="beard" d="M17 31q4 5 7 6 9-5 16 0 5-3 7-6-1 16-15 16T17 31Z"/>
+    <path id="bangs" d="M13 29Q9 6 32 6t19 23l-5 1-3-8-12-1-2-6-1 6-8 2-3 7z"/>
+    <path id="bun" d="M14 29Q10 12 26 8q-2-8 7-8 9 1 7 9 14 7 10 19l-4 1-4-12q-7 5-22 4l-2 8z"/>
+    <g id="person0" clip-path="url(#portrait)">
+      <rect width="64" height="64" fill="#fcbb98"/><use xlink:href="#bob" fill="#422933"/>
+      <use xlink:href="#neck" fill="#ffc79d"/><path d="M26 44q6 4 12 0v3q-5 5-12 2z" fill="#953e24" opacity=".32"/><use xlink:href="#shirt" fill="#21897f"/>
+      <use xlink:href="#face" fill="#ffc79d"/><use xlink:href="#sweep" fill="#422933"/><use xlink:href="#eyes"/><use xlink:href="#glasses"/>
+
+    </g>
+    <g id="person1" clip-path="url(#portrait)">
+      <rect width="64" height="64" fill="#a8dcfb"/>
+      <use xlink:href="#neck" fill="#c08058"/><path d="M26 44q6 4 12 0v3q-5 5-12 2z" fill="#953e24" opacity=".32"/><use xlink:href="#shirt" fill="#3167ad"/>
+      <use xlink:href="#face" fill="#c08058"/><use xlink:href="#curls" fill="#262334"/><use xlink:href="#beard" fill="#262334"/><use xlink:href="#eyes"/>
+      <path d="M29 39q3 2 6 0" fill="none" stroke="#c08058" stroke-width="1.5" stroke-linecap="round"/>
+    </g>
+    <g id="person2" clip-path="url(#portrait)">
+      <rect width="64" height="64" fill="#ffe0aa"/>
+      <use xlink:href="#neck" fill="#ffcfaa"/><path d="M26 44q6 4 12 0v3q-5 5-12 2z" fill="#953e24" opacity=".32"/><use xlink:href="#shirt" fill="#d36245"/>
+      <use xlink:href="#face" fill="#ffcfaa"/><use xlink:href="#bun" fill="#9a492b"/><use xlink:href="#eyes"/>
+
+    </g>
+    <g id="person3" clip-path="url(#portrait)">
+      <rect width="64" height="64" fill="#aeebd8"/>
+      <use xlink:href="#neck" fill="#ffcf9e"/><path d="M26 44q6 4 12 0v3q-5 5-12 2z" fill="#953e24" opacity=".32"/><use xlink:href="#shirt" fill="#197962"/>
+      <use xlink:href="#face" fill="#ffcf9e"/><use xlink:href="#crop" fill="#2d3543"/><use xlink:href="#eyes"/><use xlink:href="#glasses"/>
+
+    </g>
+    <g id="person4" clip-path="url(#portrait)">
+      <rect width="64" height="64" fill="#ffd3c9"/><use xlink:href="#bob" fill="#291e28"/>
+      <use xlink:href="#neck" fill="#8f5540"/><path d="M26 44q6 4 12 0v3q-5 5-12 2z" fill="#953e24" opacity=".32"/><use xlink:href="#shirt" fill="#e89b58"/>
+      <use xlink:href="#face" fill="#8f5540"/><use xlink:href="#curls" fill="#291e28"/><use xlink:href="#eyes"/>
+
+    </g>
+    <g id="person5" clip-path="url(#portrait)">
+      <rect width="64" height="64" fill="#c9cffd"/>
+      <use xlink:href="#neck" fill="#f0aa7e"/><path d="M26 44q6 4 12 0v3q-5 5-12 2z" fill="#953e24" opacity=".32"/><use xlink:href="#shirt" fill="#41658d"/>
+      <use xlink:href="#face" fill="#f0aa7e"/><use xlink:href="#sweep" fill="#58382d"/><use xlink:href="#beard" fill="#58382d"/><use xlink:href="#eyes"/><use xlink:href="#glasses"/>
+      <path d="M29 39q3 2 6 0" fill="none" stroke="#f0aa7e" stroke-width="1.5" stroke-linecap="round"/>
+    </g>
+    <g id="person6" clip-path="url(#portrait)">
+      <rect width="64" height="64" fill="#fae6a0"/><use xlink:href="#bob" fill="#2c2332"/>
+      <use xlink:href="#neck" fill="#f6b791"/><path d="M26 44q6 4 12 0v3q-5 5-12 2z" fill="#953e24" opacity=".32"/><use xlink:href="#shirt" fill="#cf5261"/>
+      <use xlink:href="#face" fill="#f6b791"/><use xlink:href="#bangs" fill="#2c2332"/><use xlink:href="#eyes"/>
+
+    </g>
+    <g id="person7" clip-path="url(#portrait)">
+      <rect width="64" height="64" fill="#94dfde"/>
+      <use xlink:href="#neck" fill="#b07553"/><path d="M26 44q6 4 12 0v3q-5 5-12 2z" fill="#953e24" opacity=".32"/><use xlink:href="#shirt" fill="#237c8e"/>
+      <use xlink:href="#face" fill="#b07553"/><use xlink:href="#crop" fill="#322632"/><use xlink:href="#beard" fill="#322632"/><use xlink:href="#eyes"/><use xlink:href="#glasses"/>
+      <path d="M29 39q3 2 6 0" fill="none" stroke="#b07553" stroke-width="1.5" stroke-linecap="round"/>
+    </g>
+    <g id="person8" clip-path="url(#portrait)">
+      <rect width="64" height="64" fill="#fecade"/><use xlink:href="#bob" fill="#bc7041"/>
+      <use xlink:href="#neck" fill="#ffd6b4"/><path d="M26 44q6 4 12 0v3q-5 5-12 2z" fill="#953e24" opacity=".32"/><use xlink:href="#shirt" fill="#3863a2"/>
+      <use xlink:href="#face" fill="#ffd6b4"/><use xlink:href="#sweep" fill="#bc7041"/><use xlink:href="#eyes"/>
+
+    </g>
+    <g id="team">
+      <rect width="310" height="348" rx="21" fill="url(#card)" stroke="#38506a" stroke-width="1.4" filter="url(#shade)"/>
+      <path d="M1 77h308" stroke="#334d63"/>
+    </g>
+  </defs>
+  <rect width="1080" height="750" rx="24" fill="url(#board)"/>
+  <ellipse cx="537" cy="258" rx="528" ry="370" fill="url(#aura)"/>
+  <rect width="1080" height="750" fill="url(#grid)" rx="24"/>
+  <g font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif" fill="#f4f9ff">
+    <g transform="translate(34 33)" fill="none" stroke="#62e9cf" stroke-width="2.4" stroke-linejoin="round">
+      <rect x="11" width="12" height="9" rx="2"/><path d="M17 9v7M5 22v-6h24v6M17 16v6"/>
+      <rect y="22" width="10" height="8" rx="2"/><rect x="24" y="22" width="10" height="8" rx="2"/>
+    </g>
+    <text x="84" y="56" font-weight="600" font-size="24">Company overview</text>
+    <g fill="none" stroke-width="3.6">
+      <path d="M540 222v98" stroke="#43dfbb"/>
+      <path d="M191 320v-22q0-26 26-26h646q26 0 26 26v22" stroke="url(#branches)"/>
+    </g>
+    <g transform="translate(379 97)">
+      <rect width="322" height="125" rx="23" fill="url(#lead)" stroke="#42c4b0" stroke-width="2" filter="url(#shade)"/>
+      <use xlink:href="#person0" transform="translate(24 25) scale(1.15)"/>
+      <text x="118" y="56" font-weight="700" font-size="27">Avery Stone</text>
+      <text x="118" y="86" font-size="21" fill="#9ee6d7">Founder &amp; CEO</text>
+      <circle cx="161" cy="125" r="6" fill="#52e6c3" stroke="#153247" stroke-width="3"/>
+    </g>
+    <g transform="translate(36 320)">
+      <use xlink:href="#team"/>
+      <circle cx="155" cy="0" r="6" fill="#67c6ff" stroke="#153247" stroke-width="3"/>
+      <rect x="21" y="18" width="41" height="41" rx="12" fill="#67c6ff" opacity=".14"/>
+      <g transform="translate(28 25) scale(1.1)" fill="none" stroke="#67c6ff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="m12 2 10 5.5v9L12 22 2 16.5v-9zM2 7.5 12 13l10-5.5M12 13v9"/></g>
+      <text x="75" y="47" font-weight="700" font-size="25">Product</text>
+      <text x="277" y="47" text-anchor="middle" fill="#adc1d3" font-size="21">2</text>
+      <g transform="translate(22 98)">
+        <use xlink:href="#person1" transform="translate(0 1) scale(.78)"/>
+        <text x="65" y="21" font-size="22" font-weight="600">Jordan Reed</text>
+        <text x="65" y="47" font-size="19" fill="#acbfd2">Product lead</text>
+      </g>
+      <g transform="translate(22 181)">
+        <use xlink:href="#person2" transform="translate(0 1) scale(.78)"/>
+        <text x="65" y="21" font-size="22" font-weight="600">Casey Lane</text>
+        <text x="65" y="47" font-size="19" fill="#acbfd2">Product manager</text>
+      </g>
+      <rect x="15" y="254" width="280" height="74" rx="13" stroke="#70c8ff" stroke-opacity=".54" stroke-dasharray="6 5" fill="#15344d"/>
+      <g fill="#83ceff">
+        <path d="M36 291h22M47 280v22" stroke="#83ceff" stroke-width="3" stroke-linecap="round"/>
+        <text x="87" y="286" font-weight="600" font-size="22">Product analyst</text>
+        <text x="87" y="311" font-size="19">Staffing slot</text>
+      </g>
+    </g>
+    <g transform="translate(385 320)">
+      <use xlink:href="#team"/>
+      <circle cx="155" cy="0" r="6" fill="#5ee5bc" stroke="#153247" stroke-width="3"/>
+      <rect x="21" y="18" width="41" height="41" rx="12" fill="#5ee5bc" opacity=".14"/>
+      <g transform="translate(28 25) scale(1.1)" fill="none" stroke="#5ee5bc" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></g>
+      <text x="75" y="47" font-weight="700" font-size="25">Engineering</text>
+      <text x="277" y="47" text-anchor="middle" fill="#adc1d3" font-size="21">3</text>
+      <g transform="translate(22 98)">
+        <use xlink:href="#person3" transform="translate(0 1) scale(.78)"/>
+        <text x="65" y="21" font-size="22" font-weight="600">Riley Chen</text>
+        <text x="65" y="47" font-size="19" fill="#acbfd2">Engineering lead</text>
+      </g>
+      <g transform="translate(22 181)">
+        <use xlink:href="#person4" transform="translate(0 1) scale(.78)"/>
+        <text x="65" y="21" font-size="22" font-weight="600">Alex Ellis</text>
+        <text x="65" y="47" font-size="19" fill="#acbfd2">Backend engineer</text>
+      </g>
+      <g transform="translate(22 264)">
+        <use xlink:href="#person5" transform="translate(0 1) scale(.78)"/>
+        <text x="65" y="21" font-size="22" font-weight="600">Sam Rivera</text>
+        <text x="65" y="47" font-size="19" fill="#acbfd2">Frontend engineer</text>
+      </g>
+    </g>
+    <g transform="translate(734 320)">
+      <use xlink:href="#team"/>
+      <circle cx="155" cy="0" r="6" fill="#ffba72" stroke="#153247" stroke-width="3"/>
+      <rect x="21" y="18" width="41" height="41" rx="12" fill="#ffba72" opacity=".14"/>
+      <g transform="translate(28 25) scale(1.1)" fill="none" stroke="#ffba72" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="m16 3 5 5-11 11-7 2 2-7zM13 6l5 5M5 14l5 5"/></g>
+      <text x="75" y="47" font-weight="700" font-size="25">Design</text>
+      <text x="277" y="47" text-anchor="middle" fill="#adc1d3" font-size="21">3</text>
+      <g transform="translate(22 98)">
+        <use xlink:href="#person6" transform="translate(0 1) scale(.78)"/>
+        <text x="65" y="21" font-size="22" font-weight="600">Morgan Park</text>
+        <text x="65" y="47" font-size="19" fill="#acbfd2">Design lead</text>
+      </g>
+      <g transform="translate(22 181)">
+        <use xlink:href="#person7" transform="translate(0 1) scale(.78)"/>
+        <text x="65" y="21" font-size="22" font-weight="600">Taylor Brooks</text>
+        <text x="65" y="47" font-size="19" fill="#acbfd2">Product designer</text>
+      </g>
+      <g transform="translate(22 264)">
+        <use xlink:href="#person8" transform="translate(0 1) scale(.78)"/>
+        <text x="65" y="21" font-size="22" font-weight="600">Drew Kelly</text>
+        <text x="65" y="47" font-size="19" fill="#acbfd2">UX researcher</text>
+      </g>
+    </g>
+    <text x="540" y="720" text-anchor="middle" fill="#97b1c6" font-size="19">3 teams  ·  9 people  ·  1 staffing slot</text>
+  </g>
+</svg>

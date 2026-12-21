@@ -1,0 +1,49 @@
+name: Product site
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/pages.yml
+      - scripts/build-landing.mjs
+      - docs/landing/**
+      - docs/screenshot-demo.json
+      - docs/screenshots/*.png
+      - apps/ui/public/favicon.svg
+
+permissions:
+  contents: read
+
+concurrency:
+  group: product-site
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Check public sources and screenshot catalog
+        run: node scripts/check-public-safety.mjs --source-only
+      - name: Prepare reviewed public files
+        run: node scripts/build-landing.mjs "$RUNNER_TEMP/site"
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: ${{ runner.temp }}/site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.site.outputs.page_url }}
+    steps:
+      - id: site
+        uses: actions/deploy-pages@v5

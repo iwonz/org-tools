@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="112" height="24" viewBox="0 0 112 24">
+  <title>GHCR · Docker</title>
+  <rect width="52" height="24" fill="#203449"/>
+  <rect x="52" width="60" height="24" fill="#1468a2"/>
+  <g fill="white" text-anchor="middle" font-family="Arial, sans-serif" font-size="12" font-weight="600">
+    <text x="26" y="16">GHCR</text><text x="82" y="16">Docker</text>
+  </g>
+</svg>

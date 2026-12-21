@@ -52,6 +52,17 @@ describe("validation impact planner", () => {
       screenshotModules: ALL_SCREENSHOT_MODULES,
     });
   });
+  it.each(["docs/landing/tour.js", "scripts/build-landing.mjs"])(
+    "checks the product tour for %s",
+    (path) => {
+      expect(createValidationPlan([path])).toMatchObject({
+        browserTags: ["@core"],
+        runtime: true,
+        build: false,
+      });
+    },
+  );
+
   it("keeps documentation-only feedback fast and offline", () => {
     const plan = createValidationPlan(["docs/usage.md", "openspec/specs/project-tooling/spec.md"]);
     expect(plan).toMatchObject({
@@ -131,22 +142,25 @@ describe("validation impact planner", () => {
     expect(plan).toMatchObject({ build: true, full: false, runtime: true });
   });
 
-  it.each([".github/workflows/ci.yml", "bin/org-tools", "justfile", "scripts/check-just.sh"])(
-    "selects Full Regression for %s",
-    (path) => {
-      const plan = createValidationPlan([path]);
-      expect(plan.browserTags).toEqual(ALL_BROWSER_TAGS);
-      expect(plan).toMatchObject({
-        audit: true,
-        build: true,
-        full: true,
-        image: true,
-        migrations: true,
-        runtime: true,
-        screenshotAll: true,
-      });
-    },
-  );
+  it.each([
+    ".github/workflows/pages.yml",
+    ".github/workflows/ci.yml",
+    "bin/org-tools",
+    "justfile",
+    "scripts/check-just.sh",
+  ])("selects Full Regression for %s", (path) => {
+    const plan = createValidationPlan([path]);
+    expect(plan.browserTags).toEqual(ALL_BROWSER_TAGS);
+    expect(plan).toMatchObject({
+      audit: true,
+      build: true,
+      full: true,
+      image: true,
+      migrations: true,
+      runtime: true,
+      screenshotAll: true,
+    });
+  });
 
   it("uses every Core domain rather than Full for unknown paths", () => {
     const plan = createValidationPlan(["new-area/contract.data"]);

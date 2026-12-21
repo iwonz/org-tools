@@ -8,6 +8,7 @@
   "workspaces": {
     ".": {
       "entry": [
+        "docs/landing/tour.js",
         "scripts/validation-image-required.mjs",
         "scripts/validation-migration-required.mjs",
         "scripts/validation-runtime-required.mjs"

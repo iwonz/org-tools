@@ -56,6 +56,7 @@ const isValidationInfrastructure = (path) =>
   path === "scripts/module-tools.mjs" ||
   path === "scripts/check-architecture.mjs" ||
   path === "bin/org-tools" ||
+  path === ".github/workflows/pages.yml" ||
   path === ".github/workflows/ci.yml" ||
   path === ".github/workflows/full-regression.yml" ||
   path === "packages/screenshots/playwright.config.ts" ||
@@ -144,6 +145,13 @@ export function createValidationPlan(inputPaths, { baseAvailable = true } = {}) 
       audit = true;
       add(browserTags, "@core");
       reasons.push(`${path}: installed dependency graph`);
+      continue;
+    }
+
+    if (path.startsWith("docs/landing/") || path === "scripts/build-landing.mjs") {
+      runtime = true;
+      add(browserTags, "@core");
+      reasons.push(`${path}: static product tour`);
       continue;
     }
 
