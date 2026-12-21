@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.6.1](https://github.com/iwonz/org-tools/compare/v3.6.0...v3.6.1) (2026-12-21)
+
+
+### Bug Fixes
+
+* **site:** remove the landing page footer ([a5d2d5d](https://github.com/iwonz/org-tools/commit/a5d2d5d1ad93ca191533a03a6682e7c7619109b0))
+
 ## [3.6.0](https://github.com/iwonz/org-tools/compare/v3.5.1...v3.6.0) (2026-12-21)
 
 
