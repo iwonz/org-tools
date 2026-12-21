@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.6.0](https://github.com/iwonz/org-tools/compare/v3.5.1...v3.6.0) (2026-12-21)
+
+
+### Features
+
+* **site:** support all product languages and themes in the public tour ([c78e216](https://github.com/iwonz/org-tools/commit/c78e21650f59d44a3e5c0c561420bf408d91f17d))
+
 ## [3.5.1](https://github.com/iwonz/org-tools/compare/v3.5.0...v3.5.1) (2026-12-21)
 
 
