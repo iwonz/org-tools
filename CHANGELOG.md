@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.5.1](https://github.com/iwonz/org-tools/compare/v3.5.0...v3.5.1) (2026-12-21)
+
+
+### Bug Fixes
+
+* **site:** align the landing page and README with the Org Tools interface ([d80b4c7](https://github.com/iwonz/org-tools/commit/d80b4c7a25f0e65288eae233b9f9b8cd1e57cbef))
+
 ## [3.5.0](https://github.com/iwonz/org-tools/compare/v3.4.4...v3.5.0) (2026-12-21)
 
 
