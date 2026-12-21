@@ -20,7 +20,56 @@
   font-display: swap;
 }
 
-/* Light tokens from the application shell, verified by the publication tests. */
+@font-face {
+  font-family: "Noto Sans";
+  src: url("noto-sans-cyrillic-400-normal.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+0400-052F;
+}
+@font-face {
+  font-family: "Noto Sans";
+  src: url("noto-sans-cyrillic-600-normal.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  unicode-range: U+0400-052F;
+}
+@font-face {
+  font-family: "Noto Sans";
+  src: url("noto-sans-cyrillic-700-normal.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  unicode-range: U+0400-052F;
+}
+@font-face {
+  font-family: "Noto Sans Arabic";
+  src: url("noto-sans-arabic-arabic-400-normal.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF;
+}
+@font-face {
+  font-family: "Noto Sans Arabic";
+  src: url("noto-sans-arabic-arabic-700-normal.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF;
+}
+@font-face {
+  font-family: "Noto Sans SC";
+  src: url("noto-sans-sc-chinese-simplified-400-normal.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+3000-303F, U+3400-9FFF, U+FF00-FFEF;
+}
+
+/* Theme tokens from the application shell, verified by the publication tests. */
 :root {
   --shell: oklch(0.979 0.003 210);
   --canvas: oklch(0.97 0.004 210);
@@ -34,11 +83,33 @@
   --accent-foreground: oklch(0.321 0.052 185);
   --border: oklch(0.906 0.005 210);
   --input: oklch(0.842 0.009 210);
+  --sidebar-muted: oklch(0.399 0.016 210);
   --shadow: 0 2px 6px rgb(15 24 24 / 5%);
-  font-family: "Noto Sans", system-ui, sans-serif;
+  font-family: "Noto Sans", "Noto Sans Arabic", "Noto Sans SC", system-ui, sans-serif;
   color: var(--foreground);
   background: var(--shell);
   -webkit-font-smoothing: antialiased;
+}
+
+.dark {
+  --shell: oklch(0.17 0.006 210);
+  --canvas: oklch(0.19 0.006 210);
+  --background: oklch(0.216 0.007 210);
+  --foreground: oklch(0.958 0.003 210);
+  --primary: oklch(0.79 0.093 181);
+  --primary-foreground: oklch(0.181 0.023 185);
+  --secondary: oklch(0.278 0.009 210);
+  --muted-foreground: oklch(0.759 0.012 210);
+  --accent: oklch(0.305 0.03 185);
+  --accent-foreground: oklch(0.929 0.033 181);
+  --border: oklch(0.344 0.011 210);
+  --input: oklch(0.448 0.016 210);
+  --sidebar-muted: oklch(0.8 0.012 210);
+  --shadow: 0 2px 6px rgb(0 0 0 / 15%);
+  color-scheme: dark;
+  --dots: #445354;
+  --vacancy: #42262d;
+  --vacancy-border: #9b606b;
 }
 
 * {
@@ -50,9 +121,13 @@ body {
   display: flex;
   flex-direction: column;
 }
-.rail[hidden],
-.symbols {
+.settings[hidden],
+.rail[hidden] {
   display: none;
+}
+.symbols {
+  position: absolute;
+  pointer-events: none;
 }
 button,
 a {
@@ -70,7 +145,7 @@ button {
   outline: 3px solid var(--primary);
   outline-offset: 2px;
 }
-svg {
+svg:where(:not(.diagram, .symbols)) {
   fill: none;
   stroke: currentColor;
   stroke-width: 1.7;
@@ -83,12 +158,9 @@ svg {
   margin-inline: auto;
 }
 .bar,
-.identity,
 .brand,
 .bar nav,
 .source,
-.actions,
-.button,
 .features a,
 .rail,
 .steps,
@@ -119,17 +191,6 @@ header .bar {
   letter-spacing: -0.035em;
   font-size: 19px;
 }
-.identity {
-  gap: 14px;
-}
-.license {
-  color: var(--accent-foreground);
-  background: var(--accent);
-  font-size: 12px;
-  font-weight: 600;
-  border-radius: 6px;
-  padding: 4px 9px;
-}
 .bar nav {
   gap: 28px;
   font-size: 14px;
@@ -139,12 +200,9 @@ header .bar {
 .guide:hover {
   color: var(--primary);
 }
-.source,
-.secondary {
+.source {
   background: var(--background);
   border: 1px solid var(--border);
-}
-.source {
   padding: 7px 13px;
   border-radius: 8px;
   gap: 8px;
@@ -158,6 +216,7 @@ main {
   padding-block: clamp(30px, 4.8vh, 62px) clamp(30px, 4.1vh, 52px);
 }
 h1 {
+  text-wrap: balance;
   margin: 0;
   font-size: clamp(42px, 4.5vw, 66px);
   line-height: 1.13;
@@ -169,16 +228,15 @@ h2 {
   margin: 0;
   letter-spacing: -0.025em;
 }
-h1 span {
+h1 [data-text="highlight"] {
   color: var(--primary);
-  white-space: nowrap;
 }
 p {
   color: var(--muted-foreground);
   line-height: 1.55;
 }
 .intro p {
-  max-width: 60ch;
+  max-width: 79ch;
   margin: 14px auto 0;
   font-size: clamp(16px, 1.3vw, 18px);
   text-wrap: balance;
@@ -188,27 +246,6 @@ p {
     display: block;
   }
 }
-.actions {
-  justify-content: center;
-  gap: 12px;
-  margin-top: 22px;
-}
-.button {
-  border-radius: 8px;
-  padding: 0 18px;
-  min-height: 44px;
-  gap: 9px;
-  font-size: 15px;
-  font-weight: 600;
-}
-.primary {
-  background: var(--primary);
-  color: var(--primary-foreground);
-}
-.primary:hover {
-  background: var(--accent-foreground);
-}
-.secondary:hover,
 .source:hover,
 .square:hover,
 #copy:hover {
@@ -227,7 +264,7 @@ p {
   padding: 10px;
   display: flex;
   flex-direction: column;
-  border-right: 1px solid var(--border);
+  border-inline-end: 1px solid var(--border);
 }
 .sidebar h2 {
   font-size: 16px;
@@ -238,9 +275,10 @@ p {
   gap: 4px;
 }
 .features a {
+  overflow-wrap: anywhere;
   min-height: 40px;
   padding: 8px 13px;
-  color: #394749;
+  color: var(--sidebar-muted);
   gap: 12px;
   font-weight: 600;
   font-size: 14px;
@@ -255,7 +293,8 @@ p {
 }
 .rail {
   border-top: 1px solid var(--border);
-  padding: 9px 2px 0 13px;
+  padding: 9px 0 0;
+  padding-inline: 13px 2px;
   margin-top: auto;
   gap: 8px;
 }
@@ -303,7 +342,7 @@ p {
 .expand {
   position: absolute;
   top: 14px;
-  right: 14px;
+  inset-inline-end: 14px;
   color: var(--foreground);
   background: var(--background);
   border: 1px solid var(--border);
@@ -320,9 +359,14 @@ footer {
 }
 footer .bar {
   min-height: 58px;
+  padding-block: 12px;
+  flex-wrap: wrap;
+  gap: 14px;
   font-size: 13px;
 }
 footer .bar nav {
+  flex-wrap: wrap;
+  justify-content: center;
   font: inherit;
 }
 body:has(dialog[open]) {
@@ -351,7 +395,8 @@ dialog::backdrop {
   padding: 0;
 }
 #lightbox .dialog-bar {
-  padding: 10px 14px 10px 20px;
+  padding-block: 10px;
+  padding-inline: 20px 14px;
   border-bottom: 1px solid var(--border);
 }
 #slide-title {
@@ -385,7 +430,8 @@ dialog::backdrop {
   background: var(--shell);
 }
 .terminal {
-  padding: 6px 10px 6px 16px;
+  padding-block: 6px;
+  padding-inline: 16px 10px;
   color: var(--muted-foreground);
   font-size: 14px;
   border-bottom: 1px solid var(--border);
@@ -421,6 +467,123 @@ pre {
 .guide:hover {
   text-decoration: underline;
 }
+.settings,
+.locale,
+.docs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.settings button {
+  border-radius: 8px;
+}
+.locale {
+  height: 36px;
+  padding-inline: 8px;
+  font-size: 13px;
+}
+.docs svg {
+  display: none;
+}
+.settings button:hover,
+.options button:hover {
+  background: var(--secondary);
+}
+.preferences {
+  width: min(390px, 94vw);
+}
+.preferences p {
+  margin: 4px 0 16px;
+  font-size: 14px;
+}
+.options {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+.options button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 8px;
+  min-height: 46px;
+  font-weight: 600;
+  text-align: start;
+}
+.options bdi {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--muted-foreground);
+}
+.options button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--primary);
+}
+.options button[aria-pressed="true"]::after {
+  content: "";
+  width: 13px;
+  height: 7px;
+  transform: rotate(-45deg);
+  border-left: 2px solid;
+  border-bottom: 2px solid;
+  margin-inline-start: auto;
+}
+.diagram,
+.overview :is(#preview, .image-area) img {
+  display: none;
+}
+.overview .diagram {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1200 / 620;
+}
+#overview-art {
+  direction: ltr;
+}
+#overview-art text {
+  font-family: "Noto Sans", "Noto Sans Arabic", "Noto Sans SC", system-ui, sans-serif;
+}
+.role-bg {
+  width: 210px;
+}
+.role-label,
+.team-count {
+  font-size: 15px;
+}
+.team-name {
+  font-size: 20px;
+}
+.board {
+  fill: var(--canvas);
+}
+.dot {
+  fill: var(--dots, #b7c6c7);
+}
+.team-card {
+  fill: var(--background);
+  stroke: var(--border);
+}
+.people {
+  fill: var(--foreground);
+}
+.team-count {
+  fill: var(--muted-foreground);
+}
+.separator {
+  stroke: var(--border);
+}
+.vacancy {
+  fill: var(--vacancy, #ffebef);
+  stroke: var(--vacancy-border, #f3b6bf);
+}
+.connections {
+  stroke: var(--primary);
+}
+
 @media (min-width: 961px) and (max-height: 820px) {
   main.wrap {
     max-width: 1080px;
@@ -434,9 +597,6 @@ pre {
   .intro p {
     margin-top: 10px;
     font-size: 16px;
-  }
-  .actions {
-    margin-top: 17px;
   }
   main {
     padding-bottom: 22px;
@@ -464,7 +624,7 @@ pre {
     border-bottom: 1px solid var(--border);
   }
   .sidebar {
-    border-right: 0;
+    border-inline-end: 0;
     display: grid;
     grid-template-columns: 1fr auto;
     align-items: center;
@@ -498,12 +658,22 @@ pre {
   .bar nav {
     gap: 18px;
   }
-  .license {
-    display: none;
+  footer .bar {
+    flex-direction: column-reverse;
+    text-align: center;
   }
 }
 @media (max-width: 620px) {
-  .releases,
+  .docs svg {
+    display: block;
+  }
+  .docs {
+    padding: 8px;
+  }
+  .settings {
+    gap: 0;
+  }
+  .docs span,
   .source span {
     display: none;
   }
@@ -516,7 +686,7 @@ pre {
     height: 28px;
   }
   .bar nav {
-    gap: 14px;
+    gap: 4px;
     font-size: 13px;
   }
   .source {
@@ -537,15 +707,6 @@ pre {
   .intro p {
     font-size: 15px;
   }
-  .button {
-    padding: 0 14px;
-    font-size: 14px;
-    gap: 7px;
-  }
-  .actions {
-    gap: 10px;
-    margin-top: 18px;
-  }
   .sidebar {
     padding: 8px;
   }
@@ -560,13 +721,16 @@ pre {
     width: 30px;
     height: 30px;
     top: 7px;
-    right: 7px;
+    inset-inline-end: 7px;
   }
   .expand svg {
     width: 16px;
   }
   main {
     padding-bottom: 24px;
+  }
+  footer .bar nav {
+    gap: 10px 16px;
   }
   footer .bar {
     flex-direction: column-reverse;
@@ -581,16 +745,16 @@ pre {
   }
 }
 @media (max-width: 380px) {
-  .bar nav {
-    gap: 10px;
+  .locale span {
+    display: none;
+  }
+  .locale {
+    padding-inline: 8px;
   }
   .features a {
     font-size: 12px;
     padding: 6px;
     gap: 6px;
-  }
-  .button {
-    padding: 0 10px;
   }
 }
 @media (forced-colors: active) {
@@ -598,4 +762,16 @@ pre {
     outline: 2px solid currentColor;
     outline-offset: -3px;
   }
+}
+:lang(ar) {
+  letter-spacing: normal;
+}
+:root:lang(ar) h1 {
+  line-height: 1.45;
+}
+:root:lang(ar) :is(.brand, h1, h2) {
+  letter-spacing: normal;
+}
+:dir(rtl) :is([data-step], .guide) svg {
+  transform: scaleX(-1);
 }

@@ -11,6 +11,11 @@ The browser does not persist organization snapshots in cookies, local storage, I
 Storage, service workers, or browser files. A session cookie contains only an opaque random token.
 Theme and locale are the only non-sensitive browser preferences outside PostgreSQL.
 
+The public product tour is independent of the application. Its language and appearance
+controls save explicit choices under `org-tools-site-language` and `org-tools-site-theme`
+on the site origin. With storage unavailable, choices last for the current page. The tour
+uses local assets and fictional examples and makes no requests to an installation.
+
 OIDC sign-in or explicit account linking redirects the browser to the configured issuer. Only
 these actions permit discovery, code exchange, key retrieval and optional Authelia UserInfo. No local password, organization data or session
 is sent. Verified email and subject identify the applicant, given and family names can initialize a

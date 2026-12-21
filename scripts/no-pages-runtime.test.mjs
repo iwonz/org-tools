@@ -57,6 +57,7 @@ describe("server-only application and static product site", () => {
     const site = await readFile(join(directory, "pages.yml"), "utf8");
     expect(site).toContain("github.ref == 'refs/heads/main'");
     expect(site).not.toContain("pull_request");
+    expect(site).toContain("apps/ui/messages/*.json");
     expect(site).toContain('node scripts/build-landing.mjs "$RUNNER_TEMP/site"');
     expect(site).toMatch(/path: \$\{\{ runner\.temp \}\}\/site/u);
     const [build, deploy] = site.split("\n  deploy:");
@@ -65,38 +66,51 @@ describe("server-only application and static product site", () => {
     expect(deploy).toContain("actions/deploy-pages@");
   });
 
-  it("matches the light product palette and bundled UI typeface", async () => {
+  it("matches both product palettes and bundled UI typeface", async () => {
     const product = await readFile("apps/ui/src/app/globals.css", "utf8");
     const landing = await readFile("docs/landing/style.css", "utf8");
-    const theme = product.split(".dark {")[0];
-    for (const token of [
-      "shell",
-      "canvas",
-      "background",
-      "foreground",
-      "primary",
-      "primary-foreground",
-      "secondary",
-      "muted-foreground",
-      "accent",
-      "accent-foreground",
-      "border",
-      "input",
-    ]) {
-      const declaration = theme.match(new RegExp(`--${token}: [^;]+;`, "u"))?.[0];
-      expect(declaration, token).toBeDefined();
-      expect(landing).toContain(declaration);
+    for (const mode of [":root", ".dark"]) {
+      const theme = product.split(`${mode} {`)[1].split("}")[0];
+      const siteTheme = landing.split(`${mode} {`)[1].split("}")[0];
+      for (const token of [
+        "shell",
+        "canvas",
+        "background",
+        "foreground",
+        "primary",
+        "primary-foreground",
+        "secondary",
+        "muted-foreground",
+        "accent",
+        "accent-foreground",
+        "border",
+        "input",
+      ]) {
+        const declaration = theme.match(new RegExp(`--${token}: [^;]+;`, "u"))?.[0];
+        expect(declaration, token).toBeDefined();
+        expect(siteTheme).toContain(declaration);
+      }
     }
     const font = "apps/ui/node_modules/@fontsource/noto-sans";
-    for (const weight of [400, 600, 700]) {
-      const name = `noto-sans-latin-${weight}-normal.woff2`;
-      const original = await readFile(join(font, "files", name));
-      expect((await readFile(join("docs/landing", name))).equals(original), name).toBe(true);
-      expect(landing).toContain(`url("${name}")`);
+    for (const [suffix, license, ranges] of [
+      [
+        "",
+        "NotoSans",
+        ["latin-400", "latin-600", "latin-700", "cyrillic-400", "cyrillic-600", "cyrillic-700"],
+      ],
+      ["-arabic", "NotoSansArabic", ["arabic-400", "arabic-700"]],
+      ["-sc", "NotoSansSC", ["chinese-simplified-400"]],
+    ]) {
+      for (const range of ranges) {
+        const name = `noto-sans${suffix}-${range}-normal.woff2`;
+        const original = await readFile(join(font + suffix, "files", name));
+        expect((await readFile(join("docs/landing", name))).equals(original), name).toBe(true);
+        expect(landing).toContain(`url("${name}")`);
+      }
+      expect(await readFile(`docs/landing/${license}-LICENSE.txt`, "utf8")).toBe(
+        await readFile(join(font + suffix, "LICENSE"), "utf8"),
+      );
     }
-    expect(await readFile("docs/landing/NotoSans-LICENSE.txt", "utf8")).toBe(
-      await readFile(join(font, "LICENSE"), "utf8"),
-    );
   });
 
   it("builds only local product assets and reviewed gallery PNGs in a fresh directory", async () => {
@@ -116,6 +130,14 @@ describe("server-only application and static product site", () => {
           "favicon.svg",
           "NotoSans-LICENSE.txt",
           ...[400, 600, 700].map((weight) => `noto-sans-latin-${weight}-normal.woff2`),
+          "NotoSansArabic-LICENSE.txt",
+          "NotoSansSC-LICENSE.txt",
+          "noto-sans-arabic-arabic-400-normal.woff2",
+          "noto-sans-arabic-arabic-700-normal.woff2",
+          "noto-sans-cyrillic-400-normal.woff2",
+          "noto-sans-cyrillic-600-normal.woff2",
+          "noto-sans-cyrillic-700-normal.woff2",
+          "noto-sans-sc-chinese-simplified-400-normal.woff2",
           ...shots,
         ].sort(),
       );
@@ -123,6 +145,48 @@ describe("server-only application and static product site", () => {
         const original = await readFile(join("docs/screenshots", shot));
         expect((await readFile(join(site, shot))).equals(original), shot).toBe(true);
       }
+      const translated = JSON.parse(html.match(/id="catalogs">([^<]+)<\/script>/u)[1]);
+      const publicKeys = Array.from(
+        html.matchAll(/data-(?:text|label|title|alt)="([^"]+)"/gu),
+        (m) => m[1],
+      );
+      expect(Object.keys(translated).sort()).toEqual(["ar", "en", "es", "fr", "ru", "zh"]);
+      for (const [locale, labels] of Object.entries(translated)) {
+        const { Landing, Ui } = JSON.parse(
+          await readFile(`apps/ui/messages/${locale}.json`, "utf8"),
+        );
+        const shared = [
+          "Theme",
+          "Light",
+          "Dark",
+          "System",
+          "Language",
+          "English",
+          "Chinese",
+          "Russian",
+          "Spanish",
+          "French",
+          "Arabic",
+          "Employees",
+          "Calendar",
+          "Close",
+          "Copy",
+          "Copied",
+          "Choose interface theme",
+          "Choose interface language",
+        ];
+        expect(labels).toEqual({
+          ...Landing,
+          ...Object.fromEntries(shared.map((key) => [key, Ui[key]])),
+        });
+        for (const name of publicKeys) expect(labels[name], `${locale}.${name}`).toBeTruthy();
+      }
+      expect(html.match(/<header>[\s\S]+?<\/header>/u)[0]).not.toMatch(
+        /LICENSE|releases|quick-start|data-install/u,
+      );
+      expect(html.match(/<section class="intro"[\s\S]+?<\/section>/u)[0]).not.toMatch(
+        /<button|<a |Take a tour|Get started/u,
+      );
       const ids = Array.from(html.matchAll(/\bid="([^"]+)"/gu), (m) => m[1]);
       expect(new Set(ids).size).toBe(ids.length);
       expect(html).toContain("default-src 'none'");

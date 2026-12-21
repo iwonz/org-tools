@@ -8,6 +8,7 @@ on:
       - .github/workflows/pages.yml
       - scripts/build-landing.mjs
       - docs/landing/**
+      - apps/ui/messages/*.json
       - docs/screenshot-demo.json
       - docs/screenshots/*.png
       - apps/ui/public/favicon.svg
