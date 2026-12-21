@@ -1,8 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="99" height="24" viewBox="0 0 99 24">
+<svg xmlns="http://www.w3.org/2000/svg" width="111" height="28" viewBox="0 0 111 28">
   <title>License · MIT</title>
-  <rect width="60" height="24" fill="#203449"/>
-  <rect x="60" width="39" height="24" fill="#207951"/>
-  <g fill="white" text-anchor="middle" font-family="Arial, sans-serif" font-size="12" font-weight="600">
-    <text x="30" y="16">License</text><text x="79.5" y="16">MIT</text>
+  <rect width="111" height="28" rx="7" fill="#e2f3ef"/>
+  <path d="M7 0H67v28H7a7 7 0 0 1-7-7V7a7 7 0 0 1 7-7Z" fill="#fff"/>
+  <rect x=".5" y=".5" width="110" height="27" rx="6.5" fill="none" stroke="#dbe2e3"/>
+  <g text-anchor="middle" font-family="'Noto Sans', system-ui, sans-serif" font-size="12" font-weight="600">
+    <text x="33.5" y="18.5" fill="#394749">License</text>
+    <text x="89" y="18.5" fill="#005e57">MIT</text>
   </g>
 </svg>

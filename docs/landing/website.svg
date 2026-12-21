@@ -1,8 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="137" height="24" viewBox="0 0 137 24">
+<svg xmlns="http://www.w3.org/2000/svg" width="150" height="28" viewBox="0 0 150 28">
   <title>Website · Org Tools</title>
-  <rect width="66" height="24" fill="#203449"/>
-  <rect x="66" width="71" height="24" fill="#08776b"/>
-  <g fill="white" text-anchor="middle" font-family="Arial, sans-serif" font-size="12" font-weight="600">
-    <text x="33" y="16">Website</text><text x="101.5" y="16">Org Tools</text>
+  <rect width="150" height="28" rx="7" fill="#e2f3ef"/>
+  <path d="M7 0H70v28H7a7 7 0 0 1-7-7V7a7 7 0 0 1 7-7Z" fill="#fff"/>
+  <rect x=".5" y=".5" width="149" height="27" rx="6.5" fill="none" stroke="#dbe2e3"/>
+  <g text-anchor="middle" font-family="'Noto Sans', system-ui, sans-serif" font-size="12" font-weight="600">
+    <text x="35" y="18.5" fill="#394749">Website</text>
+    <text x="110" y="18.5" fill="#005e57">Org Tools</text>
   </g>
 </svg>

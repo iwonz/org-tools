@@ -1,7 +1,7 @@
 <div align="center">
 
 <h1>
-  <a href="https://iwonz.github.io/org-tools/"><img src="apps/ui/public/favicon.svg" alt="" width="92" height="92"></a><br>
+  <a href="https://iwonz.github.io/org-tools/"><img src="apps/ui/public/favicon.svg" alt="" width="64" height="64"></a><br>
   Org Tools
 </h1>
 
@@ -11,7 +11,7 @@
 [![GHCR · Docker](docs/landing/package.svg)](https://github.com/iwonz/org-tools/pkgs/container/org-tools)
 [![License · MIT](docs/landing/license.svg)](LICENSE)
 
-<a href="https://iwonz.github.io/org-tools/"><img src="docs/landing/overview.svg" alt="Illustrated company chart with three teams, nine people and a staffing slot for a product analyst" width="860"></a>
+<a href="https://iwonz.github.io/org-tools/"><img src="docs/landing/overview.svg" alt="Org Tools editor illustration with three teams, nine people and a staffing slot for a product analyst" width="960"></a>
 
 [Overview](#overview) · [Quick start](#quick-start) · [Features](#features) · [Screenshots](#screenshots) · [Operations](#operations) · [Contributing](#contributing)
 

@@ -1,16 +1,11 @@
 const preview = document.querySelector("#preview");
 const photo = preview.querySelector("img");
 const caption = document.querySelector(".label");
-const markers = document.querySelector(".markers");
 const lightbox = document.querySelector("#lightbox");
 const enlarged = lightbox.querySelector("img");
 const zoom = lightbox.querySelector(".image-area button");
 const setup = document.querySelector("#setup");
 const features = Array.from(document.querySelectorAll(".features a"));
-const frames = [
-  { title: caption.textContent, src: photo.src, alt: photo.alt },
-  ...features.map((link) => ({ title: link.dataset.title, src: link.href, alt: link.dataset.alt })),
-];
 let current = 0;
 
 function resetZoom() {
@@ -19,33 +14,27 @@ function resetZoom() {
 }
 
 function select(index) {
-  current = (index + frames.length) % frames.length;
-  const frame = frames[current];
+  current = (index + features.length) % features.length;
+  const {
+    href,
+    dataset: { title, alt },
+  } = features[current];
   const count = String(current + 1).padStart(2, "0");
   document.querySelector(".count").textContent =
-    `${count} / ${String(frames.length).padStart(2, "0")}`;
-  caption.textContent = frame.title;
-  preview.href = frame.src;
-  preview.setAttribute("aria-label", `Expand ${frame.title}`);
+    `${count} / ${String(features.length).padStart(2, "0")}`;
+  caption.textContent = title;
+  preview.href = href;
+  preview.setAttribute("aria-label", `Expand ${title}`);
   for (const image of [photo, enlarged]) {
-    image.src = frame.src;
-    image.alt = frame.alt;
+    image.src = href;
+    image.alt = alt;
   }
-  document.querySelector("#slide-title").textContent = frame.title;
-  for (const [i, marker] of Array.from(markers.children).entries()) {
+  document.querySelector("#slide-title").textContent = title;
+  for (const [i, marker] of features.entries()) {
     if (i === current) marker.setAttribute("aria-current", "true");
     else marker.removeAttribute("aria-current");
   }
   resetZoom();
-}
-
-for (const [index, frame] of frames.entries()) {
-  const marker = document.createElement("button");
-  marker.type = "button";
-  marker.setAttribute("aria-label", `Show ${frame.title}`);
-  marker.title = frame.title;
-  marker.addEventListener("click", () => select(index));
-  markers.append(marker);
 }
 
 function enhance(link, action) {
@@ -65,7 +54,7 @@ function show(index) {
 enhance(preview, () => show(current));
 enhance(document.querySelector("[data-tour]"), () => show(1));
 features.forEach((link, index) => {
-  enhance(link, () => show(index + 1));
+  enhance(link, () => select(index));
 });
 for (const link of document.querySelectorAll("[data-install]")) {
   enhance(link, () => setup.showModal());

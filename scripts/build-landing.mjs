@@ -20,10 +20,10 @@ export async function buildLanding(destination) {
     "docs/landing/style.css",
     "docs/landing/tour.js",
     "docs/landing/overview.svg",
-    "docs/landing/Inter-LICENSE.txt",
-    "docs/landing/inter-latin-400-normal.woff2",
-    "docs/landing/inter-latin-600-normal.woff2",
-    "docs/landing/inter-latin-800-normal.woff2",
+    "docs/landing/NotoSans-LICENSE.txt",
+    "docs/landing/noto-sans-latin-400-normal.woff2",
+    "docs/landing/noto-sans-latin-600-normal.woff2",
+    "docs/landing/noto-sans-latin-700-normal.woff2",
     "apps/ui/public/favicon.svg",
   ];
   for (const name of screenshots) {

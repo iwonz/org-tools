@@ -24,11 +24,14 @@ delay.
 ## Product tour
 
 The [public tour](https://iwonz.github.io/org-tools/) opens with an original example chart.
-The same illustration appears in the README. It is separate from the 56 captured screens.
+The same illustration appears in the README. Its dotted canvas, unit cards, employee initials
+and tags follow the light editor. It is separate from the 56 captured screens.
 The six gallery links in `docs/landing/index.html` select existing manifest images. Update
 `scripts/build-landing.mjs` together with those links when changing the selection.
-The website and README badges use local assets. The site bundles the Latin Inter weights
-400, 600 and 800 from the existing `@fontsource/inter` package with its license.
+The website and README badges use local assets. The site bundles Latin Noto Sans weights
+400, 600 and 700 and the license from the application's `@fontsource/noto-sans` package.
+When updating the product palette or font, check the local files against the application with
+`just test no-pages-runtime` and review the tour on narrow and wide screens.
 
 ## Authentication
 
