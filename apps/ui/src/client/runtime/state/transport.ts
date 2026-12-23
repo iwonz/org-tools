@@ -4,6 +4,7 @@ import type {
   AdminCommandResult,
   AdminData,
   CommandResult,
+  EmployeeImportCommand,
   OrganizationCommand,
   OutputCommand,
   OutputResult,
@@ -24,7 +25,13 @@ async function request<T>(path: string, options: RequestInit): Promise<Result<T>
 
 function mutation(
   token: string,
-  body: AdminCommand | OrganizationCommand | TargetedCommand | OutputCommand | AccountUiState,
+  body:
+    | EmployeeImportCommand
+    | AdminCommand
+    | OrganizationCommand
+    | TargetedCommand
+    | OutputCommand
+    | AccountUiState,
   method = "POST",
 ): RequestInit {
   if (!token) throw new Error("Session required");
@@ -39,6 +46,9 @@ export const sendOrganizationCommand = (
   token: string,
   command: OrganizationCommand | TargetedCommand,
 ) => request<CommandResult | TargetedResult>("/api/commands", mutation(token, command));
+
+export const sendEmployeeImport = (token: string, command: EmployeeImportCommand) =>
+  request<{ created: number; updated: number }>("/api/commands", mutation(token, command));
 
 export const writeAccountUi = (token: string, ui: AccountUiState) =>
   request<UiWriteResult>("/api/ui", mutation(token, ui, "PUT"));

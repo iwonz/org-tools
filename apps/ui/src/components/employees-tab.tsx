@@ -2,9 +2,11 @@
 
 import type { Employee } from "@org-tools/types";
 import { observer } from "mobx-react-lite";
+import dynamic from "next/dynamic";
 import { useDeferredValue, useMemo, useState } from "react";
 import {
   HiOutlineAdjustmentsHorizontal,
+  HiOutlineArrowUpTray,
   HiOutlineTag,
   HiOutlineUserPlus,
   HiOutlineUsers,
@@ -40,11 +42,16 @@ import { useAccess } from "@/components/use-access";
 import { useCountText, useUiText } from "@/i18n/use-ui-text";
 import { useOrgStore } from "@/stores/org-store-context";
 
+const ImportDialog = dynamic(() =>
+  import("@/client/features/employees").then((module) => module.EmployeeImportDialog),
+);
+
 export const EmployeesTab = observer(() => {
   const store = useOrgStore();
   const t = useUiText();
   const countText = useCountText();
-  const { can } = useAccess();
+  const { can, access } = useAccess();
+  const [importOpen, setImportOpen] = useState(false);
   const units = store.units;
   const { filters, query } = store.employeesUi;
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -71,6 +78,17 @@ export const EmployeesTab = observer(() => {
           id: "employee-tags",
           label: t("Tags"),
           onClick: () => setIsTagsOpen(true),
+        }
+      : null,
+  );
+  useContextHeaderAction(
+    access?.isSuperAdmin
+      ? {
+          dataDemoId: "employee-import-button",
+          id: "employee-import",
+          icon: HiOutlineArrowUpTray,
+          label: t("Import JSON"),
+          onClick: () => setImportOpen(true),
         }
       : null,
   );
@@ -207,6 +225,7 @@ export const EmployeesTab = observer(() => {
           />
         </ProductSurface>
       )}
+      {access?.isSuperAdmin && importOpen && <ImportDialog onClose={() => setImportOpen(false)} />}
       {can("employee.create") && isCreateOpen && (
         <EmployeeDialog
           canAssignTags={can("tag.assign")}

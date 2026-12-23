@@ -187,9 +187,9 @@ content edge.
 - **AND** one summary below search reports the complete total and conditional filtered match count
 
 ### Requirement: Employee management actions share the application header
-The Employees section SHALL register Employee model, Tags, and Add Employee actions in the shared
-header with leading thematic icons. Narrow screens SHALL retain accessible icon-only actions and
-tooltips without changing header height.
+The Employees section SHALL register authorized Employee model, Tags, Import JSON and Add
+Employee actions in the shared header with leading thematic icons. Narrow headers SHALL retain
+accessible icon-only actions and tooltips without changing header height.
 
 #### Scenario: Open Employee management
 - **WHEN** a user activates Employee model or Tags
@@ -298,7 +298,7 @@ remain above ordinary interaction layers.
 ### Requirement: Current transfer actions use permission-aware focused workflows
 Backup/Restore SHALL remain inside Super Administrator Administration, while Data Download and Editor
 export SHALL use their existing focused surfaces and effective permissions. These workflows MUST NOT
-expose legacy State or Employee Import controls, tabs, mapping, or duplicate-review chrome.
+expose legacy State controls. Employee JSON import SHALL open separately from Employees for Super Administrators.
 
 #### Scenario: Open complete recovery
 - **WHEN** a Super Administrator activates Backup or Restore
@@ -307,6 +307,11 @@ expose legacy State or Employee Import controls, tabs, mapping, or duplicate-rev
 #### Scenario: Open authorized output
 - **WHEN** an account activates Data Download or an Editor export it can use
 - **THEN** the focused output surface contains only resources from its authorized projection
+
+#### Scenario: Open the import dialog
+- **WHEN** a Super Administrator opens Employees with an empty or populated directory
+- **THEN** the import action opens a localized dialog with mapping, duplicate rules, a preview and bulk selection
+- **AND** closing it returns focus to the action
 
 ### Requirement: Modal primitives share compatible focus context
 

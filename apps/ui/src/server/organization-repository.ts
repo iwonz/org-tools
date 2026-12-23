@@ -171,6 +171,15 @@ async function lockRevision(client: PoolClient, expected: number, security: numb
     throw new OrganizationConflictError(Number(row.revision), Number(row.security_revision));
 }
 
+async function assertSuperAdmin(client: PoolClient, actorAccountId: AccountId) {
+  const admin = await client.query(
+    `SELECT 1 FROM accounts a JOIN roles r ON r.id=a.role_id
+        WHERE a.id=$1 AND a.status='active' AND NOT a.must_change_password AND r.system_key='superAdmin' FOR SHARE OF a`,
+    [actorAccountId],
+  );
+  if (!admin.rowCount) throw new AuthorizationDeniedError();
+}
+
 export class OrganizationRepository {
   constructor(private readonly pool: Pool = getDatabasePool()) {}
 
@@ -280,12 +289,7 @@ export class OrganizationRepository {
       const { actorAccountId, sessionId, expectedRevision, expectedSecurityRevision, move } = input;
       await lockRevision(client, expectedRevision, expectedSecurityRevision);
       await assertActiveSession(client, actorAccountId, sessionId);
-      const admin = await client.query(
-        `SELECT 1 FROM accounts a JOIN roles r ON r.id=a.role_id
-        WHERE a.id=$1 AND a.status='active' AND NOT a.must_change_password AND r.system_key='superAdmin' FOR SHARE OF a`,
-        [actorAccountId],
-      );
-      if (!admin.rowCount) throw new AuthorizationDeniedError();
+      await assertSuperAdmin(client, actorAccountId);
       const organizationRevision = expectedRevision + 1;
       await moveUnit(client, move, organizationRevision);
       await notifyOrganization(client, organizationRevision, expectedSecurityRevision);
@@ -302,6 +306,7 @@ export class OrganizationRepository {
 
   async replaceOrganization(input: {
     checkedBase?: OrganizationSnapshot;
+    requireSuperAdmin?: boolean;
     actorAccountId: AccountId;
     correlationId: string;
     expectedOrganizationHash?: string;
@@ -325,6 +330,7 @@ export class OrganizationRepository {
       }
       const current = input.checkedBase ?? parseDocumentRow(await readRow(client, true));
       await assertActiveSession(client, input.actorAccountId, input.sessionId);
+      if (input.requireSuperAdmin) await assertSuperAdmin(client, input.actorAccountId);
       const candidate = this.parseOrganization(input.organization);
       if (
         current.revision !== input.expectedRevision ||

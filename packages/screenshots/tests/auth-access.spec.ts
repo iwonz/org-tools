@@ -886,6 +886,19 @@ test("@core @regression @access enforces roles, relationships, ACL projections, 
     const outputSession = (await employeePage.request
       .get("/api/session")
       .then((r) => r.json())) as Bootstrap;
+    await managerPage.getByRole("tab", { name: "Employees", exact: true }).click();
+    await expect(managerPage.locator('[data-demo-id="employee-import-button"]')).toHaveCount(0);
+    const deniedImport = await employeePage.request.post("/api/commands", {
+      headers: mutationHeaders(outputSession.csrfToken),
+      data: {
+        type: "employee.import",
+        expectedOrganizationRevision: outputSession.organizationRevision,
+        expectedSecurityRevision: outputSession.securityRevision,
+        rules: { phone: false, username: false, updateExisting: false },
+        rows: [{ firstName: "Reed" }],
+      },
+    });
+    expect(deniedImport.status()).toBe(404);
     for (const type of ["image.request", "download.request"]) {
       const exportRequest = await employeePage.request.post("/api/commands", {
         data: { type },

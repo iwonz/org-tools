@@ -51,6 +51,7 @@ For a public deployment, set `ORG_TOOLS_PUBLIC_ORIGIN` to the exact HTTPS origin
 | [Map your organization](docs/usage.md#units-and-editor) | Arrange teams on a canvas, show reporting lines and annotate changes with notes, arrows and stickers. |
 | [Plan headcount](docs/usage.md#units-and-editor) | Copy a view, move teams and add staffing slots without creating placeholder employees. |
 | [Find a colleague](docs/usage.md#employees-and-model) | Search employee profiles, add custom fields and filter by team or tag. |
+| [Import employees](docs/usage.md#import-employees-from-json) | Map JSON keys, check for duplicates and review selected additions and edits before saving. |
 | [Follow important dates](docs/usage.md#calendar-and-data-download) | See birthdays and dated tags on a shared calendar. |
 | [Control access](docs/usage.md#access) | Set permissions by relationship or person, link multiple OIDC providers, review registrations and inspect the audit log. |
 | [Share the right details](docs/usage.md#calendar-and-data-download) | Export a chart as PNG or download JSON and template text with the same visibility rules as the app. |

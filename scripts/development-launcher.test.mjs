@@ -28,7 +28,7 @@ describe("development image reuse", () => {
     expect(dockerfile).not.toContain("COPY . .");
   });
 
-  it("keys cached images on actual inputs, never starts a failed build and scopes cleaning to Compose", async () => {
+  async function withLauncher(check) {
     const home = await mkdtemp(join(tmpdir(), "org-tools-launch-"));
     try {
       const cwd = join(home, "checkout");
@@ -65,12 +65,21 @@ esac
           },
         });
       expect(run(["env", "init"]).status).toBe(0);
+      await check({ cwd, run });
+    } finally {
+      await rm(home, { force: true, recursive: true });
+    }
+  }
+
+  it("reuses cached images, never starts a failed build and scopes cleaning to Compose", async () => {
+    await withLauncher(async ({ run }) => {
       const launch = run(["dev", "-d"]);
       expect(launch.status, launch.stderr).toBe(0);
       expect(launch.stdout).toContain("up --no-build -d");
       expect(launch.stdout).not.toContain("build toolbox");
-      expect(run(["dev"], { CACHE: "broken" }).status).not.toBe(0);
-      expect(run(["dev"], { CACHE: "broken" }).stdout).not.toContain(" up ");
+      const broken = run(["dev"], { CACHE: "broken" });
+      expect(broken.status).not.toBe(0);
+      expect(broken.stdout).not.toContain(" up ");
       expect(run(["dev"], { ORG_TOOLS_COMPILER: "unknown" }).status).toBe(2);
       const hosted = run(["dev", "-d"], { GITHUB_ACTIONS: "true", MIRROR: "available" });
       expect(hosted.status, hosted.stderr).toBe(0);
@@ -88,6 +97,13 @@ esac
       expect(run(["run", "--no-deps", "pnpm", "test:browser"]).stdout).toContain("browser:");
       expect(run(["down"]).stdout).not.toContain("--volumes");
       expect(run(["dev-clean"]).stdout).toContain("down --volumes");
+    });
+  });
+
+  it("keys cached images on actual inputs and ignores documentation", async () => {
+    await withLauncher(async ({ cwd, run }) => {
+      const launch = run(["dev", "-d"]);
+      expect(launch.status, launch.stderr).toBe(0);
       await writeFile(join(cwd, "README.md"), "New developer notes");
       expect(run(["dev", "-d"]).stdout).toEqual(launch.stdout);
       for (const file of inputs) {
@@ -98,8 +114,6 @@ esac
         expect(changed.stdout, file).not.toEqual(launch.stdout);
         await writeFile(join(cwd, file), original);
       }
-    } finally {
-      await rm(home, { force: true, recursive: true });
-    }
+    });
   });
 });

@@ -340,6 +340,14 @@ export const allowedTabs = (access: EffectiveAccess): UiActiveTab[] => {
   return tabs;
 };
 
+export type EmployeeImportCommand = {
+  type: "employee.import";
+  expectedOrganizationRevision: number;
+  expectedSecurityRevision: number;
+  rules: { phone: boolean; username: boolean; updateExisting: boolean };
+  rows: Record<string, unknown>[];
+};
+
 export type OrganizationCommand<Document = OrganizationDocument> = {
   expectedOrganizationHash?: string;
   expectedOrganizationRevision: number;

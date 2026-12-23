@@ -141,8 +141,8 @@ runners without deprecation annotations.
 ### Requirement: Documentation and gallery cover current product surfaces
 The repository SHALL consistently document the authenticated PostgreSQL server, account access,
 Backup/Restore, authorized Data Download and image export, six bundled locales, Arabic RTL,
-Employees, Units, global Tags, isolated Editor Views, staffing slots, Calendar, and container
-operations without presenting removed browser-only, SQLite, State Import/Export, Employee Import,
+Employees, JSON employee import, Units, global Tags, isolated Editor Views, staffing slots, Calendar, and container
+operations without presenting removed browser-only, SQLite, State Import/Export,
 Analytics or Open Position behavior as current. GitHub Pages SHALL describe the product and link to installation. Historical OpenSpec archives and
 Git history MAY retain completed records. The maintained gallery SHALL contain exactly 56 synthetic
 PNG files and README SHALL feature the nine current product surfaces, an illustrated overview and a Docker quick start.

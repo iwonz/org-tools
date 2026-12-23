@@ -1,4 +1,5 @@
 import type {
+  EmployeeImportCommand,
   IncomingViewChange,
   OrganizationCommand,
   OutputCommand,
@@ -6,7 +7,8 @@ import type {
   UnitMove,
 } from "@org-tools/types";
 import { isEmployeeId } from "@/lib/employee-id";
-import { editCollections } from "@/lib/modules/state";
+import { importKeyLimit, importRowLimit } from "@/lib/modules/employees";
+import { editCollections, isRecord } from "@/lib/modules/state";
 import { isUuid } from "@/lib/uuid";
 import { exactRecord } from "@/server/request-security";
 
@@ -86,12 +88,42 @@ function decodeView(input: unknown): IncomingViewChange {
 export function parseCommand(
   value: unknown,
 ):
+  | EmployeeImportCommand
   | OrganizationCommand<unknown>
   | OutputCommand
   | TargetedCommand<{ id: string }, IncomingViewChange> {
   if (!value || typeof value !== "object" || Array.isArray(value) || !("type" in value))
     throw new SyntaxError();
   const { type } = value;
+  if (type === "employee.import") {
+    const { rows, rules, expectedOrganizationRevision, expectedSecurityRevision } = exactRecord(
+      value,
+      ["type", "rows", "rules", "expectedOrganizationRevision", "expectedSecurityRevision"],
+    );
+    const { phone, username, updateExisting } = exactRecord(rules, [
+      "phone",
+      "username",
+      "updateExisting",
+    ]);
+    if (
+      typeof updateExisting !== "boolean" ||
+      typeof phone !== "boolean" ||
+      typeof username !== "boolean" ||
+      !Array.isArray(rows) ||
+      !rows.length ||
+      rows.length > importRowLimit ||
+      !rows.every(isRecord) ||
+      rows.some((row) => Object.keys(row).length > importKeyLimit)
+    )
+      throw new SyntaxError();
+    return {
+      type,
+      rows,
+      rules: { phone, username, updateExisting },
+      expectedOrganizationRevision: revision(expectedOrganizationRevision),
+      expectedSecurityRevision: revision(expectedSecurityRevision),
+    };
+  }
   if (type === "image.request" || type === "download.request") {
     exactRecord(value, ["type"]);
     return { type };

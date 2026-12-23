@@ -46,7 +46,8 @@ change before continuing. Use `just spec <command>` to run the telemetry-free
   database files/directories, dumps, backups, organization fixtures, or credentials. `.env.example`
   is the only tracked environment file.
 - Backup/Restore is the supported complete transfer boundary. Data Download and image export are
-  account-authorized outputs. Old State Import/Export and Employee Import do not exist.
+  account-authorized outputs. Only a Super Administrator may import selected employee JSON
+  rows after review. Never use this workflow for complete State Import/Export.
 - Employee avatars are bounded embedded PNG, JPEG, or WebP data URLs. Never fetch remote avatars.
 - Employee IDs are stable UUID v4 values. Duplicate detection is separate from identity. Linked
   account and Employee email changes are atomic Administration actions.

@@ -1,6 +1,11 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import type { OrgToolsState } from "@org-tools/types";
+import type {
+  AuditPage,
+  EmployeeImportCommand,
+  OrgToolsState,
+  SessionBootstrap,
+} from "@org-tools/types";
 import type { Locator, Page } from "@playwright/test";
 import sharp from "sharp";
 import arMessages from "../../../apps/ui/messages/ar.json" with { type: "json" };
@@ -13,6 +18,7 @@ import {
   applyColorPickerDraft,
   createDistributionStateFile,
   expectLocalRequestsOnly,
+  mutationHeaders,
   openAdministration,
   openBlankState,
   productTabs,
@@ -30,6 +36,120 @@ import { exerciseStaffingSlots } from "./staffing-slot-workflow.js";
 import { exerciseTagGrouping } from "./tag-grouping-workflow.js";
 import { exerciseUsedColorsAndToolIcons } from "./used-colors-workflow.js";
 import { exerciseViewSettings } from "./view-settings-workflow.js";
+
+test("@regression @employees reviews JSON employee import, saves only selected rows and audits updates", async ({
+  page,
+}) => {
+  await openBlankState(page);
+  const session = async () =>
+    (await (await page.request.get("/api/session")).json()) as SessionBootstrap;
+  const before = await session();
+  const mail = "alex@example.test";
+  const first = { first_name: "Alex", mail, phone: "+1 202 555-0110", extra: "ignored" };
+  const open = async () => {
+    await page.getByRole("tab", { name: "Employees", exact: true }).click();
+    await page.locator('[data-demo-id="employee-import-button"]').click();
+  };
+  const dialog = page.locator('[data-demo-id="employee-import-dialog"]');
+  const button = (name: string) => dialog.getByRole("button", { name, exact: true });
+  const row = (i: number) => dialog.locator(`[data-row="${i}"]`);
+  await open();
+  const paste = dialog.getByLabel("Paste JSON");
+  await paste.fill(
+    JSON.stringify(Array.from({ length: 26 }, (_, i) => ({ firstName: `Person ${i}` }))),
+  );
+  await button("Preview").click();
+  await button("Deselect all").click();
+  await button("Next").click();
+  await expect(row(26).getByRole("checkbox")).not.toBeChecked();
+  await button("Select all").click();
+  await expect(button("Import selected (26)")).toBeEnabled();
+  await button("Cancel").click();
+  await expect(page.locator('[data-demo-id="employee-import-button"]')).toBeFocused();
+  await open();
+  await expect(paste).toHaveValue("");
+  await paste.fill("{}");
+  await button("Preview").click();
+  await expect(dialog.getByRole("alert")).toContainText("JSON array");
+  await dialog
+    .getByLabel("Paste JSON")
+    .fill(
+      JSON.stringify([
+        first,
+        { ...first, first_name: "Alexis", mail: mail.toUpperCase() },
+        { first_name: "Noa" },
+        { first_name: "Leo", mail: "invalid" },
+      ]),
+    );
+  await button("Preview").click();
+  await dialog.getByRole("combobox", { name: "Map mail" }).selectOption("email");
+  await expect(row(1)).toContainText("Will create");
+  await expect(row(2)).toContainText("Matches row 1");
+  await expect(row(4)).toContainText("Invalid email");
+  await button("Deselect all").click();
+  await expect(button("Import selected (0)")).toBeDisabled();
+  await button("Select all").click();
+  await expect(button("Import selected (2)")).toBeEnabled();
+  await row(3).getByRole("checkbox").uncheck();
+  await expect(row(3)).toContainText("Excluded");
+  const request = page.waitForRequest(
+    (req) => req.url().endsWith("/api/commands") && req.postDataJSON().type === "employee.import",
+  );
+  await button("Import selected (1)").click();
+  const command = (await request).postDataJSON() as EmployeeImportCommand;
+  expect(command.rows).toEqual([{ firstName: "Alex", email: mail, phone: first.phone }]);
+  await expect(dialog).toContainText("Created 1 · Updated 0");
+  const created = await session();
+  const employee = created.projection.employees.find((e) => e.email === mail);
+  expect(employee?.id).toBeTruthy();
+  expect(created.projection.employees.length).toBe(before.projection.employees.length + 1);
+  const headers = mutationHeaders(created.csrfToken);
+  expect((await page.request.post("/api/commands", { headers, data: command })).status()).toBe(409);
+  const rejected = await page.request.post("/api/commands", {
+    headers,
+    data: {
+      ...command,
+      expectedOrganizationRevision: created.organizationRevision,
+      expectedSecurityRevision: created.securityRevision,
+      rows: [{ firstName: "Noa" }, { firstName: "Leo", email: "invalid" }],
+    },
+  });
+  expect(rejected.status()).toBe(400);
+  expect((await session()).organizationRevision).toBe(created.organizationRevision);
+  await page.reload();
+  await open();
+  await dialog.locator('input[type="file"]').setInputFiles({
+    name: "records.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(
+      JSON.stringify([{ firstName: "Alexis", email: mail }, { firstName: "Noa" }]),
+    ),
+  });
+  await expect(row(1)).toContainText("Already in directory");
+  await dialog.getByRole("checkbox", { name: "Update existing employees" }).check();
+  await expect(row(1)).toContainText("Will update");
+  await expect(row(1).getByText("Alex", { exact: true }).last()).toBeVisible();
+  await expect(row(1).getByText("Alexis", { exact: true })).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  await button("Import selected (2)").click();
+  await expect(dialog).toContainText("Created 1 · Updated 1");
+  const after = await session();
+  expect(after.projection.employees.length).toBe(before.projection.employees.length + 2);
+  expect(after.projection.employees.find((e) => e.id === employee?.id)).toMatchObject({
+    firstName: "Alexis",
+    email: mail,
+    phone: first.phone,
+  });
+  for (const action of ["employee.create", "employee.update"]) {
+    const response = await page.request.get(`/api/admin?section=audit&action=${action}`);
+    expect(((await response.json()) as AuditPage).events[0]).toMatchObject({
+      action,
+      result: "succeeded",
+      actorAccountId: after.account.id,
+    });
+  }
+});
 
 test("@regression @employees @units persists global Tag order and Unit grouping with scrollable presets", async ({
   page,
@@ -481,6 +601,13 @@ test("@regression @localization registers responsive workflow actions in the sha
   await expect(addEmployee).toHaveCount(1);
   await expectContainedBy(header, addEmployee);
   await expectIconBeforeText(addEmployee);
+  const importEmployees = page.locator('[data-demo-id="employee-import-button"]');
+  await expectIconBeforeText(importEmployees);
+  await page.setViewportSize({ width: 760, height: 720 });
+  await expect(importEmployees.locator("span")).toBeHidden();
+  await expect(importEmployees).toHaveAccessibleName("Import JSON");
+  await expectContainedBy(header, addEmployee);
+  await page.setViewportSize({ width: 1280, height: 720 });
   await expect(
     page.locator('[data-demo-id="employees-tab-content"] [data-demo-id="employee-create-button"]'),
   ).toHaveCount(0);

@@ -278,7 +278,7 @@ export const OrgToolsShell = observer(function OrgToolsShell() {
           <section className="flex min-w-0 flex-1 flex-col bg-shell" data-demo-id="content">
             {effectiveActiveTab !== "orgEditor" && (
               <header
-                className="relative z-20 flex h-16 shrink-0 items-center gap-2 bg-shell px-3 md:px-5"
+                className="@container relative z-20 flex h-16 shrink-0 items-center gap-2 bg-shell px-3 md:px-5"
                 data-demo-id="app-header"
               >
                 <ActiveNavigationIcon className="size-5 shrink-0 text-signal" />
@@ -291,11 +291,15 @@ export const OrgToolsShell = observer(function OrgToolsShell() {
                 >
                   {contextHeaderActions.map((contextHeaderAction, index) => {
                     const ContextHeaderActionIcon = contextHeaderAction.icon;
+                    const crowded = contextHeaderActions.length > 3;
                     return (
                       <div className="group relative flex" key={contextHeaderAction.id}>
                         <Button
                           aria-label={contextHeaderAction.label}
-                          className="size-9 shrink-0 px-0 sm:h-9 sm:w-auto sm:px-3"
+                          className={cn(
+                            "size-9 shrink-0 px-0",
+                            crowded ? "@min-[52rem]:w-auto @min-[52rem]:px-3" : "sm:w-auto sm:px-3",
+                          )}
                           data-demo-id={contextHeaderAction.dataDemoId}
                           disabled={contextHeaderAction.disabled}
                           onClick={contextHeaderAction.onClick}
@@ -308,13 +312,20 @@ export const OrgToolsShell = observer(function OrgToolsShell() {
                           {contextHeaderAction.iconPlacement !== "trailing" && (
                             <ContextHeaderActionIcon className="size-4" />
                           )}
-                          <span className="hidden sm:inline">{contextHeaderAction.label}</span>
+                          <span
+                            className={crowded ? "hidden @min-[52rem]:inline" : "hidden sm:inline"}
+                          >
+                            {contextHeaderAction.label}
+                          </span>
                           {contextHeaderAction.iconPlacement === "trailing" && (
                             <ContextHeaderActionIcon className="size-4" />
                           )}
                         </Button>
                         <span
-                          className="pointer-events-none absolute end-0 top-11 z-30 hidden whitespace-nowrap rounded-md bg-foreground px-2.5 py-1.5 text-xs font-medium text-background group-focus-within:block group-hover:block sm:!hidden"
+                          className={cn(
+                            "pointer-events-none absolute end-0 top-11 z-30 hidden whitespace-nowrap rounded-md bg-foreground px-2.5 py-1.5 text-xs font-medium text-background group-focus-within:block group-hover:block",
+                            crowded ? "@min-[52rem]:!hidden" : "sm:!hidden",
+                          )}
                           role="tooltip"
                         >
                           {contextHeaderAction.label}

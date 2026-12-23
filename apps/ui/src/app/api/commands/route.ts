@@ -12,6 +12,7 @@ import {
 import { AuthorizedProjectionService } from "@/server/authorized-projection";
 import { assertActiveSession, withDatabaseTransaction } from "@/server/database";
 import { authenticateRequest, json, withApi } from "@/server/http-api";
+import { prepareEmployeeImport } from "@/server/modules/employees";
 import { parseCommand } from "@/server/modules/state";
 import {
   AuthorizationDeniedError,
@@ -31,6 +32,28 @@ export const POST = (request: Request) =>
   withApi(async () => {
     const session = await authenticateRequest(request, { mutation: true });
     const command = parseCommand(await readJson(request));
+    if (command.type === "employee.import") {
+      if (session.role.systemKey !== "superAdmin") throw new AuthorizationDeniedError();
+      const repository = new OrganizationRepository();
+      const current = await repository.read();
+      if (
+        current.revision !== command.expectedOrganizationRevision ||
+        current.securityRevision !== command.expectedSecurityRevision
+      )
+        throw new OrganizationConflictError(current.revision, current.securityRevision);
+      const { employees, created, updated } = prepareEmployeeImport(command, current.organization);
+      await repository.replaceOrganization({
+        checkedBase: current,
+        requireSuperAdmin: true,
+        expectedRevision: command.expectedOrganizationRevision,
+        expectedSecurityRevision: command.expectedSecurityRevision,
+        actorAccountId: session.account.id,
+        sessionId: session.sessionId,
+        correlationId: crypto.randomUUID(),
+        organization: { ...current.organization, employees },
+      });
+      return json({ created, updated });
+    }
     if (command.type === "organization.move") {
       if (session.role.systemKey !== "superAdmin") throw new AuthorizationDeniedError();
       const result = await new OrganizationRepository().moveUnit({

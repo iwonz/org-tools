@@ -266,6 +266,41 @@ The Display tab configures four Employee card formats and line gaps. Formats sup
 suggestions with `@`, inline Markdown, authored lines, semantic Tag chips, and assignment chips.
 Changes apply immediately and each format has an independent Reset.
 
+### Import employees from JSON
+
+As a Super Administrator, open **Employees → Import JSON**. Choose a local file or paste a
+nonempty array of objects and click **Preview**. The limits are 10 MiB, 20,000 rows and 100
+distinct top-level keys across the array.
+
+```json
+[
+  {"first_name": "Alex", "mail": "alex@example.test", "phone": "+1 202 555-0110"},
+  {"first_name": "Noa", "mail": "noa@example.test", "birthday": "1994-03-18"}
+]
+```
+
+1. Check the suggested matches. For this example, map `mail` to **Email**. Each destination
+   can be used once. Leave unrelated keys on **Skip**. New cards need a name, username or
+   email and all required custom fields.
+2. Check for duplicates. The first eligible row takes precedence. The app always compares
+   nonempty email addresses and the combination of first name, last name and email.
+   Enable **Phone** to compare digits or **Username** for case-insensitive matches.
+3. Existing cards are skipped by default. Enable **Update existing employees** to see old
+   and new values side by side. A row must match one card unambiguously. Missing and empty
+   values preserve existing data. A supplied list replaces the whole field, including Tags.
+   Existing email addresses cannot be replaced here. Unchanged rows, conflicting matches
+   and later duplicates stay disabled with a reason.
+4. Check the totals and select individual rows. **Select all** and **Deselect all** apply
+   across all pages. **Import selected** saves the entire selection together. If the
+   directory changes, review the refreshed preview before confirming again.
+
+Use strings for phone numbers and text, JSON numbers and booleans for typed fields, and
+`YYYY-MM-DD` or `DD.MM.YYYY` for birthdays and custom dates. Use existing option labels or IDs,
+arrays for multiple values and arrays of objects keyed by subfield name or ID for composites.
+Tags accept existing labels or objects such as `{"label":"Mentor","date":"2026-03-18"}`.
+Template fields are calculated. Import preserves existing IDs, accounts and team memberships.
+New cards have no account or manual assignment.
+
 ## Units and Editor
 
 The Units section edits the canonical system hierarchy. Custom Editor Views contain isolated Unit
@@ -303,8 +338,7 @@ Tags, Employees, and Units do not contribute events or counts.
 
 Data Download supports authorized structured JSON and Template text. It can select visible fields,
 Tags, and Unit values, remove empty lines, and retain unique lines. Every preview, counter, Copy,
-and Save uses the same filtered projection. Complete application State and Employee Import are not
-supported transfer formats.
+and Save uses the same filtered projection. Use Backup and Restore for complete recovery.
 
 ## Operations
 

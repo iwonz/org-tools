@@ -113,6 +113,15 @@ from a committed command followed by a failed read. In the latter case only a di
 can resume editing. Users and Roles live in the access feature. A rejected edit remains open.
 One-time results are delivered directly to the requesting form and never enter the snapshot.
 
+The Employees feature loads the JSON dialog on demand. The shared employees module maps
+top-level keys to editable destinations, normalizes values and classifies each row. Both the
+preview and the server evaluate matches against the original directory before applying any
+edits. The `employee.import` command carries selected mapped rows, duplicate rules and both
+expected revisions. The server reconstructs the changes, assigns UUIDs to new cards and writes
+one organization revision. The repository checks the active Super Administrator under the
+document lock and records grouped Employee mutations with the same correlation ID. The client
+refreshes the authorized session after the server confirms the batch.
+
 ## Authentication
 
 The first account is created once using `ORG_TOOLS_SETUP_TOKEN`. The UI and server

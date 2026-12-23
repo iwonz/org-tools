@@ -65,6 +65,11 @@ explicit local file output.
 
 ## Local files
 
+Only Super Administrators can review and submit employee JSON. Parsing, mapping and duplicate
+checks run in the dialog. Closing it discards the draft. Only selected rows and mapped values
+are submitted with the import settings and revision numbers. The server repeats validation
+and records the actor, operation and affected IDs without copying source records into audit.
+
 Employee avatars remain bounded embedded PNG, JPEG, or WebP data URLs. A compact save may
 reuse a photo only on the same visible Employee at matching organization and security revisions.
 The response checks the new projection before confirming reuse. A missing or unreadable field

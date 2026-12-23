@@ -10,6 +10,7 @@ import {
   authorizeOutput,
   reconcilePreferences,
   sendAdminCommand,
+  sendEmployeeImport,
   sendOrganizationCommand,
   writeAccountUi,
 } from "@/client/runtime/state";
@@ -29,6 +30,34 @@ const edit = {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("command envelopes", () => {
+  it("restricts imports to the selected fields, rule flags and exact revisions", async () => {
+    const command = {
+      type: "employee.import" as const,
+      expectedOrganizationRevision: 1,
+      expectedSecurityRevision: 1,
+      rules: { phone: false, username: false, updateExisting: false },
+      rows: [{ firstName: "Jo" }],
+    };
+    const post = vi.fn().mockResolvedValue(Response.json({ created: 1, updated: 0 }));
+    vi.stubGlobal("fetch", post);
+    expect(await sendEmployeeImport("sample", command)).toEqual({
+      ok: true,
+      value: { created: 1, updated: 0 },
+    });
+    expect(parseCommand(JSON.parse(post.mock.calls[0]?.[1].body))).toEqual(command);
+    for (const invalid of [
+      { rows: [] },
+      { rows: [null] },
+      { rows: [[]] },
+      { rows: Array(20001).fill({}) },
+      { source: "raw" },
+      { rules: { phone: true } },
+      { rules: { phone: 1, username: true } },
+      { expectedSecurityRevision: 0 },
+    ]) {
+      expect(() => parseCommand({ ...command, ...invalid })).toThrow(SyntaxError);
+    }
+  });
   it("accepts a complete document or projected patch for subsequent validation", () => {
     expect(parseCommand(edit)).toEqual(edit);
     const patch = {

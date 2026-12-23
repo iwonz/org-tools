@@ -694,6 +694,9 @@ Capabilities: Remaining fields, Formatted JSON, Copy, Local download.
   the no-event fallback runs once, a late event cannot duplicate that fallback, consecutive
   gestures remain independent, a matching opaque copy marker wins over an older image
   representation, and a later external image or foreign text cannot paste stale structure.
+- Check that the Employees header includes Import JSON only for a Super Administrator.
+  Inspect field matching, skipped rows, old and new values, selection totals and the confirmation
+  button on desktop and narrow screens using synthetic records.
 - Confirm Employee model exposes accessible switches for Required, Multiple selection, and custom
   options; Required rows have no field background, border, radius, or padding. Employee editing can
   commit a shared custom option and a dated Composite record. Confirm the Display tab previews and

@@ -96,6 +96,11 @@ reorders, multi-record changes and display settings use document commands.
 
 ## Browser
 
+The employee JSON preview limits input to 10 MiB, 20,000 objects and 100 distinct keys.
+It indexes existing matches once per review and tracks accepted rows in source order.
+Selection changes reuse the review. Each page renders at most 25 rows, while selection and
+totals span the whole batch.
+
 Employee and Unit catalogs retain derived maps, virtualized rows, bounded search values, and
 measured variable heights. The Editor keeps spatial indexes and renders only visible geometry.
 Authorized projection hydration occurs once per revision; UI-only writes do not rebuild the
