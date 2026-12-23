@@ -135,6 +135,12 @@ export function Preview({
             : entry.status === "update"
               ? HiOutlinePencilSquare
               : HiOutlineCheck;
+          const criterion =
+            entry.status === "update" || entry.status === "duplicate"
+              ? entry.criterion
+                  .map((id) => (id === "identity" ? t("Name") : (labels.get(id) ?? id)))
+                  .join(` ${t("AND")} `)
+              : "";
           const reason =
             entry.status === "invalid"
               ? describe(entry.issue)
@@ -145,13 +151,12 @@ export function Preview({
                       : "Already in directory · {field}",
                     {
                       row: entry.sourceRow,
-                      field:
-                        entry.criterion === "identity"
-                          ? t("Name")
-                          : (labels.get(entry.criterion) ?? ""),
+                      field: criterion,
                     },
                   )
-                : null;
+                : entry.status === "update"
+                  ? t("Matched by {field}", { field: criterion })
+                  : null;
           return (
             <div
               key={index}

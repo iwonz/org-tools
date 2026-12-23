@@ -24,19 +24,16 @@ import {
   type ImportSource,
   importByteLimit,
   mapEmployeeRows,
+  matchFields,
   parseEmployeeSource,
   reviewEmployees,
   suggestEmployeeFields,
 } from "@/lib/modules/employees";
 import { Mapping, useFieldLabels } from "./mapping";
 import { Preview } from "./preview";
+import { RuleBuilder, standardRules } from "./rules";
 
 type Draft = { source: ImportSource; baseline: SessionBootstrap; mapping: Map<string, string> };
-const initialRules: EmployeeImportCommand["rules"] = {
-  updateExisting: false,
-  username: false,
-  phone: false,
-};
 
 export function EmployeeImportDialog({ onClose }: { onClose: () => void }) {
   const { bootstrap } = useAuth();
@@ -47,13 +44,19 @@ export function EmployeeImportDialog({ onClose }: { onClose: () => void }) {
   const body = useRef<HTMLDivElement>(null);
   const [json, setJson] = useState("");
   const [draft, setDraft] = useState<Draft | null>(null);
-  const [rules, setRules] = useState(initialRules);
+  const [rules, setRules] = useState<EmployeeImportCommand["rules"]>(standardRules);
   const [excluded, setExcluded] = useState(new Set<number>());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<{ created: number; updated: number } | null>(null);
   const projection = draft?.baseline.projection;
   const labels = useFieldLabels(projection?.employeeFieldDefinitions ?? []);
+  const fields = useMemo(
+    () => matchFields(projection?.employeeFieldDefinitions ?? []),
+    [projection],
+  );
+  const invalidRule =
+    "groups" in rules && rules.groups.some((group) => group.some((id) => !fields.has(id)));
   const directory = useMemo(
     () =>
       projection && {
@@ -64,8 +67,8 @@ export function EmployeeImportDialog({ onClose }: { onClose: () => void }) {
   );
   const rows = useMemo(() => (draft ? mapEmployeeRows(draft.source, draft.mapping) : []), [draft]);
   const review = useMemo(
-    () => (directory ? reviewEmployees(rows, directory, rules) : []),
-    [rows, directory, rules],
+    () => (directory && !invalidRule ? reviewEmployees(rows, directory, rules) : []),
+    [rows, directory, rules, invalidRule],
   );
   const selected = useMemo(
     () =>
@@ -94,7 +97,7 @@ export function EmployeeImportDialog({ onClose }: { onClose: () => void }) {
         mapping: suggestEmployeeFields(source.keys, bootstrap.projection.employeeFieldDefinitions),
       });
       setExcluded(new Set());
-      setRules(initialRules);
+      setRules(standardRules);
       if (file) setJson("");
     } catch (e) {
       setError(message(describeError(e, "Could not prepare the preview.")));
@@ -156,7 +159,7 @@ export function EmployeeImportDialog({ onClose }: { onClose: () => void }) {
             {result
               ? t("Import complete")
               : draft
-                ? t("Match each key to one field. Unmapped keys are ignored.")
+                ? t("Choose a JSON key for each field and review the matches below.")
                 : t(
                     "Choose a JSON file or paste an array of objects. Only selected rows are sent.",
                   )}
@@ -170,23 +173,37 @@ export function EmployeeImportDialog({ onClose }: { onClose: () => void }) {
             </div>
           ) : draft && projection ? (
             <fieldset className="grid min-w-0 gap-5" disabled={busy}>
-              <Mapping
-                source={draft.source}
-                labels={labels}
-                rules={rules}
-                onRules={setRules}
-                mapping={draft.mapping}
-                onChange={(mapping) => setDraft({ ...draft, mapping })}
-              />
-              <Preview
-                rows={rows}
-                review={review}
-                excluded={excluded}
-                onExclude={setExcluded}
-                labels={labels}
-                definitions={projection.employeeFieldDefinitions}
-                tags={projection.tags}
-              />
+              <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+                <Mapping
+                  source={draft.source}
+                  labels={labels}
+                  definitions={projection.employeeFieldDefinitions}
+                  mapping={draft.mapping}
+                  onChange={(mapping) => setDraft({ ...draft, mapping })}
+                />
+                <RuleBuilder
+                  rules={rules}
+                  onRules={setRules}
+                  fields={fields}
+                  labels={labels}
+                  mapping={draft.mapping}
+                />
+              </div>
+              {invalidRule ? (
+                <p role="alert" className="text-sm text-destructive">
+                  {t("A rule field is unavailable. Choose a different field.")}
+                </p>
+              ) : (
+                <Preview
+                  rows={rows}
+                  review={review}
+                  excluded={excluded}
+                  onExclude={setExcluded}
+                  labels={labels}
+                  definitions={projection.employeeFieldDefinitions}
+                  tags={projection.tags}
+                />
+              )}
             </fieldset>
           ) : (
             <div className="grid gap-4">

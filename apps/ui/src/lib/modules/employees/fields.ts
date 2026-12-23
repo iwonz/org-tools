@@ -79,7 +79,7 @@ function readTags(value: unknown, catalog: Map<string, string>) {
   });
 }
 
-export function importIdentity(row: Record<string, unknown>) {
+function importIdentity(row: Record<string, unknown>) {
   return {
     firstName: text(row.firstName),
     lastName: text(row.lastName),
@@ -104,50 +104,65 @@ export function employeeReader(
     ...fields.map((field) => field.id),
   ]);
   const catalog = new Map(tags.map((tag) => [normalize(tag.label), tag.id]));
-  return (row: Record<string, unknown>, previous?: OrganizationEmployee): ImportedEmployee => {
+  return (row: Record<string, unknown>) => {
     if (Object.keys(row).some((key) => !allowed.has(key))) throw new SyntaxError();
-    const incoming = importIdentity(row);
-    if (
-      previous?.email &&
-      incoming.email &&
-      normalize(previous.email) !== normalize(incoming.email)
-    )
-      throw new LocalizedError(uiMessage("Existing email cannot be replaced here."));
-    const email = previous?.email || incoming.email;
-    if (email && (email.length > 320 || !/^[^@\s]+@[^@\s]+$/u.test(email.normalize("NFKC"))))
-      throw new LocalizedError(uiMessage("Invalid email address."));
-    const employee = normalizeEditableEmployeeFields({
-      firstName: incoming.firstName || previous?.firstName || "",
-      lastName: incoming.lastName || previous?.lastName || "",
-      email,
-      username: incoming.username || previous?.username || null,
-      phone: incoming.phone || previous?.phone || null,
-      gender: normalizeEmployeeGender(
-        text(row.gender).toLowerCase() || previous?.gender || "unspecified",
-      ),
-      birthday: date(text(row.birthday)) || previous?.birthday || null,
-      profileUrl: text(row.profileUrl) || previous?.profileUrl || null,
-      avatarBase64Url: text(row.avatarBase64Url) || previous?.avatarBase64Url || null,
-      tags: [],
-      customFieldValues: previous?.customFieldValues ?? {},
-    });
+    const identity = importIdentity(row);
+    const gender = text(row.gender).toLowerCase();
+    const customFieldValues: ImportedEmployee["customFieldValues"] = {};
+    const missing = (field: CustomEmployeeFieldDefinition) =>
+      new LocalizedError(uiMessage("Missing or invalid field: {field}", { field: field.name }));
     for (const field of fields) {
-      if (previous && !supplied(row[field.id])) continue;
+      if (!supplied(row[field.id])) continue;
       try {
         const normalized = normalizeCustomEmployeeFieldValue(
           field,
           customValue(field, row[field.id]),
         );
-        if (normalized !== undefined) employee.customFieldValues[field.id] = normalized;
+        if (normalized !== undefined) customFieldValues[field.id] = normalized;
       } catch {
-        throw new LocalizedError(
-          uiMessage("Missing or invalid field: {field}", { field: field.name }),
-        );
+        throw missing(field);
       }
     }
-    return {
-      ...employee,
-      tags: previous && !supplied(row.tags) ? previous.tags : readTags(row.tags, catalog),
+    const incoming = {
+      ...identity,
+      gender: gender ? normalizeEmployeeGender(gender) : null,
+      birthday: date(text(row.birthday)),
+      profileUrl: text(row.profileUrl),
+      customFieldValues,
+      tags: supplied(row.tags) ? readTags(row.tags, catalog) : [],
     };
+    // Resolve matches before inheriting missing values from a previous card.
+    function complete(previous?: OrganizationEmployee): ImportedEmployee {
+      if (
+        previous?.email &&
+        incoming.email &&
+        normalize(previous.email) !== normalize(incoming.email)
+      )
+        throw new LocalizedError(uiMessage("Existing email cannot be replaced here."));
+      const email = previous?.email || incoming.email;
+      if (email && (email.length > 320 || !/^[^@\s]+@[^@\s]+$/u.test(email.normalize("NFKC"))))
+        throw new LocalizedError(uiMessage("Invalid email address."));
+      if (!previous) {
+        const absent = fields.find(
+          (field) => field.required && customFieldValues[field.id] === undefined,
+        );
+        if (absent) throw missing(absent);
+      }
+      const employee = normalizeEditableEmployeeFields({
+        firstName: incoming.firstName || previous?.firstName || "",
+        lastName: incoming.lastName || previous?.lastName || "",
+        email,
+        username: incoming.username || previous?.username || null,
+        phone: incoming.phone || previous?.phone || null,
+        gender: incoming.gender ?? previous?.gender ?? "unspecified",
+        birthday: incoming.birthday || previous?.birthday || null,
+        profileUrl: incoming.profileUrl || previous?.profileUrl || null,
+        avatarBase64Url: text(row.avatarBase64Url) || previous?.avatarBase64Url || null,
+        tags: [],
+        customFieldValues: { ...previous?.customFieldValues, ...customFieldValues },
+      });
+      return { ...employee, tags: incoming.tags.length ? incoming.tags : (previous?.tags ?? []) };
+    }
+    return { incoming, complete };
   };
 }

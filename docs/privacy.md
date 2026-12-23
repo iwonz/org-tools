@@ -66,7 +66,10 @@ explicit local file output.
 ## Local files
 
 Only Super Administrators can review and submit employee JSON. Parsing, mapping and duplicate
-checks run in the dialog. Closing it discards the draft. Only selected rows and mapped values
+checks run in the dialog. Closing it discards the draft and its matching rule. Rule groups
+reference field IDs. The server rejects unknown, computed and photo fields as match
+criteria. A shared email outside the chosen rule never authorizes an update.
+Only selected rows and mapped values
 are submitted with the import settings and revision numbers. The server repeats validation
 and records the actor, operation and affected IDs without copying source records into audit.
 

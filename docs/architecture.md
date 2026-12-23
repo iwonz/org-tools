@@ -114,9 +114,15 @@ can resume editing. Users and Roles live in the access feature. A rejected edit 
 One-time results are delivered directly to the requesting form and never enter the snapshot.
 
 The Employees feature loads the JSON dialog on demand. The shared employees module maps
-top-level keys to editable destinations, normalizes values and classifies each row. Both the
-preview and the server evaluate matches against the original directory before applying any
-edits. The `employee.import` command carries selected mapped rows, duplicate rules and both
+top-level keys to editable destinations, normalizes values and classifies each row. The
+dialog displays the inverse mapping for built-in and configured fields. Both the preview
+and server resolve typed incoming values against the original directory before inheriting
+any omitted values from an existing Employee. Explicit rules are arrays of alternative
+groups of field IDs. Every field in a group must match on one card. Only one distinct
+target is allowed across all groups. Email and identity uniqueness can veto an edit but
+cannot supply an additional target for an explicit rule. The default policy retains
+the standard identity checks and the previous command format. The `employee.import`
+command carries selected mapped rows, duplicate rules and both
 expected revisions. The server reconstructs the changes, assigns UUIDs to new cards and writes
 one organization revision. The repository checks the active Super Administrator under the
 document lock and records grouped Employee mutations with the same correlation ID. The client

@@ -56,17 +56,29 @@ export function suggestEmployeeFields(
   keys: string[],
   definitions: CustomEmployeeFieldDefinition[],
 ) {
+  const editable = definitions.filter((field) => field.kind !== "template");
   const targets = new Map(Object.keys(employeeImportLabels).map((key) => [token(key), key]));
-  for (const field of definitions) {
-    if (field.kind !== "template" && !targets.has(token(field.key)))
-      targets.set(token(field.key), field.id);
+  const aliases = new Map<string, string | null>();
+  for (const field of editable) {
+    const name = token(field.name);
+    if (!targets.has(token(field.key))) targets.set(token(field.key), field.id);
+    aliases.set(name, aliases.has(name) ? null : field.id);
   }
   const mapping = new Map<string, string>();
-  for (const key of keys) {
-    const target = targets.get(token(key));
-    if (target) {
-      mapping.set(key, target);
-      targets.delete(token(key));
+  const used = new Set<string>();
+  // Prefer stable keys over display names, regardless of source order.
+  for (const lookup of [targets, aliases]) {
+    for (const key of keys) {
+      const target = lookup.get(token(key));
+      if (
+        target &&
+        !mapping.has(key) &&
+        !used.has(target) &&
+        (lookup === targets || !targets.has(token(key)))
+      ) {
+        mapping.set(key, target);
+        used.add(target);
+      }
     }
   }
   return mapping;

@@ -98,6 +98,9 @@ reorders, multi-record changes and display settings use document commands.
 
 The employee JSON preview limits input to 10 MiB, 20,000 objects and 100 distinct keys.
 It indexes existing matches once per review and tracks accepted rows in source order.
+For explicit matching, each card produces at most eight group keys with up to eight
+fields per key. Shared fields are normalized once per card for all groups. An ambiguous
+index entry prevents updates without scanning the directory for every input row.
 Selection changes reuse the review. Each page renders at most 25 rows, while selection and
 totals span the whole batch.
 

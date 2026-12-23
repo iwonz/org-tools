@@ -344,7 +344,9 @@ export type EmployeeImportCommand = {
   type: "employee.import";
   expectedOrganizationRevision: number;
   expectedSecurityRevision: number;
-  rules: { phone: boolean; username: boolean; updateExisting: boolean };
+  rules:
+    | { phone: boolean; username: boolean; updateExisting: boolean }
+    | { groups: string[][]; updateExisting: boolean };
   rows: Record<string, unknown>[];
 };
 

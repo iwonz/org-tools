@@ -82,12 +82,12 @@ describe("employee import", () => {
       defaults,
     );
     expect(rows).toMatchObject([
-      { status: "duplicate", sourceRow: 0, criterion: "email" },
+      { status: "duplicate", sourceRow: 0, criterion: ["email"] },
       { status: "invalid" },
       { status: "create" },
-      { status: "duplicate", sourceRow: 3, criterion: "email" },
+      { status: "duplicate", sourceRow: 3, criterion: ["email"] },
       { status: "create" },
-      { status: "duplicate", sourceRow: 5, criterion: "identity" },
+      { status: "duplicate", sourceRow: 5, criterion: ["identity"] },
     ]);
   });
   it("optionally checks phone digits and normalized usernames without matching blanks", () => {
@@ -104,8 +104,8 @@ describe("employee import", () => {
       reviewEmployees(rows, directory, { ...defaults, phone: true, username: true }),
     ).toMatchObject([
       { status: "create" },
-      { criterion: "phone" },
-      { criterion: "username" },
+      { criterion: ["phone"] },
+      { criterion: ["username"] },
       { status: "create" },
     ]);
   });
@@ -224,6 +224,144 @@ describe("employee import", () => {
       { updateExisting: true, phone: true, username: true },
     );
     expect(rows.every((row) => row.status === "invalid")).toBe(true);
+  });
+  it("suggests a custom name only when unambiguous and prioritizes stable keys", () => {
+    const level = { ...field, name: "Job Level", options: [] };
+    expect([...suggestEmployeeFields(["job_level"], [level])]).toEqual([["job_level", "level"]]);
+    expect([...suggestEmployeeFields(["job_level", "level"], [level])]).toEqual([
+      ["level", "level"],
+    ]);
+    expect(
+      suggestEmployeeFields(["job_level"], [level, { ...level, key: "other", id: "other" }]).size,
+    ).toBe(0);
+  });
+  it("matches conjunctions on one card and rejects conflicting alternatives and occupied emails", () => {
+    const other = {
+      ...first,
+      id: "b",
+      email: "other@example.test",
+      lastName: "Moss",
+      username: "other",
+      phone: "15550106",
+    };
+    const roster = { ...directory, employees: [first, other] };
+    const result = reviewEmployees(
+      [
+        { lastName: "Reed", phone: other.phone, firstName: "Uma" },
+        { lastName: "Reed", phone: other.phone, email: first.email },
+        { username: "other", lastName: "Reed", phone: "15550101" },
+        { email: "fresh@example.test", lastName: "Reed" },
+        { lastName: "Reed", phone: "15550101", firstName: "June" },
+        { username: "OTHER", firstName: "Mo" },
+        { username: "fresh", firstName: "jo", lastName: "reed", email: first.email },
+      ],
+      roster,
+      { groups: [["username"], ["lastName", "phone"]], updateExisting: true },
+    );
+    expect(result).toMatchObject([
+      { status: "create" },
+      { status: "invalid", issue: { key: "Email belongs to a card outside this rule." } },
+      { status: "invalid", issue: { key: "Conflicting matches. Review the duplicate rules." } },
+      { status: "invalid", issue: { key: "No complete match group. Check the mapped values." } },
+      { status: "update", previous: { id: first.id }, criterion: ["lastName", "phone"] },
+      { status: "update", previous: { id: other.id }, criterion: ["username"] },
+      { status: "invalid" },
+    ]);
+  });
+  it("marks ambiguous matches and name collisions without updating unrelated cards", () => {
+    const other = { ...first, id: "b", email: null, lastName: "Lee", firstName: "Noa" };
+    const results = reviewEmployees(
+      [
+        { username: "jo", firstName: "Lee" },
+        { firstName: "Noa", lastName: "Lee", username: "new" },
+      ],
+      { ...directory, employees: [first, other] },
+      { groups: [["username"]], updateExisting: true },
+    );
+    expect(results).toMatchObject([
+      { status: "invalid", issue: { key: "Conflicting matches. Review the duplicate rules." } },
+      { status: "invalid", issue: { key: "Name and email belong to a card outside this rule." } },
+    ]);
+  });
+  it("uses typed custom inputs for updates without inheriting missing match terms", () => {
+    const employeeFieldDefinitions: CustomEmployeeFieldDefinition[] = [
+      { ...field, options: [] },
+      { ...field, id: "flag", key: "flag", valueType: "boolean", options: [] },
+      { ...field, id: "code", key: "code", valueType: "text", options: [], required: false },
+    ];
+    const roster = {
+      ...directory,
+      employeeFieldDefinitions,
+      employees: [{ ...first, customFieldValues: { flag: false, level: 0, code: "REF A" } }],
+    };
+    const result = reviewEmployees(
+      [
+        { level: 0, firstName: "Noa" },
+        { level: 0, flag: false, phone: "15550109" },
+        { level: 2, flag: true, firstName: "Bo", code: "Team B" },
+        { level: 4, flag: true, firstName: "Mo", code: "  team    B " },
+        { code: "ref a", firstName: "Jay" },
+      ],
+      roster,
+      { groups: [["level", "flag"], ["code"]], updateExisting: true },
+    );
+    expect(result).toMatchObject([
+      { status: "invalid" },
+      { status: "update", previous: { id: first.id } },
+      { status: "create" },
+      { status: "duplicate", sourceRow: 3, criterion: ["code"] },
+      { status: "duplicate", sourceRow: 2 },
+    ]);
+  });
+  it("compares calendar dates, option sets, composites and assignments after conversion", () => {
+    const roster = {
+      ...directory,
+      tags: [{ label: "Blue", id: "blue", color: null }],
+      employeeFieldDefinitions: [
+        {
+          ...field,
+          id: "zones",
+          valueType: "option" as const,
+          multiple: true,
+          options: [
+            { id: "n", label: "North" },
+            { id: "s", label: "South" },
+          ],
+        },
+        {
+          id: "records",
+          name: "Records",
+          key: "records",
+          kind: "composite" as const,
+          primaryFieldId: "day",
+          required: false,
+          fields: [
+            { id: "day", name: "Day", valueType: "date" as const, required: true, options: [] },
+          ],
+        },
+      ],
+    };
+    const matched = reviewEmployees(
+      [
+        {
+          firstName: "A",
+          birthday: "1990-02-01",
+          zones: ["n", "s"],
+          records: [{ Day: "2022-05-30" }],
+          tags: ["Blue"],
+        },
+        {
+          firstName: "B",
+          birthday: "01.02.1990",
+          zones: ["South", "North"],
+          records: [{ day: "30.05.2022" }],
+          tags: ["blue"],
+        },
+      ],
+      roster,
+      { groups: [["birthday", "zones", "records", "tags"]], updateExisting: false },
+    );
+    expect(matched).toMatchObject([{ status: "create" }, { status: "duplicate", sourceRow: 1 }]);
   });
   it("rejects bad identity, non-text input, remote avatars, unsafe links and unknown fields", () => {
     const rows = reviewEmployees(

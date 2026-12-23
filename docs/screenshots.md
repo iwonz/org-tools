@@ -695,7 +695,8 @@ Capabilities: Remaining fields, Formatted JSON, Copy, Local download.
   gestures remain independent, a matching opaque copy marker wins over an older image
   representation, and a later external image or foreign text cannot paste stale structure.
 - Check that the Employees header includes Import JSON only for a Super Administrator.
-  Inspect field matching, skipped rows, old and new values, selection totals and the confirmation
+  Inspect the built-in and custom field lists, sample values, computed labels, AND/OR groups,
+  match explanations, skipped rows, old and new values, selection totals and the confirmation
   button on desktop and narrow screens using synthetic records.
 - Confirm Employee model exposes accessible switches for Required, Multiple selection, and custom
   options; Required rows have no field background, border, radius, or padding. Employee editing can

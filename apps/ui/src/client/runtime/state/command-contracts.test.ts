@@ -45,11 +45,27 @@ describe("command envelopes", () => {
       value: { created: 1, updated: 0 },
     });
     expect(parseCommand(JSON.parse(post.mock.calls[0]?.[1].body))).toEqual(command);
+    const configured = {
+      ...command,
+      rules: { groups: [["email"], ["firstName", "lastName"]], updateExisting: true },
+    };
+    expect(parseCommand(configured)).toEqual(configured);
     for (const invalid of [
       { rows: [] },
       { rows: [null] },
       { rows: [[]] },
       { rows: Array(20001).fill({}) },
+      ...[
+        [],
+        [[]],
+        [[""]],
+        [["email", "email"]],
+        ["email"],
+        [[1]],
+        Array(9).fill(["firstName"]),
+        [Array.from({ length: 9 }, (_, i) => String(i))],
+      ].map((groups) => ({ rules: { groups, updateExisting: true } })),
+      { rules: { ...command.rules, groups: [["email"]] } },
       { source: "raw" },
       { rules: { phone: true } },
       { rules: { phone: 1, username: true } },

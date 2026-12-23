@@ -4,18 +4,14 @@ import type {
   OrganizationEmployee,
 } from "@org-tools/types";
 import { describeError, type UiMessageDescriptor, uiMessage } from "@/i18n/messages";
-import { createEmployeeIdentityKey, normalizeEmployeeIdentityPart } from "@/lib/employee-id";
-import { employeeReader, type ImportedEmployee, importIdentity } from "./fields";
+import { employeeReader, type ImportedEmployee } from "./fields";
+import { constraints, emailKey, matcher } from "./matching";
 import { employeeImportLabels } from "./source";
 
+export { isMatchGroups, matchFields, maxMatchFields, maxMatchGroups } from "./matching";
 export * from "./source";
 
 type Rules = EmployeeImportCommand["rules"];
-type Identity = Pick<
-  OrganizationEmployee,
-  "firstName" | "lastName" | "email" | "phone" | "username"
->;
-type Criterion = "email" | "identity" | "phone" | "username";
 type Directory = Pick<OrganizationDocument, "employeeFieldDefinitions" | "tags" | "employees">;
 type FieldChange = { field: string; before: unknown; after: unknown };
 
@@ -25,21 +21,11 @@ export type EmployeeReview =
       status: "update";
       employee: ImportedEmployee;
       previous: OrganizationEmployee;
+      criterion: string[];
       changes: FieldChange[];
     }
-  | { status: "duplicate"; criterion: Criterion; sourceRow: number }
+  | { status: "duplicate"; criterion: string[]; sourceRow: number }
   | { status: "invalid"; issue: UiMessageDescriptor };
-
-function duplicateKeys(employee: Identity, rules: Rules) {
-  const keys = new Map<Criterion, string>();
-  if (employee.email) keys.set("email", normalizeEmployeeIdentityPart(employee.email));
-  keys.set("identity", createEmployeeIdentityKey(employee));
-  if (rules.username && employee.username)
-    keys.set("username", normalizeEmployeeIdentityPart(employee.username));
-  const digits = rules.phone && employee.phone?.normalize("NFKC").replace(/\D/gu, "");
-  if (digits) keys.set("phone", digits);
-  return keys;
-}
 
 function changesBetween(before: OrganizationEmployee, after: ImportedEmployee) {
   const changes: FieldChange[] = [];
@@ -60,12 +46,13 @@ export function reviewEmployees(
   rules: Rules,
 ): EmployeeReview[] {
   const read = employeeReader(directory.employeeFieldDefinitions, directory.tags);
+  const keysFor = matcher(rules, directory.employeeFieldDefinitions);
   // Null marks an ambiguous directory key. Never pick one of several employees.
   const existing = new Map<string, OrganizationEmployee | null>();
   for (const employee of directory.employees) {
-    for (const [criterion, value] of duplicateKeys(employee, rules)) {
-      const key = `${criterion}:${value}`;
-      existing.set(key, existing.has(key) ? null : employee);
+    for (const { key } of [...keysFor(employee), ...constraints(employee)]) {
+      const owner = existing.get(key);
+      existing.set(key, owner === undefined || owner?.id === employee.id ? employee : null);
     }
   }
   const seen = new Map<string, number>();
@@ -76,34 +63,58 @@ export function reviewEmployees(
   };
   return rows.map((row, i): EmployeeReview => {
     try {
-      const identity = importIdentity(row);
+      const { incoming, complete } = read(row);
+      const keys = keysFor(incoming);
       let previous: OrganizationEmployee | undefined;
-      let matched: Criterion = "identity";
-      for (const [criterion, value] of duplicateKeys(identity, rules)) {
-        // A missing name and email must not identify another username-only card.
-        if (
-          criterion === "identity" &&
-          !identity.email &&
-          !identity.firstName &&
-          !identity.lastName
-        )
-          continue;
-        const found = existing.get(`${criterion}:${value}`);
+      let matched: string[] = [];
+      for (const { key, criterion } of keys) {
+        const found = existing.get(key);
         if (found === undefined) continue;
-        if (!rules.updateExisting) return { status: "duplicate", criterion, sourceRow: 0 };
         if (!found || (previous && found.id !== previous.id)) return ambiguous;
         if (!previous) matched = criterion;
         previous = found;
       }
-      const employee = read(row, previous);
+      if (previous && !rules.updateExisting)
+        return { status: "duplicate", criterion: matched, sourceRow: 0 };
+      if ("groups" in rules && incoming.email) {
+        const owner = existing.get(emailKey(incoming.email));
+        if (owner !== undefined && (!previous || previous.id !== owner?.id))
+          return {
+            status: "invalid",
+            issue: uiMessage("Email belongs to a card outside this rule."),
+          };
+      }
+      if ("groups" in rules && !keys.length) {
+        return {
+          status: "invalid",
+          issue: uiMessage("No complete match group. Check the mapped values."),
+        };
+      }
+      const employee = complete(previous);
       const earlier = previous && targets.get(previous.id);
       if (earlier) return { status: "duplicate", criterion: matched, sourceRow: earlier };
-      const keys = duplicateKeys(employee, rules);
-      for (const [criterion, value] of keys) {
-        const key = `${criterion}:${value}`;
+      // Uniqueness can veto a write but must never choose a different update target.
+      const unique = constraints(employee);
+      for (const { key, criterion } of unique) {
+        const owner = existing.get(key);
+        if (owner !== undefined && (!previous || owner?.id !== previous.id)) {
+          return {
+            status: "invalid",
+            issue: uiMessage(
+              criterion[0] === "email"
+                ? "Email belongs to a card outside this rule."
+                : "Name and email belong to a card outside this rule.",
+            ),
+          };
+        }
+      }
+      const finalKeys = previous ? keysFor(employee) : keys;
+      for (const { key } of finalKeys) {
         const found = existing.get(key);
-        if (found !== undefined && (!previous || found?.id !== previous.id))
-          return previous ? ambiguous : { status: "duplicate", criterion, sourceRow: 0 };
+        if (found !== undefined && found?.id !== previous?.id) return ambiguous;
+      }
+      const reserved = [...finalKeys, ...unique];
+      for (const { key, criterion } of reserved) {
         const sourceRow = seen.get(key);
         if (sourceRow) return { status: "duplicate", criterion, sourceRow };
       }
@@ -111,9 +122,9 @@ export function reviewEmployees(
       if (previous && !changes.length)
         return { status: "invalid", issue: uiMessage("No changes to apply.") };
       if (previous) targets.set(previous.id, i + 1);
-      for (const [criterion, value] of keys) seen.set(`${criterion}:${value}`, i + 1);
+      for (const { key } of reserved) seen.set(key, i + 1);
       return previous
-        ? { status: "update", employee, previous, changes }
+        ? { status: "update", employee, previous, changes, criterion: matched }
         : { status: "create", employee };
     } catch (error) {
       return {

@@ -82,7 +82,9 @@ test("@regression @employees reviews JSON employee import, saves only selected r
       ]),
     );
   await button("Preview").click();
-  await dialog.getByRole("combobox", { name: "Map mail" }).selectOption("email");
+  await dialog
+    .getByRole("combobox", { name: "JSON key for Email" })
+    .selectOption({ label: "mail" });
   await expect(row(1)).toContainText("Will create");
   await expect(row(2)).toContainText("Matches row 1");
   await expect(row(4)).toContainText("Invalid email");
@@ -149,6 +151,131 @@ test("@regression @employees reviews JSON employee import, saves only selected r
       actorAccountId: after.account.id,
     });
   }
+});
+
+test("@regression @employees builds JSON employee import rules from mapped custom fields", async ({
+  page,
+}) => {
+  await openBlankState(page);
+  await replaceWithSyntheticState(page);
+  await page.getByRole("tab", { name: "Employees", exact: true }).click();
+  await page.locator('[data-demo-id="employee-import-button"]').click();
+  const dialog = page.locator('[data-demo-id="employee-import-dialog"]');
+  const select = (name: string) => dialog.getByRole("combobox", { name, exact: true });
+  const row = (n: number) => dialog.locator(`[data-row="${n}"]`);
+  await dialog.getByLabel("Paste JSON").fill(
+    JSON.stringify([
+      {
+        firstName: "Ava",
+        lastName: "Stone",
+        phone: "+1-202-555-0101",
+        division: "Product",
+        employment_level: "Middle",
+      },
+      {
+        firstName: "Emery",
+        email: "riley.chen@example.test",
+        phone: "+1-202-555-0111",
+        division: "Design",
+      },
+      { firstName: "Harper", lastName: "Pine", username: "harper", division: "Product" },
+      { firstName: "Hayden", username: "HARPER", division: "Design" },
+    ]),
+  );
+  await dialog.getByRole("button", { name: "Preview", exact: true }).click();
+  const list = dialog.locator('[data-demo-id="import-fields"]');
+  await expect(list.getByRole("combobox")).toHaveCount(10);
+  await dialog.getByRole("button", { name: /Custom fields/ }).click();
+  await expect(list.getByRole("combobox")).toHaveCount(2);
+  await expect(list).toContainText("Directory key");
+  await expect(list).toContainText("Calculated automatically");
+  await expect(select("JSON key for Employment level").locator("option:checked")).toHaveText(
+    "employment_level",
+  );
+  await select("JSON key for Department").selectOption({ label: "division" });
+  await expect(
+    select("JSON key for Employment level").locator("option", { hasText: "division" }),
+  ).toBeDisabled();
+  await dialog.getByRole("button", { name: "Custom rule", exact: true }).click();
+  await expect(select("Group 1, field 1")).toHaveValue("email");
+  await select("Add OR group").selectOption({ label: "Phone" });
+  await dialog.getByRole("button", { name: "Remove Phone" }).click();
+  await expect(select("Group 2, field 1")).toHaveCount(0);
+  await select("Match preset").selectOption("phone");
+  await expect(row(1)).toContainText("Already in directory");
+  await expect(row(2)).toContainText("Email belongs to a card outside this rule.");
+  await expect(row(3)).toContainText("No complete match group");
+  await select("Add AND field to group 1").selectOption({ label: "Department" });
+  await select("Add OR group").selectOption({ label: "Username" });
+  await expect(select("Match preset")).toHaveValue("custom");
+  await dialog.getByRole("checkbox", { name: "Update existing employees" }).check();
+  await expect(row(1)).toContainText("Matched by Phone AND Department");
+  await expect(row(1)).toContainText("Senior");
+  await expect(row(1)).toContainText("Middle");
+  await expect(row(2).getByRole("checkbox")).toBeDisabled();
+  await expect(row(3)).toContainText("Will create");
+  await expect(row(4)).toContainText("Matches row 3");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await dialog.locator('[data-demo-id="import-match-groups"]').scrollIntoViewIfNeeded();
+  expect(
+    await dialog.evaluate((el) =>
+      Array.from(el.querySelectorAll("section")).every(
+        (section) => section.scrollWidth <= section.clientWidth + 1,
+      ),
+    ),
+  ).toBe(true);
+  await dialog.getByRole("button", { name: "Import selected (2)" }).click();
+  await expect(dialog).toContainText("Created 1 · Updated 1");
+  const after = (await (await page.request.get("/api/session")).json()) as SessionBootstrap;
+  const people = after.projection.employees;
+  expect(people.find((person) => person.email === "avery.stone@example.test")?.firstName).toBe(
+    "Ava",
+  );
+  expect(people.find((person) => person.email === "riley.chen@example.test")?.firstName).toBe(
+    "Riley",
+  );
+  expect(people.find((person) => person.username === "harper")?.customFieldValues).toMatchObject({
+    "80000000-0000-4000-8000-000000000001": "Product",
+  });
+});
+
+test("@regression @employees reviews localized JSON employee import", async ({ page }) => {
+  await openBlankState(page);
+  await replaceWithSyntheticState(page);
+  await selectDialogRadio(page, "language-toggle", "language-dialog", "ru");
+  await page.locator('[data-demo-id="tab-employees"]').click();
+  await page.locator('[data-demo-id="employee-import-button"]').click();
+  const dialog = page.locator('[data-demo-id="employee-import-dialog"]');
+  await dialog.locator("textarea").fill(
+    JSON.stringify([
+      {
+        firstName: "Ava",
+        lastName: "Stone",
+        phone: "+1-202-555-0101",
+        department: "Product",
+        employmentLevel: "Middle",
+      },
+      {
+        firstName: "Sam",
+        lastName: "Pine",
+        username: "sam",
+        department: "Operations",
+        employmentLevel: "Senior",
+      },
+      { firstName: "Lee", username: "sam", department: "Product" },
+    ]),
+  );
+  const t = ruMessages.Ui;
+  await dialog.getByRole("button", { name: t.Preview, exact: true }).click();
+  await dialog.getByRole("button", { name: new RegExp(t["Custom fields"]) }).click();
+  await dialog.getByLabel(t["Match preset"]).selectOption("phone");
+  await dialog
+    .getByLabel(t["Add AND field to group {group}"].replace("{group}", "1"))
+    .selectOption({ label: "Department" });
+  await dialog.getByLabel(t["Add OR group"]).selectOption("username");
+  await dialog.getByRole("checkbox", { name: t["Update existing employees"] }).check();
+  await expect(dialog.locator('[data-row="1"]')).toContainText(t["Will update"]);
+  await expect(dialog.locator('[data-row="3"]')).toContainText(t.Skipped);
 });
 
 test("@regression @employees @units persists global Tag order and Unit grouping with scrollable presets", async ({

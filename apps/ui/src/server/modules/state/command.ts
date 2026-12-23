@@ -7,7 +7,7 @@ import type {
   UnitMove,
 } from "@org-tools/types";
 import { isEmployeeId } from "@/lib/employee-id";
-import { importKeyLimit, importRowLimit } from "@/lib/modules/employees";
+import { importKeyLimit, importRowLimit, isMatchGroups } from "@/lib/modules/employees";
 import { editCollections, isRecord } from "@/lib/modules/state";
 import { isUuid } from "@/lib/uuid";
 import { exactRecord } from "@/server/request-security";
@@ -84,6 +84,26 @@ function decodeView(input: unknown): IncomingViewChange {
   return { ...target, kind, index, row: { ...row, id: row.id } };
 }
 
+function importRules(value: unknown): EmployeeImportCommand["rules"] {
+  if (isRecord(value) && Object.hasOwn(value, "groups")) {
+    const { groups, updateExisting } = exactRecord(value, ["groups", "updateExisting"]);
+    if (!isMatchGroups(groups) || typeof updateExisting !== "boolean") throw new SyntaxError();
+    return { groups, updateExisting };
+  }
+  const { phone, username, updateExisting } = exactRecord(value, [
+    "phone",
+    "username",
+    "updateExisting",
+  ]);
+  if (
+    typeof phone !== "boolean" ||
+    typeof username !== "boolean" ||
+    typeof updateExisting !== "boolean"
+  )
+    throw new SyntaxError();
+  return { phone, username, updateExisting };
+}
+
 // Only the envelope is decoded here. The graph parser still receives unknown input.
 export function parseCommand(
   value: unknown,
@@ -100,15 +120,7 @@ export function parseCommand(
       value,
       ["type", "rows", "rules", "expectedOrganizationRevision", "expectedSecurityRevision"],
     );
-    const { phone, username, updateExisting } = exactRecord(rules, [
-      "phone",
-      "username",
-      "updateExisting",
-    ]);
     if (
-      typeof updateExisting !== "boolean" ||
-      typeof phone !== "boolean" ||
-      typeof username !== "boolean" ||
       !Array.isArray(rows) ||
       !rows.length ||
       rows.length > importRowLimit ||
@@ -119,7 +131,7 @@ export function parseCommand(
     return {
       type,
       rows,
-      rules: { phone, username, updateExisting },
+      rules: importRules(rules),
       expectedOrganizationRevision: revision(expectedOrganizationRevision),
       expectedSecurityRevision: revision(expectedSecurityRevision),
     };

@@ -279,12 +279,14 @@ distinct top-level keys across the array.
 ]
 ```
 
-1. Check the suggested matches. For this example, map `mail` to **Email**. Each destination
-   can be used once. Leave unrelated keys on **Skip**. New cards need a name, username or
-   email and all required custom fields.
-2. Check for duplicates. The first eligible row takes precedence. The app always compares
-   nonempty email addresses and the combination of first name, last name and email.
-   Enable **Phone** to compare digits or **Username** for case-insensitive matches.
+1. Under **Match fields**, choose the JSON key beside each Employee field. For this example,
+   select `mail` beside **Email**. Check the sample values and the count of mapped keys.
+   Use **Custom fields** to review your own fields. The app suggests known keys and unambiguous
+   custom field names. Each JSON key can be used once. Leave unwanted fields on **Skip**.
+   New cards need a name, username or email and all required custom fields marked with an asterisk.
+2. Under **Duplicate checks**, keep **Standard matching** to compare nonempty email addresses
+   or the combination of first name, last name and email. Choose another preset or **Custom rule**
+   to control which fields identify a card. The first eligible row in the file takes precedence.
 3. Existing cards are skipped by default. Enable **Update existing employees** to see old
    and new values side by side. A row must match one card unambiguously. Missing and empty
    values preserve existing data. A supplied list replaces the whole field, including Tags.
@@ -293,6 +295,19 @@ distinct top-level keys across the array.
 4. Check the totals and select individual rows. **Select all** and **Deselect all** apply
    across all pages. **Import selected** saves the entire selection together. If the
    directory changes, review the refreshed preview before confirming again.
+
+For example, choose **Email**, then use **+ OR** to start a group with **Last name**.
+Use **+ AND** in that group to add **Phone**. A matching email is sufficient. Otherwise
+the same card must match both last name and phone. Different groups pointing to different
+cards block the row. An email or identity already in use outside your rule also blocks the
+row, even when updates are enabled. The preview explains each decision.
+
+Combine up to eight alternatives of eight fields each. A group with any missing or empty
+value cannot match. At least one group must be complete. Zero and false count as values.
+Text comparisons ignore case, leading and trailing whitespace and repeated spaces. Phone
+numbers compare digits. Lists compare their complete contents regardless of order.
+You can match on built-in and writable custom fields, including composites. Photos and
+computed fields cannot identify a match. Closing the dialog discards the rule.
 
 Use strings for phone numbers and text, JSON numbers and booleans for typed fields, and
 `YYYY-MM-DD` or `DD.MM.YYYY` for birthdays and custom dates. Use existing option labels or IDs,
