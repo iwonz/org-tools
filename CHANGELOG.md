@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.7.0](https://github.com/iwonz/org-tools/compare/v3.6.1...v3.7.0) (2026-12-23)
+
+
+### Features
+
+* **employees:** preview and import JSON employee records ([4117b0b](https://github.com/iwonz/org-tools/commit/4117b0bd9b0c262173d0e239329ad3d1db5c2338))
+
 ## [3.6.1](https://github.com/iwonz/org-tools/compare/v3.6.0...v3.6.1) (2026-12-21)
 
 
