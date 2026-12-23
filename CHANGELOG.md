@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.8.0](https://github.com/iwonz/org-tools/compare/v3.7.0...v3.8.0) (2026-12-23)
+
+
+### Features
+
+* **employees:** map employee fields and configure JSON import matching rules ([b275563](https://github.com/iwonz/org-tools/commit/b2755638d620ae1e5e52ed847dfcb23fad527339))
+
 ## [3.7.0](https://github.com/iwonz/org-tools/compare/v3.6.1...v3.7.0) (2026-12-23)
 
 
