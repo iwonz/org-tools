@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.14.0](https://github.com/iwonz/org-tools/compare/v3.13.0...v3.14.0) (2026-12-24)
+
+
+### Features
+
+* **integrations:** review lifecycle events and suspend access after final employment ([abb74ab](https://github.com/iwonz/org-tools/commit/abb74ab6c9bd9993848abe21b80e398ea47d1ed4))
+
 ## [3.13.0](https://github.com/iwonz/org-tools/compare/v3.12.0...v3.13.0) (2026-12-24)
 
 
