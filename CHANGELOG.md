@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.9.0](https://github.com/iwonz/org-tools/compare/v3.8.0...v3.9.0) (2026-12-24)
+
+
+### Features
+
+* **tooling:** simulate three 1C employee sources and check OData metadata ([49ecd84](https://github.com/iwonz/org-tools/commit/49ecd846fbb420e4f05440ab85cbcc887788ecd3))
+
 ## [3.8.0](https://github.com/iwonz/org-tools/compare/v3.7.0...v3.8.0) (2026-12-23)
 
 
