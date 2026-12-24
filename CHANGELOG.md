@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.13.0](https://github.com/iwonz/org-tools/compare/v3.12.0...v3.13.0) (2026-12-24)
+
+
+### Features
+
+* **integrations:** review employee matches and schedule one-way synchronization ([437cfd4](https://github.com/iwonz/org-tools/commit/437cfd421e32dccead8839867d37686018701ef7))
+
 ## [3.12.0](https://github.com/iwonz/org-tools/compare/v3.11.0...v3.12.0) (2026-12-24)
 
 
