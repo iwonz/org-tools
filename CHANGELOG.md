@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.15.0](https://github.com/iwonz/org-tools/compare/v3.14.0...v3.15.0) (2026-12-24)
+
+
+### Features
+
+* **integrations:** opt into canonical team and manager synchronization ([87fd800](https://github.com/iwonz/org-tools/commit/87fd80034c087bbaa0c678fa87f87519efa254b1))
+
 ## [3.14.0](https://github.com/iwonz/org-tools/compare/v3.13.0...v3.14.0) (2026-12-24)
 
 
