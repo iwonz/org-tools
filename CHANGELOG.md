@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.12.0](https://github.com/iwonz/org-tools/compare/v3.11.0...v3.12.0) (2026-12-24)
+
+
+### Features
+
+* **integrations:** normalize 1C employees and effective assignment history ([9b8a8ec](https://github.com/iwonz/org-tools/commit/9b8a8ecebef409f1c6a2fd2470b6a9ffc4f76456))
+
 ## [3.11.0](https://github.com/iwonz/org-tools/compare/v3.10.0...v3.11.0) (2026-12-24)
 
 
