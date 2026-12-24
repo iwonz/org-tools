@@ -32,8 +32,9 @@ change before continuing. Use `just spec <command>` to run the telemetry-free
 - One installation serves one organization. PostgreSQL is the only runtime store. Organization
   documents, security data, per-account UI, sessions, audit, and rate limits stay inside the
   configured deployment.
-- Do not add telemetry, analytics SDKs, remote logging, remote synchronization, remote assets, or
-  background third-party requests.
+- Do not add telemetry, analytics SDKs, remote logging, remote assets or third-party data transfers.
+  Only explicit server-side reads of approved HR sources may synchronize employee data into the
+  installation. Keep these reads permission-checked and scoped to the configured source.
 - The browser receives only an account's authorized projection. Hidden fields, Tags, Employees,
   Units, staffing slots, Views, counts, search values, labels, Download data, and PNG content must
   be absent from payloads as well as hidden in UI. Every mutation requires server authorization.

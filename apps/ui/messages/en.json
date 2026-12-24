@@ -977,6 +977,10 @@
     "Activity log": "Activity log",
     "Use a read-only service account. Scheduling stays paused until the first review.": "Use a read-only service account. Scheduling stays paused until the first review.",
     "Leave blank to keep the current password.": "Leave blank to keep the current password.",
-    "Remove this connection? Employee cards will be kept.": "Remove this connection? Employee cards will be kept."
+    "Remove this connection? Employee cards will be kept.": "Remove this connection? Employee cards will be kept.",
+    "Check connection": "Check connection",
+    "Connection failed. Check the address, credentials and OData permissions.": "Connection failed. Check the address, credentials and OData permissions.",
+    "Allow this URL in ORG_TOOLS_1C_ROOTS first.": "Allow this URL in ORG_TOOLS_1C_ROOTS first.",
+    "Connected · {count} collections": "Connected · {count} collections"
   }
 }

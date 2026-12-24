@@ -435,3 +435,8 @@ and PostgreSQL source profiles. Save and removal recheck the active administrato
 source revision within the transaction that writes the audit event. Each source retains
 up to 50 activity entries. The credential rotation job handles sealed service passwords.
 Profiles start paused and never initiate reads merely by opening Administration.
+
+The OData reader opens sealed credentials only for approved service roots. It reads
+metadata and projected collection pages with bounded time, bytes and counts. It checks
+counts at both ends and rebuilds page paths under the fixed service root. No remote
+request holds the organization lock. Session and profile checks guard diagnostic writes.

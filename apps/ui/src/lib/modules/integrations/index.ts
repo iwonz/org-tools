@@ -11,7 +11,7 @@ export type Source = {
   revision: string;
   settings: Settings;
   enabled: boolean;
-  history: Array<{ at: string; event: "saved" }>;
+  history: Array<{ at: string; event: "saved" | "checked" | "failed" | "blocked"; count?: number }>;
 };
 export const intervals = [0, 5, 15, 30, 60, 360, 1440];
 export const simulation = (url: string) =>

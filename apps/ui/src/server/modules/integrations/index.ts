@@ -5,9 +5,12 @@ import type { AuthenticatedSession } from "@/server/auth-service";
 import { assertActiveSession, withDatabaseTransaction } from "@/server/database";
 import { AuthorizationDeniedError } from "@/server/organization-authorization";
 import { appendAuditEvent, assertSuperAdmin } from "@/server/organization-repository";
+import { identifier } from "@/server/provider-settings";
+import { exactRecord } from "@/server/request-security";
 import { loadRuntimeConfig } from "@/server/runtime-config";
 import { hrPurpose, seal } from "../../../../scripts/credential-seal.mjs";
 import { parseChange } from "./decode";
+import { allowedRoot, clientFor, type PrivateSource } from "./odata";
 
 async function authorize(client: PoolClient, session: AuthenticatedSession) {
   if (session.role.systemKey !== "superAdmin") throw new AuthorizationDeniedError();
@@ -60,7 +63,59 @@ async function changeSource(client: PoolClient, session: AuthenticatedSession, v
   });
 }
 
-export function sources(session: AuthenticatedSession, command?: unknown) {
+async function readSource(session: AuthenticatedSession, id: string, revision: string) {
+  return withDatabaseTransaction(async (client) => {
+    await authorize(client, session);
+    const found = (
+      await client.query<PrivateSource>("SELECT * FROM hr_sources WHERE id=$1 AND revision=$2", [
+        id,
+        revision,
+      ])
+    ).rows[0];
+    if (!found) throw new SyntaxError();
+    return found;
+  });
+}
+
+async function probe(session: AuthenticatedSession, value: unknown) {
+  const v = exactRecord(value, ["type", "id", "revision"]);
+  const source = await readSource(session, identifier(v.id), identifier(v.revision));
+  let entry: Source["history"][number] = { at: new Date().toISOString(), event: "blocked" };
+  if (allowedRoot(source.settings.url)) {
+    try {
+      const metadata = await clientFor(source).metadata();
+      entry = { ...entry, event: "checked", count: metadata.size };
+    } catch {
+      entry = { ...entry, event: "failed" };
+    }
+  }
+  return withDatabaseTransaction(async (client) => {
+    await authorize(client, session);
+    const result = await client.query(
+      "UPDATE hr_sources SET history=$3,revision=$4 WHERE id=$1 AND revision=$2",
+      [
+        source.id,
+        source.revision,
+        JSON.stringify([entry, ...source.history].slice(0, 50)),
+        randomUUID(),
+      ],
+    );
+    if (!result.rowCount) throw new SyntaxError();
+    await appendAuditEvent(client, {
+      action: "integration.check",
+      actorAccountId: session.account.id,
+      correlationId: randomUUID(),
+      targetIds: [source.id],
+      result: entry.event === "checked" ? "succeeded" : "failed",
+    });
+  });
+}
+
+export async function sources(session: AuthenticatedSession, command?: unknown) {
+  if (command && typeof command === "object" && "type" in command && command.type === "check") {
+    await probe(session, command);
+    command = undefined;
+  }
   return withDatabaseTransaction(async (client) => {
     await authorize(client, session);
     if (command !== undefined) await changeSource(client, session, command);

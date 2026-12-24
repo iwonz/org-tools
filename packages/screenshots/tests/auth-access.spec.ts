@@ -1262,6 +1262,8 @@ test("@regression @access manages private employee integrations", async ({ page 
   const { id, revision } = body.find(
     (row: { settings: { name: string } }) => row.settings.name === "Studio",
   );
+  await panel.getByRole("button", { name: "Check connection" }).click();
+  await expect(panel.getByRole("status")).toContainText("ORG_TOOLS_1C_ROOTS");
   await panel.getByRole("button", { name: "Edit", exact: true }).click();
   await panel.getByLabel("Sync interval").selectOption("60");
   await panel.getByRole("button", { name: "Save source" }).click();

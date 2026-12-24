@@ -12,8 +12,8 @@ context: |
     permission-filtered outputs. Public schemas are current-only: changes replace obsolete contracts
     and remove their readers, migrations, fixtures, docs, and tests.
   Privacy: organization data stays inside the configured self-hosted runtime and external local
-    PostgreSQL and Backup paths. There is no telemetry, remote logging, remote synchronization,
-    remote avatar fetching, or third-party application data service.
+    PostgreSQL and Backup paths. There is no telemetry, remote logging, unapproved synchronization,
+    or remote avatar fetching. Approved HR sources allow scoped read-only requests.
   Scale: preserve the interaction target of 20,000 Employees and 4,000 Units through normalized
     state, shared derived indexes, bounded previews, spatial culling, and virtualization.
   Language: the runtime UI supports English, Russian, Spanish, French, Arabic, and Simplified Chinese

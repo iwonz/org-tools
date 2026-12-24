@@ -68,6 +68,18 @@ export function Integrations({ token }: { token: string | null }) {
     void reload(undefined, controller.signal);
     return () => controller.abort();
   }, [reload]);
+  const describe = (item: Source["history"][number]) => {
+    switch (item.event) {
+      case "saved":
+        return t("Save source");
+      case "checked":
+        return t("Connected · {count} collections", { count: item.count ?? 0 });
+      case "blocked":
+        return t("Allow this URL in ORG_TOOLS_1C_ROOTS first.");
+      case "failed":
+        return t("Connection failed. Check the address, credentials and OData permissions.");
+    }
+  };
   const interval = (minutes: number) =>
     minutes ? t("Every {count} min", { count: minutes }) : t("Manual only");
   const change = (patch: Partial<Settings>) => {
@@ -253,6 +265,16 @@ export function Integrations({ token }: { token: string | null }) {
                   {source.enabled ? t("Active") : t("Paused")}
                 </span>
                 <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={pending}
+                  onClick={() =>
+                    void reload({ type: "check", id: source.id, revision: source.revision })
+                  }
+                >
+                  {t("Check connection")}
+                </Button>
+                <Button
                   variant="outline"
                   size="sm"
                   disabled={pending}
@@ -292,13 +314,18 @@ export function Integrations({ token }: { token: string | null }) {
                   </Button>
                 </div>
               )}
+              {source.history[0] && source.history[0].event !== "saved" && (
+                <p role="status" className="text-sm">
+                  {describe(source.history[0])}
+                </p>
+              )}
               <details className="border-t pt-3 text-sm">
                 <summary className="cursor-pointer text-muted-foreground">
                   {t("Activity log")}
                 </summary>
                 {source.history.map((item) => (
                   <div className="flex justify-between gap-3 py-1" key={item.at}>
-                    <span>{t("Save source")}</span>
+                    <span>{describe(item)}</span>
                     <time dateTime={item.at}>{new Date(item.at).toLocaleString(locale)}</time>
                   </div>
                 ))}

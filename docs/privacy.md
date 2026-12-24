@@ -4,7 +4,7 @@
 
 Org Tools is self-hosted. Application requests use the configured same-origin server.
 PostgreSQL and the backup directory are deployment-owned. The runtime has no telemetry, analytics
-SDK, remote logging, remote sync, remote fonts, or remote image fetches. Reverse proxies must keep
+SDK, remote logging, remote fonts, or remote image fetches. Reverse proxies must keep
 PostgreSQL private and expose only the application over HTTPS.
 
 The browser does not persist organization snapshots in cookies, local storage, IndexedDB, Cache
@@ -123,6 +123,13 @@ Unit tests check literal email domains in test sources and screenshot fixtures. 
 the file without printing contact values. Contributors also review rendered examples, media
 metadata, and Git attribution. These conventions apply to published examples. Deployments can
 use their own contact domains.
+
+## Read-only employee sources
+
+A Super Administrator can check a saved source explicitly. Only the server contacts
+that approved OData service. It sends the dedicated service credential and protocol
+queries. It never forwards local sessions, user passwords or organization data.
+Neither redirects nor links returned by the service select request destinations.
 
 ## Employee source credentials
 

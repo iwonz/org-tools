@@ -977,6 +977,10 @@
     "Activity log": "سجل النشاط",
     "Use a read-only service account. Scheduling stays paused until the first review.": "استخدم حساب خدمة للقراءة فقط. تبقى الجدولة متوقفة حتى المراجعة الأولى.",
     "Leave blank to keep the current password.": "اتركه فارغًا للاحتفاظ بكلمة المرور.",
-    "Remove this connection? Employee cards will be kept.": "هل تريد إزالة الاتصال؟ سيتم الاحتفاظ ببطاقات الموظفين."
+    "Remove this connection? Employee cards will be kept.": "هل تريد إزالة الاتصال؟ سيتم الاحتفاظ ببطاقات الموظفين.",
+    "Check connection": "اختبار الاتصال",
+    "Connection failed. Check the address, credentials and OData permissions.": "تعذّر الاتصال. تحقق من العنوان وبيانات الدخول وصلاحيات OData.",
+    "Allow this URL in ORG_TOOLS_1C_ROOTS first.": "اسمح بهذا العنوان في ORG_TOOLS_1C_ROOTS أولاً.",
+    "Connected · {count} collections": "متصل · {count} مجموعات"
   }
 }

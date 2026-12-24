@@ -1,5 +1,6 @@
 import { once } from "node:events";
 import { afterAll, beforeAll, expect, it } from "vitest";
+import { Reader } from "@/server/modules/integrations/odata";
 import { apply, directory, metadata, profiles } from "./model.mjs";
 import { probe } from "./probe.mjs";
 import { simulator } from "./server.mjs";
@@ -90,3 +91,23 @@ it("reads metadata only and reports counts without names or secrets", async () =
   await expect(probe({ ...input, url: "http://example.test" })).rejects.toThrow();
   await expect(probe(input, async () => new Response("<html>"))).rejects.toThrow();
 });
+it.each(Object.entries(profiles))(
+  "reads complete %s contracts through the product OData client",
+  async (p, register) => {
+    const path = `${base}/${p}`;
+    const update = (data) =>
+      fetch(path, {
+        method: "POST",
+        headers: { origin: base },
+        redirect: "manual",
+        body: new URLSearchParams(data),
+      });
+    await update({ action: "reset", size: "1001" });
+    const reader = new Reader(`${path}/odata/standard.odata`);
+    expect((await reader.metadata()).get(register)?.has("Employee_Key")).toBe(true);
+    expect(await reader.rows("Catalog_Employees", ["Code"])).toHaveLength(1001);
+    await update({ fault: "partial" });
+    await expect(reader.rows("Catalog_Employees", ["Code"])).rejects.toThrow();
+    await update({ action: "reset", size: "12" });
+  },
+);

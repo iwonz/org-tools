@@ -977,6 +977,10 @@
     "Activity log": "Журнал действий",
     "Use a read-only service account. Scheduling stays paused until the first review.": "Используйте служебную учётную запись только для чтения. Расписание заработает после первой сверки.",
     "Leave blank to keep the current password.": "Оставьте пустым, чтобы сохранить текущий пароль.",
-    "Remove this connection? Employee cards will be kept.": "Удалить подключение? Карточки сотрудников сохранятся."
+    "Remove this connection? Employee cards will be kept.": "Удалить подключение? Карточки сотрудников сохранятся.",
+    "Check connection": "Проверить подключение",
+    "Connection failed. Check the address, credentials and OData permissions.": "Не удалось подключиться. Проверьте адрес, учётные данные и разрешения OData.",
+    "Allow this URL in ORG_TOOLS_1C_ROOTS first.": "Сначала разрешите этот адрес в ORG_TOOLS_1C_ROOTS.",
+    "Connected · {count} collections": "Подключено · Коллекций {count}"
   }
 }

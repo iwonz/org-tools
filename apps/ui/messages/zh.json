@@ -977,6 +977,10 @@
     "Activity log": "活动日志",
     "Use a read-only service account. Scheduling stays paused until the first review.": "请使用只读服务账号。首次核对前暂停定时同步。",
     "Leave blank to keep the current password.": "留空以保留当前密码。",
-    "Remove this connection? Employee cards will be kept.": "移除此连接？员工卡片将保留。"
+    "Remove this connection? Employee cards will be kept.": "移除此连接？员工卡片将保留。",
+    "Check connection": "检查连接",
+    "Connection failed. Check the address, credentials and OData permissions.": "连接失败。请检查地址、凭据和 OData 权限。",
+    "Allow this URL in ORG_TOOLS_1C_ROOTS first.": "请先在 ORG_TOOLS_1C_ROOTS 中允许此地址。",
+    "Connected · {count} collections": "已连接 · {count} 个集合"
   }
 }

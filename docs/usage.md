@@ -384,3 +384,15 @@ Choose manual operation or a polling interval. Saving pauses the connection.
 The service URL and user are fixed for a connection. To change either, create a new
 connection. Keep the password blank on edit to retain it. Deleting a connection
 leaves employee cards intact. After Restore configure sources again.
+
+### Check an OData connection
+
+The deployment operator sets `ORG_TOOLS_1C_ROOTS` to a comma-separated list of
+approved HTTPS service URLs including `/odata/standard.odata`. The default list
+is empty. Reload the application configuration after editing. Choose **Check connection**
+on a saved card. The activity log distinguishes a disallowed endpoint from an unreadable
+publication. Collection counts only establish metadata availability.
+
+In development run `just dev-1c` beside `just dev` and use
+`http://org-tools-onec:8181/zup/odata/standard.odata` without credentials.
+Use `erp` or `accounting` for the other profiles. Production rejects these HTTP roots.

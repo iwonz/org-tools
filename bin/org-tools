@@ -32,6 +32,7 @@ ORG_TOOLS_PORT=3000
 ORG_TOOLS_PUBLIC_ORIGIN=http://localhost:3000
 ORG_TOOLS_SETUP_TOKEN=$(random_secret)
 ORG_TOOLS_SESSION_DAYS=31
+ORG_TOOLS_1C_ROOTS=
 ORG_TOOLS_SEALING_KEY=$(random_secret)
 ORG_TOOLS_PREVIOUS_SEALING_KEY=
 POSTGRES_DB=org_tools
@@ -73,6 +74,7 @@ load_and_validate_environment() {
       ORG_TOOLS_PORT) ORG_TOOLS_PORT=$value ;;
       ORG_TOOLS_PUBLIC_ORIGIN) ORG_TOOLS_PUBLIC_ORIGIN=$value ;;
       ORG_TOOLS_SETUP_TOKEN) ORG_TOOLS_SETUP_TOKEN=$value ;;
+      ORG_TOOLS_1C_ROOTS) : ;;
       ORG_TOOLS_SESSION_DAYS) ORG_TOOLS_SESSION_DAYS=$value ;;
       ORG_TOOLS_SEALING_KEY) ORG_TOOLS_SEALING_KEY=$value ;;
       ORG_TOOLS_PREVIOUS_SEALING_KEY) ORG_TOOLS_PREVIOUS_SEALING_KEY=$value ;;
@@ -208,6 +210,7 @@ create_validation_environment() {
     -v port="$validation_port" \
     'BEGIN { FS = OFS = "=" }
      $1 == "ORG_TOOLS_PORT" { $2 = port }
+     $1 == "ORG_TOOLS_1C_ROOTS" { next }
      $1 == "ORG_TOOLS_SESSION_DAYS" { $2 = 31 }
      $1 == "ORG_TOOLS_PREVIOUS_SEALING_KEY" { $2 = "" }
      $1 == "ORG_TOOLS_IMAGE" { $2 = image }

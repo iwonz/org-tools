@@ -977,6 +977,10 @@
     "Activity log": "Registro de actividad",
     "Use a read-only service account. Scheduling stays paused until the first review.": "Usa una cuenta de solo lectura. La programación espera a la primera revisión.",
     "Leave blank to keep the current password.": "Déjalo en blanco para mantener la contraseña.",
-    "Remove this connection? Employee cards will be kept.": "¿Eliminar la conexión? Se conservarán las fichas."
+    "Remove this connection? Employee cards will be kept.": "¿Eliminar la conexión? Se conservarán las fichas.",
+    "Check connection": "Comprobar conexión",
+    "Connection failed. Check the address, credentials and OData permissions.": "Error de conexión. Comprueba la dirección, las credenciales y los permisos de OData.",
+    "Allow this URL in ORG_TOOLS_1C_ROOTS first.": "Autoriza primero esta URL en ORG_TOOLS_1C_ROOTS.",
+    "Connected · {count} collections": "Conectado · {count} colecciones"
   }
 }
