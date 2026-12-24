@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.10.0](https://github.com/iwonz/org-tools/compare/v3.9.0...v3.10.0) (2026-12-24)
+
+
+### Features
+
+* **admin:** manage isolated employee source profiles and schedules ([ee020f6](https://github.com/iwonz/org-tools/commit/ee020f6948cc9a6963ab35bba58442c02830e6fe))
+
 ## [3.9.0](https://github.com/iwonz/org-tools/compare/v3.8.0...v3.9.0) (2026-12-24)
 
 
