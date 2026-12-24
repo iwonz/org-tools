@@ -9,6 +9,7 @@ import { identifier } from "@/server/provider-settings";
 import { exactRecord } from "@/server/request-security";
 import { loadRuntimeConfig } from "@/server/runtime-config";
 import { hrPurpose, seal } from "../../../../scripts/credential-seal.mjs";
+import { layout } from "./adapter";
 import { parseChange } from "./decode";
 import { allowedRoot, clientFor, type PrivateSource } from "./odata";
 
@@ -84,7 +85,12 @@ async function probe(session: AuthenticatedSession, value: unknown) {
   if (allowedRoot(source.settings.url)) {
     try {
       const metadata = await clientFor(source).metadata();
-      entry = { ...entry, event: "checked", count: metadata.size };
+      entry = {
+        ...entry,
+        event: "checked",
+        count: metadata.size,
+        capability: layout(metadata, source.settings.profile).capability,
+      };
     } catch {
       entry = { ...entry, event: "failed" };
     }

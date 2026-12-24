@@ -440,3 +440,10 @@ The OData reader opens sealed credentials only for approved service roots. It re
 metadata and projected collection pages with bounded time, bytes and counts. It checks
 counts at both ends and rebuilds page paths under the fixed service root. No remote
 request holds the organization lock. Session and profile checks guard diagnostic writes.
+
+The server adapter matches a finite wire dictionary against metadata. It projects
+identity, scalar directory fields and effective assignment facts. Employment references
+are separate from person references. Multiple active jobs suppress ambiguous job fields.
+A dismissal is effective after the final working day, using UTC calendar boundaries.
+Unknown events, duplicate timestamps per job, missing employees and incomplete
+history abort the snapshot. Optional structure and history capabilities remain distinct.

@@ -981,6 +981,9 @@
     "Check connection": "检查连接",
     "Connection failed. Check the address, credentials and OData permissions.": "连接失败。请检查地址、凭据和 OData 权限。",
     "Allow this URL in ORG_TOOLS_1C_ROOTS first.": "请先在 ORG_TOOLS_1C_ROOTS 中允许此地址。",
-    "Connected · {count} collections": "已连接 · {count} 个集合"
+    "Connected · {count} collections": "已连接 · {count} 个集合",
+    "Directory only": "仅通讯录",
+    "Employment history available": "可读取任职历史",
+    "Unsupported employee schema": "不支持此员工结构"
   }
 }

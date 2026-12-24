@@ -981,6 +981,9 @@
     "Check connection": "Vérifier la connexion",
     "Connection failed. Check the address, credentials and OData permissions.": "Connexion impossible. Vérifiez l’adresse, les identifiants et les droits OData.",
     "Allow this URL in ORG_TOOLS_1C_ROOTS first.": "Autorisez cette URL dans ORG_TOOLS_1C_ROOTS.",
-    "Connected · {count} collections": "Connexion établie · {count} collections"
+    "Connected · {count} collections": "Connexion établie · {count} collections",
+    "Directory only": "Annuaire uniquement",
+    "Employment history available": "Historique professionnel disponible",
+    "Unsupported employee schema": "Schéma du personnel non pris en charge"
   }
 }

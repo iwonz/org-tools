@@ -897,3 +897,10 @@ The development toolbox SHALL simulate ZUP, ERP and Accounting directory reads a
 #### Scenario: Inspect a live schema
 - **WHEN** an operator explicitly requests a metadata check
 - **THEN** the probe reports only structural diagnostics and never persists response data or credentials
+
+### Requirement: Third-party wire identifiers
+The public scanner SHALL allow an isolated dictionary of 1C protocol identifiers. Product copy SHALL remain in message catalogs.
+
+#### Scenario: Check wire names
+- **WHEN** a dictionary entry is prose or contains an invalid identifier
+- **THEN** validation fails

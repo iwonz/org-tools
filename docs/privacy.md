@@ -137,3 +137,7 @@ Super Administrators alone can manage source settings. A separate sealing contex
 binds each password to its installation, connection ID, user and service root.
 Passwords never enter responses, history or backups. Source settings and run history
 are installation-specific and cleared by Restore. Recreate connections explicitly.
+
+Employee projections request only the documented directory and assignment fields.
+Payroll amounts, government identifiers and arbitrary extensions are outside the
+projection. Checking a connection reads metadata only.

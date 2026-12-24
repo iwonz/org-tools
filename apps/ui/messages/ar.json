@@ -981,6 +981,9 @@
     "Check connection": "اختبار الاتصال",
     "Connection failed. Check the address, credentials and OData permissions.": "تعذّر الاتصال. تحقق من العنوان وبيانات الدخول وصلاحيات OData.",
     "Allow this URL in ORG_TOOLS_1C_ROOTS first.": "اسمح بهذا العنوان في ORG_TOOLS_1C_ROOTS أولاً.",
-    "Connected · {count} collections": "متصل · {count} مجموعات"
+    "Connected · {count} collections": "متصل · {count} مجموعات",
+    "Directory only": "الدليل فقط",
+    "Employment history available": "سجل العمل متاح",
+    "Unsupported employee schema": "بنية الموظفين غير مدعومة"
   }
 }

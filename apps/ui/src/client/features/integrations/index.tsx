@@ -73,7 +73,19 @@ export function Integrations({ token }: { token: string | null }) {
       case "saved":
         return t("Save source");
       case "checked":
-        return t("Connected · {count} collections", { count: item.count ?? 0 });
+        return [
+          t("Connected · {count} collections", { count: item.count ?? 0 }),
+          item.capability &&
+            t(
+              item.capability === "directory"
+                ? "Directory only"
+                : item.capability === "history"
+                  ? "Employment history available"
+                  : "Unsupported employee schema",
+            ),
+        ]
+          .filter(Boolean)
+          .join(" · ");
       case "blocked":
         return t("Allow this URL in ORG_TOOLS_1C_ROOTS first.");
       case "failed":

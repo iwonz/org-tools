@@ -396,3 +396,17 @@ publication. Collection counts only establish metadata availability.
 In development run `just dev-1c` beside `just dev` and use
 `http://org-tools-onec:8181/zup/odata/standard.odata` without credentials.
 Use `erp` or `accounting` for the other profiles. Production rejects these HTTP roots.
+
+### Interpret connection results
+
+The experimental Payroll and HR, ERP and Accounting profiles support standard OData
+publications with employee and individual catalogs joined by stable references.
+Automatic detection uses a unique compatible register. Choose a specific profile to
+narrow the search. **Directory only** means no reliable employment transitions.
+**Employment history available** requires an employee reference, event type and period.
+An unsupported publication needs additional objects or an adapter for that edition.
+
+Actual editions, access rights and customizations vary. Before enabling any writes
+compare a preview with known records in a test base. The simulator covers all three
+contracts. It does not certify a live configuration. Composite display names are never
+split automatically. Contact details in separate tables require a compatible projection.

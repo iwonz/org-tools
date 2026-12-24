@@ -90,6 +90,7 @@ const binaryExtensions = new Set([
 ]);
 
 const joined = (...parts) => parts.join("");
+const identifiers = "apps/ui/src/server/modules/integrations/identifiers.json";
 const contentRules = [
   {
     name: "absolute user home path",
@@ -102,7 +103,7 @@ const contentRules = [
       /(?:ORG_TOOLS_SETUP_TOKEN|ORG_TOOLS_(?:PREVIOUS_)?SEALING_KEY|ORG_TOOLS_DB_PASSWORD|POSTGRES_PASSWORD)=[A-Fa-f0-9_-]{32,}/u,
   },
   {
-    allowedPaths: new Set(["apps/ui/messages/ru.json"]),
+    allowedPaths: new Set(["apps/ui/messages/ru.json", identifiers]),
     name: "Cyrillic text",
     pattern: /[\u0400-\u052f]/u,
     skipProductionScripts: true,
@@ -427,6 +428,14 @@ async function main() {
     if (binaryExtensions.has(extension) || path === scannerPath) continue;
 
     const content = removeOpaqueIntegrityValues(path, await readFile(absolutePath, "utf8"));
+    if (
+      path === identifiers &&
+      !Object.entries(JSON.parse(content)).every(
+        ([key, value]) =>
+          /^[A-Za-z_]+$/u.test(key) && typeof value === "string" && /^[\p{L}_]{1,96}$/u.test(value),
+      )
+    )
+      violations.push({ path, rule: "expected 1C identifiers" });
     for (const {
       allowedPathPrefixes = [],
       allowedPaths = new Set(),

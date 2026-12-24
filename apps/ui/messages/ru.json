@@ -981,6 +981,9 @@
     "Check connection": "Проверить подключение",
     "Connection failed. Check the address, credentials and OData permissions.": "Не удалось подключиться. Проверьте адрес, учётные данные и разрешения OData.",
     "Allow this URL in ORG_TOOLS_1C_ROOTS first.": "Сначала разрешите этот адрес в ORG_TOOLS_1C_ROOTS.",
-    "Connected · {count} collections": "Подключено · Коллекций {count}"
+    "Connected · {count} collections": "Подключено · Коллекций {count}",
+    "Directory only": "Только справочник",
+    "Employment history available": "Есть кадровая история",
+    "Unsupported employee schema": "Схема сотрудников не поддерживается"
   }
 }

@@ -1,7 +1,8 @@
 import { once } from "node:events";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { Reader } from "@/server/modules/integrations/odata";
-import { apply, directory, metadata, profiles } from "./model.mjs";
+import { layout, snapshot } from "@/server/modules/integrations/adapter";
+import { Reader, schemaFrom } from "@/server/modules/integrations/odata";
+import { apply, directory, metadata, profiles, sets } from "./model.mjs";
 import { probe } from "./probe.mjs";
 import { simulator } from "./server.mjs";
 
@@ -106,8 +107,47 @@ it.each(Object.entries(profiles))(
     const reader = new Reader(`${path}/odata/standard.odata`);
     expect((await reader.metadata()).get(register)?.has("Employee_Key")).toBe(true);
     expect(await reader.rows("Catalog_Employees", ["Code"])).toHaveLength(1001);
+    const data = await snapshot(reader, "auto");
+    expect(data.people).toHaveLength(1001);
+    expect(data.units).toHaveLength(3);
+    expect(data.people[0].values).toMatchObject({
+      Email: "avery1@example.test",
+      Position: "Analyst",
+      Department: "Operations",
+    });
     await update({ fault: "partial" });
     await expect(reader.rows("Catalog_Employees", ["Code"])).rejects.toThrow();
     await update({ action: "reset", size: "12" });
   },
 );
+function transport(d) {
+  return { metadata: async () => schemaFrom(metadata(d)), rows: async (entity) => sets(d)[entity] };
+}
+it.each(Object.keys(profiles))("resolves dated and simultaneous %s jobs", async (profile) => {
+  const d = directory(profile, 1);
+  const view = (day) => snapshot(transport(d), profile, day);
+  apply(d, { index: 1, action: "additional", date: "2024-01-01" });
+  apply(d, { index: 1, action: "terminate", date: "2024-01-02" });
+  apply(d, { index: 2, action: "terminate", date: "2024-01-03" });
+  expect((await view("2023-12-01")).people[0].jobs).toHaveLength(1);
+  expect((await view("2024-01-02")).people[0].jobs).toHaveLength(2);
+  expect((await view("2024-01-03")).people[0].ended).toBe(false);
+  expect((await view("2024-01-04")).people[0].ended).toBe(true);
+  apply(d, { index: 2, action: "rehire", date: "2024-01-07" });
+  expect((await view("2024-01-07")).people[0].jobs).toHaveLength(1);
+  const schema = schemaFrom(metadata(d));
+  schema.delete(profiles[profile]);
+  expect(layout(schema, "auto").capability).toBe("directory");
+  schema.delete("Catalog_Employees");
+  expect(layout(schema, profile).capability).toBe("unsupported");
+});
+it("fails closed on incomplete or conflicting event streams", async () => {
+  const d = directory("erp");
+  d.history.push({ ...d.history[0] });
+  await expect(snapshot(transport(d), "auto")).rejects.toThrow();
+  d.history.pop();
+  d.history[0].Event = "other";
+  await expect(snapshot(transport(d), "auto")).rejects.toThrow();
+  d.history.shift();
+  await expect(snapshot(transport(d), "auto")).rejects.toThrow();
+});
