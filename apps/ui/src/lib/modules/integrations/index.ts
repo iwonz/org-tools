@@ -17,6 +17,7 @@ export type Source = {
   history: Array<{
     at: string;
     event: "saved" | "checked" | "failed" | "blocked" | "synced" | "paused" | "error";
+    dismissals?: number;
     skipped?: number;
     count?: number;
     capability?: Capability;
@@ -25,7 +26,12 @@ export type Source = {
 export const intervals = [0, 5, 15, 30, 60, 360, 1440];
 export const simulation = (url: string) =>
   /^http:\/\/org-tools-onec:8181\/(zup|erp|accounting)\/odata\/standard\.odata$/u.test(url);
+export const events = ["hire", "transfer", "termination", "return"] as const;
+export type Transition = (typeof events)[number];
+export const policies = ["auto", "review", "ignore"] as const;
+export type Actions = Record<Transition, (typeof policies)[number]>;
 export type Plan = {
+  actions: Actions;
   mapping: [string, string][];
   rules: EmployeeImportCommand["rules"];
   capability: Capability;
@@ -41,10 +47,12 @@ export type ReviewRow = {
   key: string;
   name: string;
   status: "create" | "update" | "linked" | "skipped";
+  transition?: Transition;
   issue?: UiMessageDescriptor;
   changes?: { field: string; before: unknown; after: unknown }[];
 };
 export type Review = {
+  dismissals: number;
   digest: string;
   rows: ReviewRow[];
   created: number;

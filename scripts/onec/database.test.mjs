@@ -3,9 +3,11 @@ import { once } from "node:events";
 import { expect, it, vi } from "vitest";
 import { AuthService } from "@/server/auth-service";
 import { closeDatabasePoolForTests, getDatabasePool } from "@/server/database";
+import { AdminService } from "@/server/modules/access";
 import { sources } from "@/server/modules/integrations";
 import { poll } from "@/server/modules/integrations/sync";
 import { OrganizationRepository } from "@/server/organization-repository";
+import { EMPLOYEE_ROLE_ID } from "@/server/permissions";
 import { simulator } from "./server.mjs";
 
 it.skipIf(process.env.ORG_TOOLS_TEST_1C !== "isolated")(
@@ -75,6 +77,38 @@ it.skipIf(process.env.ORG_TOOLS_TEST_1C !== "isolated")(
         (e) => e.email === "avery1@example.test",
       );
       expect(employee.lastName).toContain("Gray Gray");
+      const created = await new AdminService().execute(session, {
+        type: "user.create",
+        employeeId: employee.id,
+        email: employee.email,
+        roleId: EMPLOYEE_ROLE_ID,
+      });
+      const worker = await auth.login({
+        email: employee.email,
+        password: created.temporaryPassword,
+      });
+      const accountId = (await auth.authenticate(worker.sessionToken)).account.id;
+      await event("additional", 1, "2022-01-01");
+      await tick();
+      await event("terminate", 1, "2022-02-01");
+      await tick();
+      expect((await auth.authenticate(worker.sessionToken)).account.id).toBe(accountId);
+      await event("terminate", 13, "2022-03-01");
+      await tick();
+      await expect(auth.authenticate(worker.sessionToken)).rejects.toThrow();
+      const status = async () =>
+        (await db.query("SELECT status FROM accounts WHERE id=$1", [accountId])).rows[0].status;
+      expect(await status()).toBe("disabled");
+      expect((await submit())[0].history[0].dismissals).toBe(1);
+      await event("cancel");
+      await tick();
+      const [held] = await submit();
+      expect(held.history[0].skipped).toBe(1);
+      const approve = { id, revision: held.revision, plan };
+      const restored = await submit({ ...approve, type: "preview" });
+      expect(restored.rows.some((r) => r.transition === "return")).toBe(true);
+      await submit({ ...approve, type: "apply", digest: restored.digest });
+      expect(await status()).toBe("disabled");
       const [latest] = await submit();
       const [paused] = await submit({ type: "pause", id, revision: latest.revision });
       expect(paused.enabled).toBe(false);

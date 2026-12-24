@@ -37,3 +37,61 @@ it("withholds both sides of a duplicate and rejects forged rule changes", () => 
   ])
     expect(() => parsePlan({ ...plan, ...change }, data, org)).toThrow();
 });
+
+it("prevents unconfirmed exits, protects administrators and respects review policies", async () => {
+  const { decide } = await import("./lifecycle");
+  const history: Snapshot = {
+    ...data,
+    capability: "history",
+    people: [
+      {
+        ...person,
+        employments: ["one"],
+        jobs: [{ id: "one", org: "", department: "", position: "", leader: false }],
+      },
+    ],
+  };
+  const settings = setup(history, org, null).plan;
+  const initial = decide("a", history, org, settings, [], [], true);
+  const local = { ...org, employees: initial.employees };
+  const exit: Snapshot = { ...history, people: [{ ...person, ended: true, employments: ["one"] }] };
+  const run = (
+    input: Snapshot,
+    policy: "auto" | "review" | "ignore",
+    manual: boolean,
+    role = "employee",
+  ) =>
+    decide(
+      "a",
+      input,
+      local,
+      { ...settings, actions: { ...settings.actions, termination: policy } },
+      initial.updates,
+      [{ id: "account", employee_id: local.employees[0]?.id ?? "", role, status: "active" }],
+      manual,
+    );
+  expect(run(exit, "auto", false).disable).toEqual(["account"]);
+  expect(run(exit, "review", false).updates).toHaveLength(0);
+  expect(run(exit, "review", true).disable).toHaveLength(1);
+  expect(run(exit, "ignore", true).disable).toHaveLength(0);
+  expect(run(exit, "auto", true, "superAdmin").disable).toHaveLength(0);
+  expect(run({ ...exit, people: [{ ...person, ended: true }] }, "auto", true).disable).toHaveLength(
+    0,
+  );
+  expect(run({ ...exit, people: [] }, "auto", false).summary.skipped).toBe(1);
+  const changed = structuredClone(history);
+  const job = changed.people[0]?.jobs[0];
+  if (!job) throw new Error();
+  job.position = "Analyst";
+  expect(
+    decide(
+      "a",
+      changed,
+      local,
+      { ...settings, actions: { ...settings.actions, transfer: "review" } },
+      initial.updates,
+      [],
+      false,
+    ).summary.skipped,
+  ).toBe(1);
+});

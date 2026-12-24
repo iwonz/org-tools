@@ -996,6 +996,19 @@
     "Linked without changes": "Vinculado sin cambios",
     "Pending review": "Pendiente de revisión",
     "New card": "Ficha nueva",
-    "Update card": "Actualizar ficha"
+    "Update card": "Actualizar ficha",
+    "Hiring": "Contratación",
+    "Job change": "Cambio de puesto",
+    "Last employment ended": "Fin del último empleo",
+    "Return to work": "Reincorporación",
+    "Incomplete employment history.": "Historial laboral incompleto.",
+    "Protected administrator account.": "Cuenta de administrador protegida.",
+    "Ignored by rule": "Omitido por regla",
+    "Apply automatically": "Aplicar automáticamente",
+    "Require review": "Requerir revisión",
+    "Ignore event": "Ignorar evento",
+    "Employment rules": "Reglas laborales",
+    "Final exits suspend access and revoke sessions. Returns never restore access automatically.": "La baja final suspende el acceso y cierra sesiones. La reincorporación no restaura el acceso automáticamente.",
+    "Final exits {count}": "Bajas definitivas {count}"
   }
 }

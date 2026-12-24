@@ -116,6 +116,21 @@ describe("linked sign-in methods", () => {
     },
   );
 
+  it("keeps a suspended employment out of enrollment", async () => {
+    query
+      .mockReset()
+      .mockResolvedValueOnce({ rows: [identity] })
+      .mockResolvedValueOnce({ rowCount: 1 })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [{ employee_id: randomUUID(), ended: true }] });
+    await expect(
+      decideRegistration({ query } as unknown as import("pg").PoolClient, randomUUID(), true),
+    ).rejects.toThrow(SyntaxError);
+    expect(query).not.toHaveBeenCalledWith(
+      expect.stringContaining("INSERT INTO accounts"),
+      expect.anything(),
+    );
+  });
   it("activates a reviewed OIDC request as Employee even if it previously carried a role", async () => {
     const employee = randomUUID();
     query

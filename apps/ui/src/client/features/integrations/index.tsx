@@ -75,10 +75,12 @@ export function Integrations({ token }: { token: string | null }) {
       case "paused":
         return t("Paused");
       case "synced":
-        return t("Changed {count} · Skipped {skipped}", {
-          count: item.count ?? 0,
-          skipped: item.skipped ?? 0,
-        });
+        return (
+          t("Changed {count} · Skipped {skipped}", {
+            count: item.count ?? 0,
+            skipped: item.skipped ?? 0,
+          }) + (item.dismissals ? " · " + t("Final exits {count}", { count: item.dismissals }) : "")
+        );
       case "error":
         return t("Review failed. Refresh the source and check the rules.");
       case "saved":

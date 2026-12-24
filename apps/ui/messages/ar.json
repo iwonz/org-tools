@@ -996,6 +996,19 @@
     "Linked without changes": "مرتبط دون تغييرات",
     "Pending review": "بانتظار المراجعة",
     "New card": "بطاقة جديدة",
-    "Update card": "تحديث البطاقة"
+    "Update card": "تحديث البطاقة",
+    "Hiring": "التوظيف",
+    "Job change": "تغيير الوظيفة",
+    "Last employment ended": "انتهاء آخر وظيفة",
+    "Return to work": "العودة للعمل",
+    "Incomplete employment history.": "سجل العمل غير مكتمل.",
+    "Protected administrator account.": "حساب مسؤول محمي.",
+    "Ignored by rule": "تم التجاهل وفق القاعدة",
+    "Apply automatically": "تطبيق تلقائي",
+    "Require review": "طلب المراجعة",
+    "Ignore event": "تجاهل الحدث",
+    "Employment rules": "قواعد التوظيف",
+    "Final exits suspend access and revoke sessions. Returns never restore access automatically.": "تعلّق المغادرة النهائية الوصول وتنهي الجلسات. العودة لا تستعيد الوصول تلقائيًا.",
+    "Final exits {count}": "المغادرون نهائيًا {count}"
   }
 }

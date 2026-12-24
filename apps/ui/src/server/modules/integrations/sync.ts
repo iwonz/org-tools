@@ -13,6 +13,7 @@ import { organizationEvents } from "@/server/organization-audit";
 import {
   appendAuditEvent,
   notifyOrganization,
+  OrganizationRepository,
   readOrganizationSnapshot,
 } from "@/server/organization-repository";
 import { identifier } from "@/server/provider-settings";
@@ -20,8 +21,9 @@ import { exactRecord } from "@/server/request-security";
 import { assertSchemaReady } from "@/server/schema-readiness";
 import { snapshot } from "./adapter";
 import { authorize, readSource } from "./authority";
+import { type Account, decide } from "./lifecycle";
 import { allowedRoot, clientFor, type PrivateSource } from "./odata";
-import { type Link, parsePlan, reconcile, setup } from "./plan";
+import { type Link, parsePlan, setup } from "./plan";
 
 type Stored = PrivateSource & { plan: Plan | null };
 type Session = AuthenticatedSession | null;
@@ -76,7 +78,15 @@ async function execute(source: PrivateSource, session: Session, command: Command
     if (command.type === "inspect") return setup(data, org, saved.plan);
     const plan = parsePlan(session ? command.plan : saved.plan, data, org);
     const links = (await client.query<Link>("SELECT * FROM hr_people ORDER BY employee_id")).rows;
-    const result = reconcile(source.id, data, org, plan, links);
+    const accounts = (
+      await client.query<Account>(
+        `SELECT a.id,a.employee_id,r.system_key AS role,a.status FROM accounts a
+    JOIN roles r ON r.id=a.role_id JOIN hr_people h ON h.employee_id=a.employee_id
+    WHERE h.source_id=$1 ORDER BY a.id FOR UPDATE OF a`,
+        [source.id],
+      )
+    ).rows;
+    const result = decide(source.id, data, org, plan, links, accounts, !!session);
     const { summary, employees, attach } = result;
     const digest = createHash("sha256")
       .update(
@@ -85,6 +95,7 @@ async function execute(source: PrivateSource, session: Session, command: Command
           source.revision,
           data,
           links,
+          accounts,
           plan,
           local.revision,
           local.securityRevision,
@@ -117,6 +128,40 @@ async function execute(source: PrivateSource, session: Session, command: Command
         "INSERT INTO hr_people SELECT * FROM jsonb_populate_recordset(NULL::hr_people,$1::jsonb)",
         [JSON.stringify(attach)],
       );
+    if (result.updates.length)
+      await client.query(
+        `UPDATE hr_people h SET checkpoint=n.checkpoint FROM
+    jsonb_populate_recordset(NULL::hr_people,$1::jsonb) n WHERE h.source_id=n.source_id AND h.person_id=n.person_id`,
+        [JSON.stringify(result.updates)],
+      );
+    for (const [event, ids] of result.events) {
+      await appendAuditEvent(client, {
+        action: "integration." + event,
+        actorAccountId: session?.account.id ?? null,
+        correlationId,
+        result: "succeeded",
+        targetIds: ids.slice(0, 100),
+      });
+    }
+    if (result.disable.length) {
+      const disabled = await client.query(
+        `UPDATE accounts SET status='disabled',updated_at=clock_timestamp() WHERE id=ANY($1::uuid[]) AND role_id=(SELECT id FROM roles WHERE system_key='employee') AND status='active'`,
+        [result.disable],
+      );
+      if (disabled.rowCount !== result.disable.length) throw new SyntaxError();
+      await client.query(
+        "UPDATE sessions SET revoked_at=clock_timestamp() WHERE account_id=ANY($1::uuid[]) AND revoked_at IS NULL",
+        [result.disable],
+      );
+      await appendAuditEvent(client, {
+        action: "user.active.update",
+        actorAccountId: session?.account.id ?? null,
+        correlationId,
+        result: "succeeded",
+        targetIds: result.disable.slice(0, 100),
+      });
+      await new OrganizationRepository().incrementSecurityRevision(client, "security");
+    }
     await finish(
       client,
       saved,
@@ -126,6 +171,7 @@ async function execute(source: PrivateSource, session: Session, command: Command
         event: "synced",
         count: summary.created + summary.updated,
         skipped: summary.skipped,
+        dismissals: summary.dismissals,
       },
       plan,
       correlationId,

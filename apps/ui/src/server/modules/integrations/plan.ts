@@ -8,11 +8,23 @@ import {
   reviewEmployees,
   suggestEmployeeFields,
 } from "@/lib/modules/employees";
-import type { Plan, ReviewRow, Setup } from "@/lib/modules/integrations";
+import {
+  type Actions,
+  events,
+  type Plan,
+  policies,
+  type ReviewRow,
+  type Setup,
+} from "@/lib/modules/integrations";
 import { exactRecord } from "@/server/request-security";
 import type { Snapshot } from "./adapter";
 
-export type Link = { source_id: string; person_id: string; employee_id: string };
+export type Link = {
+  source_id: string;
+  person_id: string;
+  employee_id: string;
+  checkpoint?: { jobs: string[]; fingerprint: string; ended: boolean } | null;
+};
 export function setup(data: Snapshot, org: OrganizationDocument, saved: Plan | null): Setup {
   const definitions = org.employeeFieldDefinitions;
   const sample = data.people.find((p) => !p.ended)?.values ?? {};
@@ -27,6 +39,12 @@ export function setup(data: Snapshot, org: OrganizationDocument, saved: Plan | n
     keys: data.keys,
     structure: data.structure,
     plan: {
+      actions: saved?.actions ?? {
+        hire: "auto",
+        transfer: "auto",
+        termination: saved ? "review" : "auto",
+        return: "review",
+      },
       mapping: [...mapping],
       rules: saved?.rules ?? {
         updateExisting: true,
@@ -37,7 +55,7 @@ export function setup(data: Snapshot, org: OrganizationDocument, saved: Plan | n
   };
 }
 export function parsePlan(value: unknown, data: Snapshot, org: OrganizationDocument): Plan {
-  const v = exactRecord(value, ["mapping", "rules", "capability"]);
+  const v = exactRecord(value, ["mapping", "rules", "capability", "actions"]);
   const targets = matchFields(org.employeeFieldDefinitions);
   if (
     v.capability !== data.capability ||
@@ -59,7 +77,9 @@ export function parsePlan(value: unknown, data: Snapshot, org: OrganizationDocum
   );
   if (typeof r.updateExisting !== "boolean") throw new SyntaxError();
   const { updateExisting } = r;
-  const base = { mapping: [...mapping], capability: data.capability };
+  const actions = exactRecord(v.actions, events) as Actions;
+  if (!events.every((k) => policies.includes(actions[k]))) throw new SyntaxError();
+  const base = { actions, mapping: [...mapping], capability: data.capability };
   if (grouped) {
     if (!isMatchGroups(r.groups) || r.groups.flat().some((f) => ![...mapping.values()].includes(f)))
       throw new SyntaxError();

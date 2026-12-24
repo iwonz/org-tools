@@ -81,10 +81,11 @@ export const enrollmentAudit = async (
 const activate = async (client: PoolClient, request: Application, reviewed: boolean) => {
   const { email, first_name, last_name, provider_id, subject, password_hash } = request;
   await lockIdentityDirectory(client);
-  const identity = await client.query<{ employee_id: string }>(
-    "SELECT employee_id FROM employee_identities WHERE normalized_email=$1",
+  const identity = await client.query<{ employee_id: string; ended: boolean }>(
+    `SELECT e.employee_id,h.checkpoint->>'ended'='true' AS ended FROM employee_identities e LEFT JOIN hr_people h ON h.employee_id=e.employee_id WHERE e.normalized_email=$1`,
     [email],
   );
+  if (identity.rows[0]?.ended) return null;
   let employeeId = identity.rows[0]?.employee_id;
   if (employeeId && !provider_id && !reviewed) return null;
   if (!employeeId) {
@@ -219,7 +220,7 @@ export const decideRegistration = async (client: PoolClient, id: string, approve
     ]);
     if (!active.rowCount) throw new SyntaxError();
   }
-  await activate(client, row, true);
+  if (!(await activate(client, row, true))) throw new SyntaxError();
 };
 
 export const signInFederated = async (provider: Provider, request: Application) =>

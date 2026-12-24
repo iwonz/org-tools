@@ -4,8 +4,27 @@ import { Mapping, RuleBuilder, useFieldLabels } from "@/client/features/employee
 import { Button } from "@/components/ui/button";
 import { useMessageText, useUiText } from "@/i18n/use-ui-text";
 import { matchFields } from "@/lib/modules/employees";
-import type { Plan, Review, Setup, Source } from "@/lib/modules/integrations";
+import {
+  type Actions,
+  events,
+  type Plan,
+  policies,
+  type Review,
+  type Setup,
+  type Source,
+} from "@/lib/modules/integrations";
 
+const names = {
+  hire: "Hiring",
+  transfer: "Job change",
+  termination: "Last employment ended",
+  return: "Return to work",
+} as const;
+const options = {
+  auto: "Apply automatically",
+  review: "Require review",
+  ignore: "Ignore event",
+} as const;
 type Props = {
   source: Source;
   token: string | null;
@@ -129,6 +148,43 @@ export function Sync({ source, token, busy, reload }: Props) {
               mapping={mapping}
             />
           </div>
+          <section className="space-y-3 rounded-xl border bg-card p-4">
+            <h3 className="font-semibold">{t("Employment rules")}</h3>
+            <div className="grid gap-3 md:grid-cols-2">
+              {events
+                .filter((k) => k === "hire" || draft.plan.capability === "history")
+                .map((k) => (
+                  <label className="grid gap-1" key={k}>
+                    {t(names[k])}
+                    <select
+                      className="h-9 rounded-lg border bg-background px-2"
+                      value={draft.plan.actions[k]}
+                      onChange={(e) =>
+                        change({
+                          actions: {
+                            ...draft.plan.actions,
+                            [k]: e.currentTarget.value as Actions[typeof k],
+                          },
+                        })
+                      }
+                    >
+                      {policies.map((policy) => (
+                        <option key={policy} value={policy}>
+                          {t(options[policy])}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ))}
+            </div>
+            {draft.plan.capability === "history" && draft.plan.actions.termination !== "ignore" && (
+              <p className="text-xs text-muted-foreground">
+                {t(
+                  "Final exits suspend access and revoke sessions. Returns never restore access automatically.",
+                )}
+              </p>
+            )}
+          </section>
           <div className="flex flex-wrap items-center gap-3">
             <Button variant="outline" disabled={!mapping.size} onClick={() => void run("preview")}>
               {t("Preview")}
@@ -142,6 +198,11 @@ export function Sync({ source, token, busy, reload }: Props) {
                     skip: review.skipped,
                   })}
                 </span>
+                {review.dismissals > 0 && (
+                  <strong className="text-destructive">
+                    {t("Final exits {count}", { count: review.dismissals })}
+                  </strong>
+                )}
                 {review.skipped > 0 && (
                   <label className="flex items-center gap-2">
                     <input
@@ -162,17 +223,24 @@ export function Sync({ source, token, busy, reload }: Props) {
                   <div className="space-y-1 p-3 wrap-anywhere" key={r.key}>
                     <div className="flex flex-wrap justify-between gap-2">
                       <strong>{r.name}</strong>
+                      {r.transition && (
+                        <span className="text-xs font-medium">
+                          {t(names[r.transition])} · {t(options[draft.plan.actions[r.transition]])}
+                        </span>
+                      )}
                       <span className={r.status === "skipped" ? "text-destructive" : "text-signal"}>
                         {r.issue
                           ? message(r.issue)
                           : t(
-                              r.status === "create"
-                                ? "New card"
-                                : r.status === "update"
-                                  ? "Update card"
-                                  : r.status === "linked"
-                                    ? "Linked without changes"
-                                    : "Pending review",
+                              r.transition === "termination"
+                                ? "Last employment ended"
+                                : r.status === "create"
+                                  ? "New card"
+                                  : r.status === "update"
+                                    ? "Update card"
+                                    : r.status === "linked"
+                                      ? "Linked without changes"
+                                      : "Pending review",
                             )}
                       </span>
                     </div>

@@ -996,6 +996,19 @@
     "Linked without changes": "Associé sans modification",
     "Pending review": "À examiner",
     "New card": "Nouvelle fiche",
-    "Update card": "Modifier la fiche"
+    "Update card": "Modifier la fiche",
+    "Hiring": "Embauche",
+    "Job change": "Changement de poste",
+    "Last employment ended": "Fin du dernier contrat",
+    "Return to work": "Reprise du travail",
+    "Incomplete employment history.": "Historique incomplet.",
+    "Protected administrator account.": "Compte administrateur protégé.",
+    "Ignored by rule": "Ignoré selon la règle",
+    "Apply automatically": "Appliquer automatiquement",
+    "Require review": "Exiger une vérification",
+    "Ignore event": "Ignorer cet événement",
+    "Employment rules": "Règles du personnel",
+    "Final exits suspend access and revoke sessions. Returns never restore access automatically.": "Le dernier départ suspend l’accès et ferme les sessions. Le retour ne rétablit pas automatiquement l’accès.",
+    "Final exits {count}": "Départs définitifs {count}"
   }
 }

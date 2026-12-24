@@ -996,6 +996,19 @@
     "Linked without changes": "已关联，无变更",
     "Pending review": "待审核",
     "New card": "新建档案",
-    "Update card": "更新档案"
+    "Update card": "更新档案",
+    "Hiring": "入职",
+    "Job change": "岗位变动",
+    "Last employment ended": "最后一份任职结束",
+    "Return to work": "返聘或撤销离职",
+    "Incomplete employment history.": "任职历史不完整。",
+    "Protected administrator account.": "受保护的管理员账户。",
+    "Ignored by rule": "按规则忽略",
+    "Apply automatically": "自动应用",
+    "Require review": "需审核",
+    "Ignore event": "忽略事件",
+    "Employment rules": "任职规则",
+    "Final exits suspend access and revoke sessions. Returns never restore access automatically.": "最终离职将停用账户并撤销会话。返聘不会自动恢复访问权限。",
+    "Final exits {count}": "最终离职 {count} 人"
   }
 }

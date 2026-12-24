@@ -455,3 +455,9 @@ configured interval. Installation-local links reserve each Employee for one sour
 including missing targets. Scheduling, audit, the organization document and identity
 indexes commit atomically after a fresh read. Preview digests cover the snapshot, rules,
 source version, bindings and both local revisions.
+
+Accepted active job references and a fingerprint of the assignment set are stored
+with each employee link. A missing previously accepted reference blocks transitions.
+Only changed checkpoints are written. Scheduled policy holds are reevaluated against
+current data at manual review. Suspension increments the security revision and
+revokes sessions atomically with the lifecycle audit and checkpoint.

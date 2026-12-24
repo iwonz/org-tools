@@ -146,3 +146,8 @@ Only a Super Administrator can request field samples or the review of incoming
 employee changes. Scheduling reads an explicitly approved source. A scheduled action
 has a system actor. Local person links, field rules and activity counts stay outside
 backups. The integration does not retain raw responses or log field values.
+
+Employment checkpoints contain job references, an assignment digest and an end
+marker. Suspended bindings prevent enrollment activation. Administrators must handle
+privileged accounts and reactivation independently. Removing the source removes
+its enrollment guard but does not enable any disabled account.

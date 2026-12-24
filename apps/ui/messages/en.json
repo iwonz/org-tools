@@ -996,6 +996,19 @@
     "Linked without changes": "Linked without changes",
     "Pending review": "Pending review",
     "New card": "New card",
-    "Update card": "Update card"
+    "Update card": "Update card",
+    "Hiring": "Hiring",
+    "Job change": "Job change",
+    "Last employment ended": "Last employment ended",
+    "Return to work": "Return to work",
+    "Incomplete employment history.": "Incomplete employment history.",
+    "Protected administrator account.": "Protected administrator account.",
+    "Ignored by rule": "Ignored by rule",
+    "Apply automatically": "Apply automatically",
+    "Require review": "Require review",
+    "Ignore event": "Ignore event",
+    "Employment rules": "Employment rules",
+    "Final exits suspend access and revoke sessions. Returns never restore access automatically.": "Final exits suspend access and revoke sessions. Returns never restore access automatically.",
+    "Final exits {count}": "Final exits {count}"
   }
 }

@@ -424,3 +424,17 @@ source or adjust the rules and preview again. Confirming reads the source again 
 requires an unchanged review. Use **Pause sync** before reconfiguration. Manual sources
 run once per confirmation. Other sources run on the selected interval after approval.
 Regular reviews use stable person references. Deleting a connection releases its links.
+
+### Employment rules
+
+Choose automatic handling, explicit review or ignore for each employment event.
+Review mode holds the event on the schedule. Confirming the manual preview accepts
+all applicable rows, including those marked for review. Ignored rows stay untouched.
+A directory without effective history only offers hiring.
+
+New plans default to automatic hiring, assignment changes and suspension after the
+last working day (UTC). Previous plans require review for exits. An additional job
+keeps the employee active. Missing records never establish an exit. The worker
+retains the card, disables the linked ordinary account and ends sessions. Resolve
+administrator exits manually. A return or corrected dismissal defaults to review.
+Restore account access explicitly in Administration after checking current grants.
