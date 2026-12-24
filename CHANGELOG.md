@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.11.0](https://github.com/iwonz/org-tools/compare/v3.10.0...v3.11.0) (2026-12-24)
+
+
+### Features
+
+* **integrations:** verify approved 1C OData connections and bound employee reads ([924e135](https://github.com/iwonz/org-tools/commit/924e1356e0103ccc761f33f13b6ba6345ad93bd7))
+
 ## [3.10.0](https://github.com/iwonz/org-tools/compare/v3.9.0...v3.10.0) (2026-12-24)
 
 
