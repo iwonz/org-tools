@@ -1241,3 +1241,37 @@ test("@core @regression @access enforces roles, relationships, ACL projections, 
     expect(restore.ok(), await restore.text()).toBe(true);
   }
 });
+
+test("@regression @access manages private employee integrations", async ({ page }) => {
+  await replaceWithSyntheticState(page);
+  const session = await authenticateSuperAdministrator(page);
+  const api = "/api/admin/integrations";
+  await openAdministration(page);
+  await page.getByRole("tab", { name: "Integrations" }).click();
+  await page.getByRole("button", { name: "Add source" }).click();
+  const panel = page.getByRole("tabpanel", { name: "Integrations" });
+  await panel.getByLabel("Name", { exact: true }).fill("Studio");
+  await panel.getByLabel("OData service URL").fill("https://hr.example.test/odata/standard.odata");
+  await panel.getByLabel("Username").fill("reader");
+  await panel.getByLabel("Password").fill("Example secret only");
+  await panel.getByRole("button", { name: "Save source" }).click();
+  await expect(panel.getByText("Paused", { exact: true })).toBeVisible();
+  const response = await page.request.get(api);
+  const body = await response.json();
+  expect(JSON.stringify(body)).not.toMatch(/Example secret only|credential|password/i);
+  const { id, revision } = body.find(
+    (row: { settings: { name: string } }) => row.settings.name === "Studio",
+  );
+  await panel.getByRole("button", { name: "Edit", exact: true }).click();
+  await panel.getByLabel("Sync interval").selectOption("60");
+  await panel.getByRole("button", { name: "Save source" }).click();
+  await expect(panel.getByText(/Every 60 min/)).toBeVisible();
+  const stale = await page.request.post(api, {
+    headers: mutationHeaders(session.csrfToken),
+    data: { type: "remove", id, revision },
+  });
+  expect(stale.status()).toBe(400);
+  await panel.getByRole("button", { name: "Delete" }).click();
+  await panel.getByRole("button", { name: "Remove source" }).click();
+  await expect(panel.getByText("Studio", { exact: true })).toHaveCount(0);
+});

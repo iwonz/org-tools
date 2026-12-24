@@ -4,6 +4,7 @@ import { useEffect, useMemo } from "react";
 import {
   HiOutlineArchiveBoxArrowDown,
   HiOutlineArrowPath,
+  HiOutlineCircleStack,
   HiOutlineClipboardDocumentList,
   HiOutlineIdentification,
   HiOutlineKey,
@@ -12,6 +13,7 @@ import {
 } from "react-icons/hi2";
 
 import { RolesPanel, UsersPanel } from "@/client/features/access";
+import { Integrations } from "@/client/features/integrations";
 import { AdministrationDirectory } from "@/client/runtime/access";
 import { AccessEditor } from "@/components/access-editor";
 import { AuditLog } from "@/components/audit-log";
@@ -109,7 +111,14 @@ const Directory = observer(function Directory({ token }: { token: string | null 
               </span>
             )}
           </TabsTrigger>
+          <TabsTrigger value="integrations">
+            <HiOutlineCircleStack className="size-4 shrink-0" aria-hidden="true" />
+            {t("Integrations")}
+          </TabsTrigger>
         </TabsList>
+        <TabsContent className="mt-5" value="integrations">
+          <Integrations token={token} />
+        </TabsContent>
         <TabsContent className="mt-5" value="registration">
           <EnrollmentPanel settings={data.enrollment} command={command} busy={busy} />
         </TabsContent>

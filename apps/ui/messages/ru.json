@@ -958,6 +958,25 @@
     "Full access to all resources and administration.": "Полный доступ ко всем ресурсам и администрированию.",
     "Reading follows resource rules. Assign individual operations in Users.": "Чтение по правилам ресурса. Права на отдельные операции назначаются в разделе «Пользователи».",
     "Membership change": "Изменение состава команды",
-    "Could not load activity.": "Не удалось загрузить журнал."
+    "Could not load activity.": "Не удалось загрузить журнал.",
+    "Integrations": "Интеграции",
+    "Employee sources": "Источники сотрудников",
+    "Add source": "Добавить источник",
+    "Save source": "Сохранить источник",
+    "Remove source": "Удалить источник",
+    "OData service URL": "Адрес сервиса OData",
+    "1C configuration": "Конфигурация 1С",
+    "Detect automatically": "Определить автоматически",
+    "1C Accounting": "1С:Бухгалтерия",
+    "1C Payroll and HR": "1С:ЗУП",
+    "1C ERP": "1С:ERP",
+    "Sync interval": "Интервал синхронизации",
+    "Manual only": "Только вручную",
+    "Every {count} min": "Каждые {count} мин",
+    "Paused": "Приостановлено",
+    "Activity log": "Журнал действий",
+    "Use a read-only service account. Scheduling stays paused until the first review.": "Используйте служебную учётную запись только для чтения. Расписание заработает после первой сверки.",
+    "Leave blank to keep the current password.": "Оставьте пустым, чтобы сохранить текущий пароль.",
+    "Remove this connection? Employee cards will be kept.": "Удалить подключение? Карточки сотрудников сохранятся."
   }
 }

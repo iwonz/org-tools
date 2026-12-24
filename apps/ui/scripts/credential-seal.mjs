@@ -21,6 +21,9 @@ export function unseal(root, owner, purpose, sealed) {
   return Buffer.concat([decipher.update(data.subarray(28)), decipher.final()]).toString("utf8");
 }
 
+/** @param {{url:string, user:string}} settings */
+export const hrPurpose = ({ url, user }) => `org-tools:hr:${JSON.stringify([url, user])}`;
+
 export const factorPurpose = "org-tools:administrator-totp";
 
 export async function rotateCredentials(client, current, previous) {
@@ -42,6 +45,13 @@ export async function rotateCredentials(client, current, previous) {
     const next = rotate(row.id, `org-tools:oidc:${row.issuer}`, row.client_secret);
     if (next)
       await client.query("UPDATE oidc_providers SET client_secret=$1 WHERE id=$2", [next, row.id]);
+  }
+  const sources = await client.query(
+    "SELECT id, settings, credential FROM hr_sources WHERE credential IS NOT NULL FOR UPDATE",
+  );
+  for (const row of sources.rows) {
+    const next = rotate(row.id, hrPurpose(row.settings), row.credential);
+    if (next) await client.query("UPDATE hr_sources SET credential=$1 WHERE id=$2", [next, row.id]);
   }
   const factors = await client.query(
     "SELECT account_id,sealed_key FROM administrator_factors FOR UPDATE",

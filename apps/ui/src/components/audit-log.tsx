@@ -63,6 +63,8 @@ const actions = new Map<string, UiTextKey>([
   ["registration.approve", "Registration approval"],
   ["registration.reject", "Registration rejection"],
   ["registration.activate", "Account activation"],
+  ["integration.save", "Save source"],
+  ["integration.remove", "Remove source"],
   ["provider.save", "Save provider"],
   ["provider.delete", "Delete provider"],
   ["backup.create", "Create Backup"],

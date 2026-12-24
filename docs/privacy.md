@@ -123,3 +123,10 @@ Unit tests check literal email domains in test sources and screenshot fixtures. 
 the file without printing contact values. Contributors also review rendered examples, media
 metadata, and Git attribution. These conventions apply to published examples. Deployments can
 use their own contact domains.
+
+## Employee source credentials
+
+Super Administrators alone can manage source settings. A separate sealing context
+binds each password to its installation, connection ID, user and service root.
+Passwords never enter responses, history or backups. Source settings and run history
+are installation-specific and cleared by Restore. Recreate connections explicitly.

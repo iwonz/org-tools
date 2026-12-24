@@ -1161,9 +1161,10 @@ test("@core @regression @employees @units @editor opens a blank state with all p
   await openAdministration(page);
   await expect(page.locator('[data-demo-id="app-title"]')).toHaveText("Administration");
   const administrationTabs = page.locator('[data-demo-id="administration-tabs-list"]');
-  await expect(administrationTabs.getByRole("tab")).toHaveCount(6);
+  await expect(administrationTabs.getByRole("tab")).toHaveCount(7);
   await expect(administrationTabs.getByRole("tab", { name: "Registration" })).toBeVisible();
-  await expect(administrationTabs.locator("svg")).toHaveCount(6);
+  await expect(administrationTabs.getByRole("tab", { name: "Integrations" })).toBeVisible();
+  await expect(administrationTabs.locator("svg")).toHaveCount(7);
   await expect(administrationTabs).toHaveCSS("justify-content", "flex-start");
   await page.locator('[data-demo-id="account-menu"]').click();
   await page.getByRole("button", { name: "Change password", exact: true }).click();

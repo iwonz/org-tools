@@ -958,6 +958,25 @@
     "Full access to all resources and administration.": "وصول كامل إلى جميع الموارد والإدارة.",
     "Reading follows resource rules. Assign individual operations in Users.": "تتبع القراءة قواعد المورد. عيّن العمليات الفردية في قسم المستخدمين.",
     "Membership change": "تغيير عضوية الفريق",
-    "Could not load activity.": "تعذّر تحميل السجل."
+    "Could not load activity.": "تعذّر تحميل السجل.",
+    "Integrations": "التكاملات",
+    "Employee sources": "مصادر الموظفين",
+    "Add source": "إضافة مصدر",
+    "Save source": "حفظ المصدر",
+    "Remove source": "إزالة المصدر",
+    "OData service URL": "عنوان خدمة OData",
+    "1C configuration": "إعدادات 1C",
+    "Detect automatically": "اكتشاف تلقائي",
+    "1C Accounting": "محاسبة 1C",
+    "1C Payroll and HR": "الرواتب والموارد البشرية 1C",
+    "1C ERP": "1C ERP · إدارة المؤسسات",
+    "Sync interval": "فترة المزامنة",
+    "Manual only": "يدوي فقط",
+    "Every {count} min": "كل {count} دقيقة",
+    "Paused": "متوقف مؤقتًا",
+    "Activity log": "سجل النشاط",
+    "Use a read-only service account. Scheduling stays paused until the first review.": "استخدم حساب خدمة للقراءة فقط. تبقى الجدولة متوقفة حتى المراجعة الأولى.",
+    "Leave blank to keep the current password.": "اتركه فارغًا للاحتفاظ بكلمة المرور.",
+    "Remove this connection? Employee cards will be kept.": "هل تريد إزالة الاتصال؟ سيتم الاحتفاظ ببطاقات الموظفين."
   }
 }

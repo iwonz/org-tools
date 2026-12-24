@@ -171,7 +171,7 @@ async function lockRevision(client: PoolClient, expected: number, security: numb
     throw new OrganizationConflictError(Number(row.revision), Number(row.security_revision));
 }
 
-async function assertSuperAdmin(client: PoolClient, actorAccountId: AccountId) {
+export async function assertSuperAdmin(client: PoolClient, actorAccountId: AccountId) {
   const admin = await client.query(
     `SELECT 1 FROM accounts a JOIN roles r ON r.id=a.role_id
         WHERE a.id=$1 AND a.status='active' AND NOT a.must_change_password AND r.system_key='superAdmin' FOR SHARE OF a`,

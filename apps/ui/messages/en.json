@@ -958,6 +958,25 @@
     "Full access to all resources and administration.": "Full access to all resources and administration.",
     "Reading follows resource rules. Assign individual operations in Users.": "Reading follows resource rules. Assign individual operations in Users.",
     "Membership change": "Membership change",
-    "Could not load activity.": "Could not load activity."
+    "Could not load activity.": "Could not load activity.",
+    "Integrations": "Integrations",
+    "Employee sources": "Employee sources",
+    "Add source": "Add source",
+    "Save source": "Save source",
+    "Remove source": "Remove source",
+    "OData service URL": "OData service URL",
+    "1C configuration": "1C configuration",
+    "Detect automatically": "Detect automatically",
+    "1C Accounting": "1C Accounting",
+    "1C Payroll and HR": "1C Payroll and HR",
+    "1C ERP": "1C ERP",
+    "Sync interval": "Sync interval",
+    "Manual only": "Manual only",
+    "Every {count} min": "Every {count} min",
+    "Paused": "Paused",
+    "Activity log": "Activity log",
+    "Use a read-only service account. Scheduling stays paused until the first review.": "Use a read-only service account. Scheduling stays paused until the first review.",
+    "Leave blank to keep the current password.": "Leave blank to keep the current password.",
+    "Remove this connection? Employee cards will be kept.": "Remove this connection? Employee cards will be kept."
   }
 }

@@ -744,3 +744,9 @@ Capabilities: Remaining fields, Formatted JSON, Copy, Local download.
 - Reject real data, local filesystem paths, browser notifications, external images, nondeterministic timestamps, clipping, or unintended overlays.
 - Regenerate immediately; all 56 PNGs must retain identical hashes. Material differences require
   review and a deliberate update.
+
+### Integration settings
+
+Check the Integrations tab after Registration in Administration, including horizontal
+scrolling on small viewports. Verify source creation, a masked password replacement,
+the activity log and the explicit removal confirmation with synthetic data only.

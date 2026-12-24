@@ -153,13 +153,14 @@ for (const [locale, messages] of [
       "Audit",
       "Backup and Restore",
       "Registration",
+      "Integrations",
     ] as const) {
       await expect(
         administration.getByRole("tab", { name: messages.Ui[label], exact: true }),
       ).toBeVisible();
     }
     const tabsList = administration.locator('[data-demo-id="administration-tabs-list"]');
-    await expect(tabsList.locator("svg")).toHaveCount(6);
+    await expect(tabsList.locator("svg")).toHaveCount(7);
     await expect(tabsList).toHaveCSS("justify-content", "flex-start");
     const [administrationBox, tabsBox] = await Promise.all([
       administration.boundingBox(),

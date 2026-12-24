@@ -70,6 +70,14 @@ export const modules = {
     tags: ["@access"],
     screenshots: ["access", "authentication", "administration"],
   },
+  integrations: {
+    sources: ["app/api/admin/integrations/route"],
+    owns: "Employee source configuration, verification and synchronization",
+    specs: ["hr-integrations", "privacy-safety", "authorization-and-access-control"],
+    tests: ["modules/integrations/", "scripts/onec/"],
+    tags: ["@access", "@employees"],
+    screenshots: ["administration"],
+  },
   access: {
     sources: [
       "app/api/admin/route",

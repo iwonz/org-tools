@@ -427,3 +427,11 @@ The server overlays the authorized baseline, parses the result and runs ordinary
 SQL paths come from the difference between validated storage documents. A changed projection
 or access set falls back to a fresh authorized response. Multi-record and structural changes
 retain the existing revision and conflict handling.
+
+## Employee integrations
+
+The integrations module owns its authenticated Administration endpoint, client panel
+and PostgreSQL source profiles. Save and removal recheck the active administrator and
+source revision within the transaction that writes the audit event. Each source retains
+up to 50 activity entries. The credential rotation job handles sealed service passwords.
+Profiles start paused and never initiate reads merely by opening Administration.

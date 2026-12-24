@@ -958,6 +958,25 @@
     "Full access to all resources and administration.": "Acceso completo a todos los recursos y a la administración.",
     "Reading follows resource rules. Assign individual operations in Users.": "La lectura depende de cada recurso. Asigna operaciones individuales en Usuarios.",
     "Membership change": "Cambio de miembros del equipo",
-    "Could not load activity.": "No se pudo cargar el historial."
+    "Could not load activity.": "No se pudo cargar el historial.",
+    "Integrations": "Integraciones",
+    "Employee sources": "Fuentes de empleados",
+    "Add source": "Añadir fuente",
+    "Save source": "Guardar fuente",
+    "Remove source": "Eliminar fuente",
+    "OData service URL": "URL del servicio OData",
+    "1C configuration": "Configuración de 1C",
+    "Detect automatically": "Detectar automáticamente",
+    "1C Accounting": "1C Contabilidad",
+    "1C Payroll and HR": "1C Nóminas y RR. HH.",
+    "1C ERP": "1C ERP · Gestión empresarial",
+    "Sync interval": "Intervalo de sincronización",
+    "Manual only": "Solo manual",
+    "Every {count} min": "Cada {count} min",
+    "Paused": "En pausa",
+    "Activity log": "Registro de actividad",
+    "Use a read-only service account. Scheduling stays paused until the first review.": "Usa una cuenta de solo lectura. La programación espera a la primera revisión.",
+    "Leave blank to keep the current password.": "Déjalo en blanco para mantener la contraseña.",
+    "Remove this connection? Employee cards will be kept.": "¿Eliminar la conexión? Se conservarán las fichas."
   }
 }

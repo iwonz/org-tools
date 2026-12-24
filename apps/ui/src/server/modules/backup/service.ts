@@ -164,6 +164,7 @@ export class BackupService {
         const recovery = await encryptSnapshot(client, passphrase);
         await writeFile(recoveryPath, recovery, { flag: "wx", mode: 0o600 });
         for (const table of [
+          "hr_sources",
           "oidc_flows",
           "registration_policy",
           "registrations",

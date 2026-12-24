@@ -370,3 +370,17 @@ password is lost. Enter the active Super Administrator's email. The command revo
 for that account, records the operator action, then displays a generated temporary password once.
 Keep the terminal private and disable recording. Sign in with the temporary password and choose
 a different password to continue. If the terminal disconnects, repeat the recovery procedure.
+
+## Employee integrations
+
+In **Administration → Integrations**, a Super Administrator can prepare up to 20
+independent 1C connections. Select the application, name the source and enter the
+HTTPS service root ending in `/odata/standard.odata`. For a self-hosted base ask its
+operator to publish OData on the private network. For 1C Fresh use the application URL
+without a language suffix and append the service path. In the automatic REST service
+settings expose only the objects required by the integration to a read-only service user.
+
+Choose manual operation or a polling interval. Saving pauses the connection.
+The service URL and user are fixed for a connection. To change either, create a new
+connection. Keep the password blank on edit to retain it. Deleting a connection
+leaves employee cards intact. After Restore configure sources again.

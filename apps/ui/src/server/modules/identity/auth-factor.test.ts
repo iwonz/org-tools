@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect, it, vi } from "vitest";
 import {
   factorPurpose,
+  hrPurpose,
   rotateCredentials,
   seal,
   unseal,
@@ -39,7 +40,13 @@ it("rotates existing provider and factor ciphertext once and binds it to its own
     purpose = `org-tools:oidc:${issuer}`;
   const provider = { id, issuer, client_secret: seal(old, id, purpose, providerKey) };
   const factor = { account_id: id, sealed_key: seal(old, id, factorPurpose, seed) };
+  const settings = { url: "https://hr.example.test/odata/standard.odata", user: "service" };
+  const source = { id, settings, credential: seal(old, id, hrPurpose(settings), providerKey) };
   const query = vi.fn(async (sql: string, params?: string[]) => {
+    if (sql.includes("hr_sources")) {
+      if (params?.[0]) source.credential = params[0];
+      return { rows: [source] };
+    }
     if (sql.startsWith("SELECT"))
       return { rows: sql.includes("oidc_providers") ? [provider] : [factor] };
     if (!params?.[0]) throw new Error("Missing ciphertext");
@@ -49,6 +56,7 @@ it("rotates existing provider and factor ciphertext once and binds it to its own
   });
   await expect(rotateCredentials({ query }, current, randomUUID())).rejects.toThrow();
   await rotateCredentials({ query }, current, old);
+  expect(unseal(current, id, hrPurpose(settings), source.credential)).toBe(providerKey);
   expect(unseal(current, id, purpose, provider.client_secret)).toBe(providerKey);
   expect(unseal(current, id, factorPurpose, factor.sealed_key)).toBe(seed);
   expect(() => unseal(old, id, factorPurpose, factor.sealed_key)).toThrow();
@@ -56,5 +64,5 @@ it("rotates existing provider and factor ciphertext once and binds it to its own
   expect(() => unseal(current, id, purpose, factor.sealed_key)).toThrow();
   query.mockClear();
   await rotateCredentials({ query }, current, old);
-  expect(query).toHaveBeenCalledTimes(2);
+  expect(query).toHaveBeenCalledTimes(3);
 });
