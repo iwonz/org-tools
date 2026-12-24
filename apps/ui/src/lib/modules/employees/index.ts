@@ -44,6 +44,7 @@ export function reviewEmployees(
   rows: EmployeeImportCommand["rows"],
   directory: Directory,
   rules: Rules,
+  bindings?: readonly (string | undefined)[],
 ): EmployeeReview[] {
   const read = employeeReader(directory.employeeFieldDefinitions, directory.tags);
   const keysFor = matcher(rules, directory.employeeFieldDefinitions);
@@ -55,6 +56,7 @@ export function reviewEmployees(
       existing.set(key, owner === undefined || owner?.id === employee.id ? employee : null);
     }
   }
+  const byId = new Map(directory.employees.map((e) => [e.id, e]));
   const seen = new Map<string, number>();
   const targets = new Map<string, number>();
   const ambiguous: EmployeeReview = {
@@ -65,7 +67,9 @@ export function reviewEmployees(
     try {
       const { incoming, complete } = read(row);
       const keys = keysFor(incoming);
-      let previous: OrganizationEmployee | undefined;
+      const bound = bindings?.[i];
+      let previous = bound ? byId.get(bound) : undefined;
+      if (bound && !previous) return ambiguous;
       let matched: string[] = [];
       for (const { key, criterion } of keys) {
         const found = existing.get(key);
@@ -119,7 +123,7 @@ export function reviewEmployees(
         if (sourceRow) return { status: "duplicate", criterion, sourceRow };
       }
       const changes = previous ? changesBetween(previous, employee) : [];
-      if (previous && !changes.length)
+      if (!bindings && previous && !changes.length)
         return { status: "invalid", issue: uiMessage("No changes to apply.") };
       if (previous) targets.set(previous.id, i + 1);
       for (const { key } of reserved) seen.set(key, i + 1);

@@ -984,6 +984,18 @@
     "Connected · {count} collections": "Connexion établie · {count} collections",
     "Directory only": "Annuaire uniquement",
     "Employment history available": "Historique professionnel disponible",
-    "Unsupported employee schema": "Schéma du personnel non pris en charge"
+    "Unsupported employee schema": "Schéma du personnel non pris en charge",
+    "Review sync": "Vérifier la synchronisation",
+    "Sync employees": "Synchroniser les employés",
+    "Pause sync": "Suspendre la synchronisation",
+    "Source field": "Champ source",
+    "Already linked to another person.": "Déjà lié à une autre personne.",
+    "Review failed. Refresh the source and check the rules.": "Échec du contrôle. Actualisez la source et vérifiez les règles.",
+    "Apply and enable schedule": "Appliquer et activer la planification",
+    "Changed {count} · Skipped {skipped}": "Modifications {count} · Ignorés {skipped}",
+    "Linked without changes": "Associé sans modification",
+    "Pending review": "À examiner",
+    "New card": "Nouvelle fiche",
+    "Update card": "Modifier la fiche"
   }
 }

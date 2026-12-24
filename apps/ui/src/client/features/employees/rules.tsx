@@ -36,7 +36,7 @@ export function RuleBuilder({
   mapping: Map<string, string>;
 }) {
   const t = useUiText();
-  const [preset, setPreset] = useState("standard");
+  const [preset, setPreset] = useState("groups" in rules ? "custom" : "standard");
   const mapped = new Set(mapping.values());
   const groups = "groups" in rules ? rules.groups : [];
   const choices = [...fields].sort((a, b) => Number(mapped.has(b)) - Number(mapped.has(a)));

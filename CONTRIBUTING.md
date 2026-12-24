@@ -113,3 +113,7 @@ If the user requests local-only work, stop before ship and report what remains u
 A successful command confirms the stable [GitHub Release](https://github.com/iwonz/org-tools/releases)
 and the [public GHCR package](https://github.com/iwonz/org-tools/pkgs/container/org-tools).
 No self-hosted installation is changed.
+
+Use `just test-1c-postgres` for an isolated test of the simulator, mapping, review,
+identity writes and scheduled replay. The recipe creates temporary PostgreSQL storage
+and a fresh installation, and removes both on exit.

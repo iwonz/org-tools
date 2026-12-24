@@ -37,12 +37,14 @@ function example(value: unknown) {
 
 export function Mapping({
   source,
+  sourceHeading,
   labels,
   definitions,
   mapping,
   onChange,
 }: {
   source: ImportSource;
+  sourceHeading?: string;
   labels: Map<string, string>;
   definitions: CustomEmployeeFieldDefinition[];
   mapping: Map<string, string>;
@@ -122,7 +124,7 @@ export function Mapping({
       )}
       <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] gap-3 border-y bg-muted/30 px-4 py-2 text-xs font-medium text-muted-foreground">
         <span>{t("Employee field")}</span>
-        <span>{t("JSON key")}</span>
+        <span>{sourceHeading ?? t("JSON key")}</span>
       </div>
       <div
         key={showCustom ? "custom" : "standard"}

@@ -447,3 +447,11 @@ are separate from person references. Multiple active jobs suppress ambiguous job
 A dismissal is effective after the final working day, using UTC calendar boundaries.
 Unknown events, duplicate timestamps per job, missing employees and incomplete
 history abort the snapshot. Optional structure and history capabilities remain distinct.
+
+A Next.js Node startup hook checks due sources every 15 seconds. Workers claim one
+source with SKIP LOCKED, a fresh revision and a four-minute lease. A stale result
+cannot commit after a competing claim, edit, pause or Restore. Failures retry at the
+configured interval. Installation-local links reserve each Employee for one source,
+including missing targets. Scheduling, audit, the organization document and identity
+indexes commit atomically after a fresh read. Preview digests cover the snapshot, rules,
+source version, bindings and both local revisions.

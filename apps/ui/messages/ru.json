@@ -984,6 +984,18 @@
     "Connected · {count} collections": "Подключено · Коллекций {count}",
     "Directory only": "Только справочник",
     "Employment history available": "Есть кадровая история",
-    "Unsupported employee schema": "Схема сотрудников не поддерживается"
+    "Unsupported employee schema": "Схема сотрудников не поддерживается",
+    "Review sync": "Сверить с 1С",
+    "Sync employees": "Синхронизировать сотрудников",
+    "Pause sync": "Приостановить синхронизацию",
+    "Source field": "Поле источника",
+    "Already linked to another person.": "Уже связано с другим физлицом.",
+    "Review failed. Refresh the source and check the rules.": "Сверка не удалась. Обновите источник и проверьте правила.",
+    "Apply and enable schedule": "Применить и запустить по расписанию",
+    "Changed {count} · Skipped {skipped}": "Изменено {count} · Пропущено {skipped}",
+    "Linked without changes": "Связано без изменений",
+    "Pending review": "Требуется проверка",
+    "New card": "Новая карточка",
+    "Update card": "Обновление карточки"
   }
 }

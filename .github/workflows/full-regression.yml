@@ -65,6 +65,10 @@ jobs:
         run: |
           docker compose --env-file .env -f compose.yaml -f compose.dev.yaml restart app
           ./bin/org-tools-dev-check
+      - name: Verify employee sync on the disposable database
+        run: |
+          docker compose --env-file .env -f compose.yaml -f compose.dev.yaml stop app
+          ./bin/org-tools run --no-deps env ORG_TOOLS_TEST_1C=isolated pnpm test:unit scripts/onec/database
       - if: always()
         run: ./bin/org-tools down
 

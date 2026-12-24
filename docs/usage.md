@@ -410,3 +410,17 @@ Actual editions, access rights and customizations vary. Before enabling any writ
 compare a preview with known records in a test base. The simulator covers all three
 contracts. It does not certify a live configuration. Composite display names are never
 split automatically. Contact details in separate tables require a compatible projection.
+
+### Review and activate employee sync
+
+Open **Review sync** on a saved source. Use the two field tabs and duplicate checks
+as in JSON import. Choose fields the source owns. Mapped nonempty values replace local
+values when updates are enabled. Blank values preserve local edits. Existing email
+changes need Administration. Leave unmapped fields under local control.
+
+Preview creates, changes and skipped rows. A match can establish a link without
+changing the card. A conflicting or missing target stays out of the batch. Correct the
+source or adjust the rules and preview again. Confirming reads the source again and
+requires an unchanged review. Use **Pause sync** before reconfiguration. Manual sources
+run once per confirmation. Other sources run on the selected interval after approval.
+Regular reviews use stable person references. Deleting a connection releases its links.

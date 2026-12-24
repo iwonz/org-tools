@@ -1,23 +1,22 @@
+import { authorize, readSource } from "./authority";
+import { manual } from "./sync";
+
+export { startSchedule } from "./sync";
+
 import { randomUUID } from "node:crypto";
 import type { PoolClient } from "pg";
 import type { Source } from "@/lib/modules/integrations";
 import type { AuthenticatedSession } from "@/server/auth-service";
-import { assertActiveSession, withDatabaseTransaction } from "@/server/database";
-import { AuthorizationDeniedError } from "@/server/organization-authorization";
-import { appendAuditEvent, assertSuperAdmin } from "@/server/organization-repository";
+import { withDatabaseTransaction } from "@/server/database";
+
+import { appendAuditEvent } from "@/server/organization-repository";
 import { identifier } from "@/server/provider-settings";
 import { exactRecord } from "@/server/request-security";
 import { loadRuntimeConfig } from "@/server/runtime-config";
 import { hrPurpose, seal } from "../../../../scripts/credential-seal.mjs";
 import { layout } from "./adapter";
 import { parseChange } from "./decode";
-import { allowedRoot, clientFor, type PrivateSource } from "./odata";
-
-async function authorize(client: PoolClient, session: AuthenticatedSession) {
-  if (session.role.systemKey !== "superAdmin") throw new AuthorizationDeniedError();
-  await assertActiveSession(client, session.account.id, session.sessionId);
-  await assertSuperAdmin(client, session.account.id);
-}
+import { allowedRoot, clientFor } from "./odata";
 
 async function changeSource(client: PoolClient, session: AuthenticatedSession, value: unknown) {
   const change = parseChange(value);
@@ -64,20 +63,6 @@ async function changeSource(client: PoolClient, session: AuthenticatedSession, v
   });
 }
 
-async function readSource(session: AuthenticatedSession, id: string, revision: string) {
-  return withDatabaseTransaction(async (client) => {
-    await authorize(client, session);
-    const found = (
-      await client.query<PrivateSource>("SELECT * FROM hr_sources WHERE id=$1 AND revision=$2", [
-        id,
-        revision,
-      ])
-    ).rows[0];
-    if (!found) throw new SyntaxError();
-    return found;
-  });
-}
-
 async function probe(session: AuthenticatedSession, value: unknown) {
   const v = exactRecord(value, ["type", "id", "revision"]);
   const source = await readSource(session, identifier(v.id), identifier(v.revision));
@@ -118,6 +103,16 @@ async function probe(session: AuthenticatedSession, value: unknown) {
 }
 
 export async function sources(session: AuthenticatedSession, command?: unknown) {
+  if (
+    command &&
+    typeof command === "object" &&
+    "type" in command &&
+    ["inspect", "preview", "apply", "pause"].includes(String(command.type))
+  ) {
+    const response = await manual(session, command);
+    if (response) return response;
+    command = undefined;
+  }
   if (command && typeof command === "object" && "type" in command && command.type === "check") {
     await probe(session, command);
     command = undefined;

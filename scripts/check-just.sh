@@ -26,6 +26,7 @@ expect() {
 
 just | grep -q 'typecheck'
 test ! -e .env
+expect '<validate><exec><env><ORG_TOOLS_TEST_1C=isolated><pnpm><test:unit><scripts/onec/database>' test-1c-postgres
 expect '<simulator>' dev-1c
 expect '<probe>' probe-1c
 expect '<run><--no-deps><pnpm><test:unit><onec>' test-1c

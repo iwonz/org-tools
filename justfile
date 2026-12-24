@@ -38,6 +38,11 @@ test-1c:
 test-1c-integration:
     ./bin/org-tools run --no-deps pnpm test:unit scripts/onec
 
+# Exercise the 1C reader, review and worker against disposable PostgreSQL
+[group('checks')]
+test-1c-postgres:
+    ./bin/org-tools validate exec env ORG_TOOLS_TEST_1C=isolated pnpm test:unit scripts/onec/database
+
 # Read explicit HTTPS metadata using a JSON object on stdin
 [group('checks')]
 probe-1c:

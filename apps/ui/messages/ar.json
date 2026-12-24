@@ -984,6 +984,18 @@
     "Connected · {count} collections": "متصل · {count} مجموعات",
     "Directory only": "الدليل فقط",
     "Employment history available": "سجل العمل متاح",
-    "Unsupported employee schema": "بنية الموظفين غير مدعومة"
+    "Unsupported employee schema": "بنية الموظفين غير مدعومة",
+    "Review sync": "مراجعة المزامنة",
+    "Sync employees": "مزامنة الموظفين",
+    "Pause sync": "إيقاف المزامنة مؤقتًا",
+    "Source field": "حقل المصدر",
+    "Already linked to another person.": "مرتبط بالفعل بشخص آخر.",
+    "Review failed. Refresh the source and check the rules.": "تعذرت المراجعة. حدّث المصدر وتحقق من القواعد.",
+    "Apply and enable schedule": "تطبيق وتفعيل الجدولة",
+    "Changed {count} · Skipped {skipped}": "تم تغيير {count} · تم تخطي {skipped}",
+    "Linked without changes": "مرتبط دون تغييرات",
+    "Pending review": "بانتظار المراجعة",
+    "New card": "بطاقة جديدة",
+    "Update card": "تحديث البطاقة"
   }
 }

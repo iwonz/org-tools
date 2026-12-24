@@ -984,6 +984,18 @@
     "Connected · {count} collections": "已连接 · {count} 个集合",
     "Directory only": "仅通讯录",
     "Employment history available": "可读取任职历史",
-    "Unsupported employee schema": "不支持此员工结构"
+    "Unsupported employee schema": "不支持此员工结构",
+    "Review sync": "核对同步",
+    "Sync employees": "同步员工",
+    "Pause sync": "暂停同步",
+    "Source field": "来源字段",
+    "Already linked to another person.": "已关联其他人员。",
+    "Review failed. Refresh the source and check the rules.": "核对失败。请刷新来源并检查规则。",
+    "Apply and enable schedule": "应用并启用计划",
+    "Changed {count} · Skipped {skipped}": "已更改 {count} · 已跳过 {skipped}",
+    "Linked without changes": "已关联，无变更",
+    "Pending review": "待审核",
+    "New card": "新建档案",
+    "Update card": "更新档案"
   }
 }

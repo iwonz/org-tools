@@ -71,7 +71,7 @@ export const modules = {
     screenshots: ["access", "authentication", "administration"],
   },
   integrations: {
-    sources: ["app/api/admin/integrations/route"],
+    sources: ["app/api/admin/integrations/route", "instrumentation"],
     owns: "Employee source configuration, verification and synchronization",
     specs: ["hr-integrations", "privacy-safety", "authorization-and-access-control"],
     tests: ["modules/integrations/", "scripts/onec/"],

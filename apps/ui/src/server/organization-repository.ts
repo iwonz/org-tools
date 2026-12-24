@@ -151,7 +151,11 @@ const pruneServerEvents = async (client: PoolClient): Promise<void> => {
   );
 };
 
-async function notifyOrganization(client: PoolClient, revision: number, securityRevision: number) {
+export async function notifyOrganization(
+  client: PoolClient,
+  revision: number,
+  securityRevision: number,
+) {
   await client.query(
     `INSERT INTO server_events
            (organization_revision, security_revision, event_kind, account_id)

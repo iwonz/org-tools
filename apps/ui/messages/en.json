@@ -984,6 +984,18 @@
     "Connected · {count} collections": "Connected · {count} collections",
     "Directory only": "Directory only",
     "Employment history available": "Employment history available",
-    "Unsupported employee schema": "Unsupported employee schema"
+    "Unsupported employee schema": "Unsupported employee schema",
+    "Review sync": "Review sync",
+    "Sync employees": "Sync employees",
+    "Pause sync": "Pause sync",
+    "Source field": "Source field",
+    "Already linked to another person.": "Already linked to another person.",
+    "Review failed. Refresh the source and check the rules.": "Review failed. Refresh the source and check the rules.",
+    "Apply and enable schedule": "Apply and enable schedule",
+    "Changed {count} · Skipped {skipped}": "Changed {count} · Skipped {skipped}",
+    "Linked without changes": "Linked without changes",
+    "Pending review": "Pending review",
+    "New card": "New card",
+    "Update card": "Update card"
   }
 }

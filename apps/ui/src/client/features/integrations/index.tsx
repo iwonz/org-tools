@@ -14,6 +14,8 @@ import {
   simulation,
 } from "@/lib/modules/integrations";
 
+import { Sync } from "./sync";
+
 const labels: Record<Settings["profile"], UiTextKey> = {
   auto: "Detect automatically",
   zup: "1C Payroll and HR",
@@ -70,6 +72,15 @@ export function Integrations({ token }: { token: string | null }) {
   }, [reload]);
   const describe = (item: Source["history"][number]) => {
     switch (item.event) {
+      case "paused":
+        return t("Paused");
+      case "synced":
+        return t("Changed {count} · Skipped {skipped}", {
+          count: item.count ?? 0,
+          skipped: item.skipped ?? 0,
+        });
+      case "error":
+        return t("Review failed. Refresh the source and check the rules.");
       case "saved":
         return t("Save source");
       case "checked":
@@ -331,6 +342,13 @@ export function Integrations({ token }: { token: string | null }) {
                   {describe(source.history[0])}
                 </p>
               )}
+              <Sync
+                key={source.revision}
+                source={source}
+                token={token}
+                busy={pending}
+                reload={reload}
+              />
               <details className="border-t pt-3 text-sm">
                 <summary className="cursor-pointer text-muted-foreground">
                   {t("Activity log")}

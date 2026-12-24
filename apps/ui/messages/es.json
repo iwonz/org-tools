@@ -984,6 +984,18 @@
     "Connected · {count} collections": "Conectado · {count} colecciones",
     "Directory only": "Solo directorio",
     "Employment history available": "Historial laboral disponible",
-    "Unsupported employee schema": "Esquema de empleados no compatible"
+    "Unsupported employee schema": "Esquema de empleados no compatible",
+    "Review sync": "Revisar sincronización",
+    "Sync employees": "Sincronizar empleados",
+    "Pause sync": "Pausar sincronización",
+    "Source field": "Campo de origen",
+    "Already linked to another person.": "Ya vinculado a otra persona.",
+    "Review failed. Refresh the source and check the rules.": "Error al revisar. Actualiza el origen y verifica las reglas.",
+    "Apply and enable schedule": "Aplicar y activar programación",
+    "Changed {count} · Skipped {skipped}": "Cambios {count} · Omitidos {skipped}",
+    "Linked without changes": "Vinculado sin cambios",
+    "Pending review": "Pendiente de revisión",
+    "New card": "Ficha nueva",
+    "Update card": "Actualizar ficha"
   }
 }

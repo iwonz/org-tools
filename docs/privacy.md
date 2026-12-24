@@ -141,3 +141,8 @@ are installation-specific and cleared by Restore. Recreate connections explicitl
 Employee projections request only the documented directory and assignment fields.
 Payroll amounts, government identifiers and arbitrary extensions are outside the
 projection. Checking a connection reads metadata only.
+
+Only a Super Administrator can request field samples or the review of incoming
+employee changes. Scheduling reads an explicitly approved source. A scheduled action
+has a system actor. Local person links, field rules and activity counts stay outside
+backups. The integration does not retain raw responses or log field values.

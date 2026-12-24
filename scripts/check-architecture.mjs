@@ -18,6 +18,7 @@ export const architectureZone = (path) => {
   if (normalized.startsWith("packages/types/")) return "types";
   if (normalized.startsWith("apps/ui/src/i18n/")) return "i18n";
   if (normalized.startsWith("apps/ui/src/lib/")) return "lib";
+  if (normalized === "apps/ui/src/instrumentation.ts") return "server";
   if (normalized.startsWith("apps/ui/src/server/")) return "server";
   if (normalized.startsWith("apps/ui/src/client/features/")) return "components";
   if (normalized.startsWith("apps/ui/src/client/runtime/")) return "stores";
