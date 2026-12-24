@@ -26,6 +26,10 @@ expect() {
 
 just | grep -q 'typecheck'
 test ! -e .env
+expect '<simulator>' dev-1c
+expect '<probe>' probe-1c
+expect '<run><--no-deps><pnpm><test:unit><onec>' test-1c
+expect '<run><--no-deps><pnpm><test:unit><scripts/onec>' test-1c-integration
 expect '<env><init>' init
 expect '<dev><-d>' dev -d
 for task in format lint typecheck build; do

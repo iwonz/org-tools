@@ -51,6 +51,28 @@ from the actual diff. Use `just full` for validation infrastructure and release
 work. Full tests empty PostgreSQL and restart, the non-root production image, all browser scenarios,
 and both 56-PNG passes. Sync and archive OpenSpec before integration.
 
+## Simulate employee sources
+
+Start `just dev-1c` after `just init`. Open [the simulator](http://127.0.0.1:8181)
+and pick ZUP, ERP or Accounting. Reset the population, choose a contract and effective
+date, then apply or undo changes. Reset clears that profile, including failures.
+The in-memory toolbox process publishes only on loopback. Stop it with Ctrl+C.
+No product schema or application credentials are needed for simulated requests.
+
+Use `/{profile}/odata/standard.odata/` with `zup`, `erp` or `accounting`.
+Read `$metadata`, a collection or its `/$count`. Collections support `$select`,
+`$skip` and `$top` with pages of up to 500 rows. Partial mode fails after page one.
+These are synthetic contracts with English aliases. They exercise client behavior
+without certifying any particular vendor release. Run `just test-1c` for all related
+tests or `just test-1c-integration` for the offline HTTP suite included in CI.
+
+For a separate operator-controlled live check, pipe a single JSON object with
+`url` (the HTTPS OData service root), `user` and `password` into `just probe-1c`
+from a local secret manager. Use a read-only service identity on a disposable test base.
+Keep input out of history and source control. Only metadata counts are printed.
+Confirm each release's entity names and staffing semantics with fictional records
+before claiming support. Live checks never run in public CI.
+
 ## Publish
 
 Contributors submit reviewed changes through a pull request. Agents delivering directly to the

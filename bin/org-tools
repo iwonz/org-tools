@@ -306,6 +306,14 @@ case "${1:-}" in
   dev-clean)
     compose_dev down --volumes
     ;;
+  simulator)
+    prepare_development toolbox toolbox
+    compose_dev run --rm --no-deps --name "$compose_project_name-onec" -p 127.0.0.1:8181:8181 toolbox node scripts/onec/server.mjs
+    ;;
+  probe)
+    prepare_development toolbox toolbox
+    compose_dev run --rm --no-deps -T toolbox node scripts/onec/probe.mjs
+    ;;
   run)
     shift
     run_target=toolbox
@@ -401,7 +409,7 @@ case "${1:-}" in
     exec "$repository_root/bin/org-tools-docker-run" "$@"
     ;;
   *)
-    echo "Usage: ./bin/org-tools {env {init|validate}|up|down|logs|dev|dev-build|dev-clean|run|validate {fast|changed|full|gallery|exec}|migrate|docker-run|reset-super-admin-password}" >&2
+    echo "Usage: ./bin/org-tools {env {init|validate}|up|down|logs|dev|dev-build|dev-clean|simulator|probe|run|validate {fast|changed|full|gallery|exec}|migrate|docker-run|reset-super-admin-password}" >&2
     exit 2
     ;;
 esac

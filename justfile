@@ -23,6 +23,26 @@ env-check:
 dev *args:
     ./bin/org-tools dev "$@"
 
+# Serve the isolated 1C simulator at http://127.0.0.1:8181
+[group('development')]
+dev-1c:
+    ./bin/org-tools simulator
+
+# Run offline 1C scenarios
+[group('checks')]
+test-1c:
+    ./bin/org-tools run --no-deps pnpm test:unit onec
+
+# Run the HTTP contract suite in the toolbox
+[group('checks')]
+test-1c-integration:
+    ./bin/org-tools run --no-deps pnpm test:unit scripts/onec
+
+# Read explicit HTTPS metadata using a JSON object on stdin
+[group('checks')]
+probe-1c:
+    ./bin/org-tools probe
+
 # Start the webpack fallback
 [group('development')]
 dev-webpack *args:
