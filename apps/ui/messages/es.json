@@ -1009,6 +1009,14 @@
     "Ignore event": "Ignorar evento",
     "Employment rules": "Reglas laborales",
     "Final exits suspend access and revoke sessions. Returns never restore access automatically.": "La baja final suspende el acceso y cierra sesiones. La reincorporación no restaura el acceso automáticamente.",
-    "Final exits {count}": "Bajas definitivas {count}"
+    "Final exits {count}": "Bajas definitivas {count}",
+    "Sync teams and managers": "Sincronizar equipos y responsables",
+    "Updates the system view and manager permissions. Manual teams and custom views are preserved.": "Actualiza la vista del sistema y los permisos de responsables. Conserva equipos manuales y vistas personalizadas.",
+    "Team changes {count}": "Cambios en equipos {count}",
+    "Team sync held. Check skipped rows, parents, managers and local edits.": "Estructura pendiente. Revisa filas omitidas, jerarquía, responsables y cambios locales.",
+    "Replaces local team edits": "Reemplazará cambios locales del equipo",
+    "Parent team": "Equipo superior",
+    "Team manager": "Responsable del equipo",
+    "Department data unavailable": "Sin datos de equipos"
   }
 }

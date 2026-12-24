@@ -95,3 +95,85 @@ it("prevents unconfirmed exits, protects administrators and respects review poli
     ).summary.skipped,
   ).toBe(1);
 });
+
+it("keeps local teams, custom views and layout while detecting divergent managed membership", async () => {
+  const { structure } = await import("./structure");
+  const { attach, employees } = reconcile("a", data, org, plan, []);
+  const first = org.views[0];
+  if (!first) throw new Error();
+  const custom = { ...first, id: crypto.randomUUID(), kind: "custom" as const, name: "Local" };
+  const local = { ...org, employees, views: [first, custom] };
+  const team = { id: "root", name: "Studio", org: "", parent: "" };
+  const job = { id: "one", department: "root", position: "Analyst", leader: true, org: "" };
+  const history: Snapshot = {
+    ...data,
+    capability: "history",
+    structure: true,
+    leadership: true,
+    units: [team],
+    people: [{ ...person, jobs: [job] }],
+  };
+  expect(structure(local, history, attach, [], false, true, false).views).toBe(local.views);
+  const initial = structure(local, history, attach, [], true, true, false);
+  expect(initial.held).toBe(false);
+  expect(initial.views[1]).toBe(custom);
+  const system = initial.views[0];
+  const unit = system?.structure.units[0];
+  if (!unit || !system) throw new Error();
+  const retained = { ...unit, id: crypto.randomUUID(), name: "Existing", bossEmployeeId: null };
+  const edited = { ...unit, x: 1500, noteMarkdown: "Local", name: "Local edit" };
+  const changed = {
+    ...local,
+    views: [{ ...system, structure: { ...system.structure, units: [retained, edited] } }, custom],
+  };
+  expect(structure(changed, history, attach, initial.managed, true, false, false).held).toBe(true);
+  const override = structure(changed, history, attach, initial.managed, true, true, false);
+  expect(override.changes[0]?.override).toBe(true);
+  expect(override.views[0]?.structure.units[0]).toBe(retained);
+  expect(override.views[0]?.structure.units[1]).toMatchObject({
+    x: 1500,
+    name: "Studio",
+    noteMarkdown: "Local",
+    id: unit.id,
+  });
+  expect(override.views[1]).toBe(custom);
+  expect(
+    structure(
+      { ...changed, views: override.views },
+      history,
+      attach,
+      override.managed,
+      true,
+      false,
+      false,
+    ).changes,
+  ).toHaveLength(0);
+  expect(
+    structure(
+      local,
+      { ...history, units: [{ ...team, parent: "root" }] },
+      attach,
+      [],
+      true,
+      true,
+      false,
+    ).held,
+  ).toBe(true);
+  expect(structure(local, history, attach, [], true, true, true).held).toBe(true);
+  const clash = {
+    ...history,
+    people: [...history.people, { ...person, key: "other", jobs: [job] }],
+  };
+  expect(
+    structure(
+      local,
+      clash,
+      [...attach, { source_id: "a", person_id: "other", employee_id: crypto.randomUUID() }],
+      [],
+      true,
+      true,
+      false,
+    ).held,
+  ).toBe(true);
+  expect(() => parsePlan({ ...plan, syncTeams: true }, data, org)).toThrow();
+});

@@ -1009,6 +1009,14 @@
     "Ignore event": "Игнорировать событие",
     "Employment rules": "Кадровые правила",
     "Final exits suspend access and revoke sessions. Returns never restore access automatically.": "При увольнении с последнего места работы доступ блокируется, сессии завершаются. При возвращении доступ восстановит администратор.",
-    "Final exits {count}": "Увольнений {count}"
+    "Final exits {count}": "Увольнений {count}",
+    "Sync teams and managers": "Синхронизировать команды и руководителей",
+    "Updates the system view and manager permissions. Manual teams and custom views are preserved.": "Обновляет системное представление и права руководителей. Ручные команды и пользовательские представления сохраняются.",
+    "Team changes {count}": "Изменения в командах {count}",
+    "Team sync held. Check skipped rows, parents, managers and local edits.": "Структура не обновлена. Проверьте пропущенные строки, связи команд, руководителей и ручные правки.",
+    "Replaces local team edits": "Заменит локальные изменения команды",
+    "Parent team": "Вышестоящая команда",
+    "Team manager": "Руководитель команды",
+    "Department data unavailable": "Нет данных о структуре команд"
   }
 }

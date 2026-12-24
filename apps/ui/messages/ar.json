@@ -1009,6 +1009,14 @@
     "Ignore event": "تجاهل الحدث",
     "Employment rules": "قواعد التوظيف",
     "Final exits suspend access and revoke sessions. Returns never restore access automatically.": "تعلّق المغادرة النهائية الوصول وتنهي الجلسات. العودة لا تستعيد الوصول تلقائيًا.",
-    "Final exits {count}": "المغادرون نهائيًا {count}"
+    "Final exits {count}": "المغادرون نهائيًا {count}",
+    "Sync teams and managers": "مزامنة الفرق والمديرين",
+    "Updates the system view and manager permissions. Manual teams and custom views are preserved.": "يحدّث عرض النظام وصلاحيات المديرين ويحافظ على الفرق اليدوية والعروض المخصصة.",
+    "Team changes {count}": "تعديلات الفرق {count}",
+    "Team sync held. Check skipped rows, parents, managers and local edits.": "تم تعليق تحديث الفرق. تحقق من الصفوف المتخطاة والتسلسل والمديرين والتعديلات المحلية.",
+    "Replaces local team edits": "يستبدل تعديلات الفريق المحلية",
+    "Parent team": "الفريق الرئيسي",
+    "Team manager": "مدير الفريق",
+    "Department data unavailable": "بيانات الفرق غير متاحة"
   }
 }

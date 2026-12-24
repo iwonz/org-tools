@@ -1270,6 +1270,68 @@ test("@regression @access manages private employee integrations", async ({ page 
   await panel.getByLabel("Sync interval").selectOption("60");
   await panel.getByRole("button", { name: "Save source" }).click();
   await expect(panel.getByText(/Every 60 min/)).toBeVisible();
+  const pattern = "**/api/admin/integrations";
+  await page.route(pattern, async (route) => {
+    const request = route.request();
+    if (request.method() !== "POST") return route.continue();
+    const input = request.postDataJSON();
+    if (input.type === "inspect")
+      return route.fulfill({
+        json: {
+          definitions: [],
+          sample: { Email: "avery@example.test" },
+          keys: ["Email"],
+          structure: true,
+          plan: {
+            actions: { hire: "auto", transfer: "auto", termination: "auto", return: "review" },
+            capability: "history",
+            mapping: [["Email", "email"]],
+            rules: { groups: [["email"]], updateExisting: true },
+            syncTeams: false,
+          },
+        },
+      });
+    if (input.type === "preview")
+      return route.fulfill({
+        json: {
+          teams: input.plan.syncTeams
+            ? [
+                {
+                  id: "example",
+                  name: "Studio team",
+                  oldName: "",
+                  parent: "",
+                  oldParent: "",
+                  leader: "Avery",
+                  oldLeader: "",
+                  added: ["Avery"],
+                  removed: [],
+                  override: false,
+                },
+              ]
+            : [],
+          held: false,
+          rows: [{ key: "example", name: "Avery", status: "create", transition: "hire" }],
+          created: 1,
+          skipped: 0,
+          updated: 0,
+          dismissals: 0,
+          digest: "preview",
+        },
+      });
+    return route.continue();
+  });
+  await panel.getByRole("button", { name: "Review sync" }).click();
+  const teams = panel.getByRole("checkbox", { name: "Sync teams and managers" });
+  await expect(teams).not.toBeChecked();
+  await teams.check();
+  await panel.getByRole("button", { name: "Preview", exact: true }).click();
+  await expect(panel.getByText("Studio team", { exact: true })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Apply and enable schedule" })).toBeEnabled();
+  await teams.uncheck();
+  await expect(panel.getByRole("button", { name: "Apply and enable schedule" })).toHaveCount(0);
+  await panel.getByRole("button", { name: "Cancel", exact: true }).click();
+  await page.unroute(pattern);
   const stale = await page.request.post(api, {
     headers: mutationHeaders(session.csrfToken),
     data: { type: "remove", id, revision },

@@ -42,6 +42,7 @@ export function Sync({ source, token, busy, reload }: Props) {
   const [error, setError] = useState(false);
   const [draft, setDraft] = useState<Setup | null>(null);
   const [review, setReview] = useState<Review | null>(null);
+  const [teamLimit, setTeamLimit] = useState(30);
   const [limit, setLimit] = useState(40);
   const [skips, setSkips] = useState(false);
   const fields = draft?.definitions ?? [];
@@ -80,6 +81,7 @@ export function Sync({ source, token, busy, reload }: Props) {
       if (type === "preview") {
         setReview(body);
         setLimit(40);
+        setTeamLimit(30);
         setSkips(false);
       }
       if (type === "apply") {
@@ -185,6 +187,24 @@ export function Sync({ source, token, busy, reload }: Props) {
               </p>
             )}
           </section>
+          <div className="space-y-1 rounded-xl border bg-card p-4">
+            <label className="flex items-center gap-2 font-semibold">
+              <input
+                type="checkbox"
+                checked={draft.plan.syncTeams}
+                disabled={!draft.structure}
+                onChange={(e) => change({ syncTeams: e.currentTarget.checked })}
+              />
+              {t("Sync teams and managers")}
+            </label>
+            <p className="text-xs text-muted-foreground">
+              {t(
+                draft.structure
+                  ? "Updates the system view and manager permissions. Manual teams and custom views are preserved."
+                  : "Department data unavailable",
+              )}
+            </p>
+          </div>
           <div className="flex flex-wrap items-center gap-3">
             <Button variant="outline" disabled={!mapping.size} onClick={() => void run("preview")}>
               {t("Preview")}
@@ -218,6 +238,50 @@ export function Sync({ source, token, busy, reload }: Props) {
           </div>
           {review && (
             <>
+              {review.held && (
+                <p role="alert" className="text-destructive">
+                  {t("Team sync held. Check skipped rows, parents, managers and local edits.")}
+                </p>
+              )}
+              {draft.plan.syncTeams && !review.held && (
+                <section className="space-y-2 rounded-xl border p-3">
+                  <h3 className="font-semibold">
+                    {t("Team changes {count}", { count: review.teams.length })}
+                  </h3>
+                  <div className="max-h-72 divide-y overflow-y-auto">
+                    {review.teams.slice(0, teamLimit).map((team) => (
+                      <div key={team.id} className="space-y-1 py-2 text-xs wrap-anywhere">
+                        <strong>
+                          {team.oldName && team.name !== team.oldName ? team.oldName + " → " : ""}
+                          {team.name}
+                        </strong>
+                        {team.override && (
+                          <p className="font-semibold text-destructive">
+                            {t("Replaces local team edits")}
+                          </p>
+                        )}
+                        <div>
+                          {t("Parent team")} · {team.oldParent || "—"} → {team.parent || "—"}
+                        </div>
+                        <div>
+                          {t("Team manager")} · {team.oldLeader || "—"} → {team.leader || "—"}
+                        </div>
+                        {team.removed.length > 0 && (
+                          <p className="text-destructive">− {team.removed.join(", ")}</p>
+                        )}
+                        {team.added.length > 0 && (
+                          <p className="text-signal">+ {team.added.join(", ")}</p>
+                        )}
+                      </div>
+                    ))}
+                    {teamLimit < review.teams.length && (
+                      <Button variant="ghost" onClick={() => setTeamLimit(teamLimit + 50)}>
+                        {t("Show more")}
+                      </Button>
+                    )}
+                  </div>
+                </section>
+              )}
               <div className="max-h-80 divide-y overflow-y-auto rounded-xl border">
                 {visible.slice(0, limit).map((r) => (
                   <div className="space-y-1 p-3 wrap-anywhere" key={r.key}>
@@ -260,7 +324,9 @@ export function Sync({ source, token, busy, reload }: Props) {
                 )}
               </div>
               <Button
-                disabled={review.skipped === review.rows.length}
+                disabled={
+                  review.held || (review.skipped === review.rows.length && !review.teams.length)
+                }
                 onClick={() => void run("apply")}
               >
                 {t(source.settings.minutes ? "Apply and enable schedule" : "Sync employees")}

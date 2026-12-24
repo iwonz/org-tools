@@ -79,7 +79,12 @@ export function Integrations({ token }: { token: string | null }) {
           t("Changed {count} · Skipped {skipped}", {
             count: item.count ?? 0,
             skipped: item.skipped ?? 0,
-          }) + (item.dismissals ? " · " + t("Final exits {count}", { count: item.dismissals }) : "")
+          }) +
+          (item.dismissals ? " · " + t("Final exits {count}", { count: item.dismissals }) : "") +
+          (item.teamCount ? " · " + t("Team changes {count}", { count: item.teamCount }) : "") +
+          (item.held
+            ? " · " + t("Team sync held. Check skipped rows, parents, managers and local edits.")
+            : "")
         );
       case "error":
         return t("Review failed. Refresh the source and check the rules.");

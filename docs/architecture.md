@@ -461,3 +461,10 @@ with each employee link. A missing previously accepted reference blocks transiti
 Only changed checkpoints are written. Scheduled policy holds are reevaluated against
 current data at manual review. Suspension increments the security revision and
 revokes sessions atomically with the lifecycle audit and checkpoint.
+
+Each enabled source owns a set of external department references mapped to local
+system View UUIDs. A digest covers the name, parent, manager, ordered membership
+and positions. Local drift pauses structural updates pending a manual review.
+The projection validates the tree and canvas references before writing. Explicit
+leaders are members. New teams use the Editor layout routine. Any accepted team
+change advances both organization and security revisions.

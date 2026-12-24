@@ -137,6 +137,7 @@ export type Snapshot = {
   capability: Capability;
   keys: string[];
   organizations: { id: string; name: string }[];
+  leadership?: boolean;
   structure: boolean;
 };
 function events(rows: RecordRow[], today: string, employees: Map<string, RecordRow>) {
@@ -223,6 +224,8 @@ export async function snapshot(
       throw new SyntaxError();
     const position = text(state?.row.Position ?? positions.get(positionKey)?.Description);
     record.ended = false;
+    if (l.history?.fields.has("Leader") && typeof state?.row.Leader !== "boolean")
+      throw new SyntaxError();
     record.jobs.push({ id, org, department, position, leader: state?.row.Leader === true });
     if (record.jobs.length === 1) {
       Object.assign(record.values, {
@@ -254,6 +257,7 @@ export async function snapshot(
     organizations: organizations.sort(compare),
     keys,
     capability: l.capability,
+    leadership: !!l.history?.fields.has("Leader"),
     structure: !!(l.units?.fields.has("Parent_Key") && l.history?.fields.has("Department_Key")),
   };
 }

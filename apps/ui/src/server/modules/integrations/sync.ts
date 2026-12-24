@@ -24,8 +24,9 @@ import { authorize, readSource } from "./authority";
 import { type Account, decide } from "./lifecycle";
 import { allowedRoot, clientFor, type PrivateSource } from "./odata";
 import { type Link, parsePlan, setup } from "./plan";
+import { structure, type TeamLink } from "./structure";
 
-type Stored = PrivateSource & { plan: Plan | null };
+type Stored = PrivateSource & { plan: Plan | null; managed_units: TeamLink[] };
 type Session = AuthenticatedSession | null;
 async function current(client: PoolClient, source: Source, session: Session) {
   if (session) await authorize(client, session);
@@ -88,6 +89,15 @@ async function execute(source: PrivateSource, session: Session, command: Command
     ).rows;
     const result = decide(source.id, data, org, plan, links, accounts, !!session);
     const { summary, employees, attach } = result;
+    const teams = structure(
+      { ...org, employees },
+      data,
+      [...links.filter((l) => l.source_id === source.id), ...attach],
+      saved.managed_units,
+      plan.syncTeams,
+      !!session,
+      summary.skipped > 0,
+    );
     const digest = createHash("sha256")
       .update(
         JSON.stringify([
@@ -96,6 +106,8 @@ async function execute(source: PrivateSource, session: Session, command: Command
           data,
           links,
           accounts,
+          saved.managed_units,
+          teams.held,
           plan,
           local.revision,
           local.securityRevision,
@@ -103,15 +115,20 @@ async function execute(source: PrivateSource, session: Session, command: Command
       )
       .digest("hex");
     if (command.type === "preview") {
-      const review: Review = { digest, ...summary };
+      const review: Review = { digest, ...summary, teams: teams.changes, held: teams.held };
       if (Buffer.byteLength(JSON.stringify(review)) > 16 * 1024 * 1024) throw new SyntaxError();
       return review;
     }
-    if (session && (command.digest !== digest || summary.skipped === summary.rows.length))
+    if (
+      session &&
+      (command.digest !== digest ||
+        teams.held ||
+        (summary.skipped === summary.rows.length && !teams.changes.length))
+    )
       throw new SyntaxError();
     const correlationId = randomUUID();
-    if (summary.created || summary.updated) {
-      const next = parseOrganizationDocument({ ...org, employees });
+    if (summary.created || summary.updated || teams.changes.length) {
+      const next = parseOrganizationDocument({ ...org, employees, views: teams.views });
       await syncEmployeeIdentities(client, org.employees, next.employees);
       await persistDocument(client, org, next, local.revision + 1, false);
       await notifyOrganization(client, local.revision + 1, local.securityRevision);
@@ -123,6 +140,11 @@ async function execute(source: PrivateSource, session: Session, command: Command
           result: "succeeded",
         });
     }
+    if (teams.changes.length)
+      await client.query("UPDATE hr_sources SET managed_units=$2 WHERE id=$1", [
+        source.id,
+        JSON.stringify(teams.managed),
+      ]);
     if (attach.length)
       await client.query(
         "INSERT INTO hr_people SELECT * FROM jsonb_populate_recordset(NULL::hr_people,$1::jsonb)",
@@ -160,8 +182,9 @@ async function execute(source: PrivateSource, session: Session, command: Command
         result: "succeeded",
         targetIds: result.disable.slice(0, 100),
       });
-      await new OrganizationRepository().incrementSecurityRevision(client, "security");
     }
+    if (result.disable.length || teams.changes.length)
+      await new OrganizationRepository().incrementSecurityRevision(client, "security");
     await finish(
       client,
       saved,
@@ -172,6 +195,8 @@ async function execute(source: PrivateSource, session: Session, command: Command
         count: summary.created + summary.updated,
         skipped: summary.skipped,
         dismissals: summary.dismissals,
+        teamCount: teams.changes.length,
+        held: teams.held,
       },
       plan,
       correlationId,

@@ -17,6 +17,8 @@ export type Source = {
   history: Array<{
     at: string;
     event: "saved" | "checked" | "failed" | "blocked" | "synced" | "paused" | "error";
+    teamCount?: number;
+    held?: boolean;
     dismissals?: number;
     skipped?: number;
     count?: number;
@@ -31,6 +33,7 @@ export type Transition = (typeof events)[number];
 export const policies = ["auto", "review", "ignore"] as const;
 export type Actions = Record<Transition, (typeof policies)[number]>;
 export type Plan = {
+  syncTeams: boolean;
   actions: Actions;
   mapping: [string, string][];
   rules: EmployeeImportCommand["rules"];
@@ -51,7 +54,21 @@ export type ReviewRow = {
   issue?: UiMessageDescriptor;
   changes?: { field: string; before: unknown; after: unknown }[];
 };
+export type TeamChange = {
+  id: string;
+  name: string;
+  parent: string;
+  leader: string;
+  oldName: string;
+  oldParent: string;
+  oldLeader: string;
+  added: string[];
+  removed: string[];
+  override: boolean;
+};
 export type Review = {
+  teams: TeamChange[];
+  held: boolean;
   dismissals: number;
   digest: string;
   rows: ReviewRow[];

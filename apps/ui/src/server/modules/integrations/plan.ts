@@ -39,6 +39,7 @@ export function setup(data: Snapshot, org: OrganizationDocument, saved: Plan | n
     keys: data.keys,
     structure: data.structure,
     plan: {
+      syncTeams: !!(saved?.syncTeams && data.structure),
       actions: saved?.actions ?? {
         hire: "auto",
         transfer: "auto",
@@ -55,9 +56,11 @@ export function setup(data: Snapshot, org: OrganizationDocument, saved: Plan | n
   };
 }
 export function parsePlan(value: unknown, data: Snapshot, org: OrganizationDocument): Plan {
-  const v = exactRecord(value, ["mapping", "rules", "capability", "actions"]);
+  const v = exactRecord(value, ["mapping", "rules", "capability", "actions", "syncTeams"]);
   const targets = matchFields(org.employeeFieldDefinitions);
   if (
+    typeof v.syncTeams !== "boolean" ||
+    (v.syncTeams && !data.structure) ||
     v.capability !== data.capability ||
     !Array.isArray(v.mapping) ||
     !v.mapping.length ||
@@ -79,7 +82,12 @@ export function parsePlan(value: unknown, data: Snapshot, org: OrganizationDocum
   const { updateExisting } = r;
   const actions = exactRecord(v.actions, events) as Actions;
   if (!events.every((k) => policies.includes(actions[k]))) throw new SyntaxError();
-  const base = { actions, mapping: [...mapping], capability: data.capability };
+  const base = {
+    syncTeams: v.syncTeams,
+    actions,
+    mapping: [...mapping],
+    capability: data.capability,
+  };
   if (grouped) {
     if (!isMatchGroups(r.groups) || r.groups.flat().some((f) => ![...mapping.values()].includes(f)))
       throw new SyntaxError();

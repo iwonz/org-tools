@@ -191,3 +191,7 @@ The stack holds up to 100 entries. The large browser text commit must retain zer
 A synchronization pass projects at most 20,000 people, 20,000 assignments and
 40,000 events. Matching uses directory indexes. The UI initially renders 40 review
 rows. The server rejects previews over 16 MiB.
+
+The team projection accepts up to 4,000 departments per source and bounds the
+parent chain at 128 edges. It skips layout on runs without new departments. Review
+renders the first 30 changed teams and expands on demand.

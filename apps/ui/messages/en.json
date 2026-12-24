@@ -1009,6 +1009,14 @@
     "Ignore event": "Ignore event",
     "Employment rules": "Employment rules",
     "Final exits suspend access and revoke sessions. Returns never restore access automatically.": "Final exits suspend access and revoke sessions. Returns never restore access automatically.",
-    "Final exits {count}": "Final exits {count}"
+    "Final exits {count}": "Final exits {count}",
+    "Sync teams and managers": "Sync teams and managers",
+    "Updates the system view and manager permissions. Manual teams and custom views are preserved.": "Updates the system view and manager permissions. Manual teams and custom views are preserved.",
+    "Team changes {count}": "Team changes {count}",
+    "Team sync held. Check skipped rows, parents, managers and local edits.": "Team sync held. Check skipped rows, parents, managers and local edits.",
+    "Replaces local team edits": "Replaces local team edits",
+    "Parent team": "Parent team",
+    "Team manager": "Team manager",
+    "Department data unavailable": "Department data unavailable"
   }
 }

@@ -1009,6 +1009,14 @@
     "Ignore event": "Ignorer cet événement",
     "Employment rules": "Règles du personnel",
     "Final exits suspend access and revoke sessions. Returns never restore access automatically.": "Le dernier départ suspend l’accès et ferme les sessions. Le retour ne rétablit pas automatiquement l’accès.",
-    "Final exits {count}": "Départs définitifs {count}"
+    "Final exits {count}": "Départs définitifs {count}",
+    "Sync teams and managers": "Synchroniser les équipes et responsables",
+    "Updates the system view and manager permissions. Manual teams and custom views are preserved.": "Met à jour la vue système et les droits des responsables. Les équipes manuelles et vues personnalisées restent intactes.",
+    "Team changes {count}": "Modifications d’équipes {count}",
+    "Team sync held. Check skipped rows, parents, managers and local edits.": "Structure en attente. Vérifiez les lignes ignorées, la hiérarchie, les responsables et les changements locaux.",
+    "Replaces local team edits": "Remplace les modifications locales de l’équipe",
+    "Parent team": "Équipe parente",
+    "Team manager": "Responsable de l’équipe",
+    "Department data unavailable": "Structure indisponible"
   }
 }

@@ -151,3 +151,8 @@ Employment checkpoints contain job references, an assignment digest and an end
 marker. Suspended bindings prevent enrollment activation. Administrators must handle
 privileged accounts and reactivation independently. Removing the source removes
 its enrollment guard but does not enable any disabled account.
+
+The team switch delegates canonical membership and explicit leader selection to a
+trusted HR source. Those assignments can grant or revoke manager access. The worker
+never infers leadership from display text or changes role grants. Ownership mappings
+are installation-local and cleared on Restore.

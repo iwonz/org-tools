@@ -438,3 +438,22 @@ keeps the employee active. Missing records never establish an exit. The worker
 retains the card, disables the linked ordinary account and ends sessions. Resolve
 administrator exits manually. A return or corrected dismissal defaults to review.
 Restore account access explicitly in Administration after checking current grants.
+
+### Delegate team membership to 1C
+
+**Sync teams and managers** is off by default. It requires a department hierarchy
+and dated assignments. Enable it only after checking the source and the identities
+used to match employees. Check each parent, member, position and manager in the
+preview. Confirming changes manager access in the system View. An explicit leader
+flag is required to confer manager access. Job titles never imply leadership.
+
+The first run creates separate managed teams even when manual names match. Later
+transfers affect only these teams. Custom Views, notes, layout, manual teams and
+staffing slots remain local. Pausing, turning off team sync or removing a source
+leaves existing teams and permissions in place. Review access before disconnecting.
+
+A held structure leaves all existing team assignments in place. Review skipped rows,
+missing jobs or departments, conflicting managers, invalid parents, manual children
+and attached canvas objects. A new preview flags manual changes to managed fields
+before replacing them. Resolve conflicts or turn off team sync and preview again to
+apply cards alone. Scheduled final-exit suspension continues even if teams are held.

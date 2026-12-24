@@ -1009,6 +1009,14 @@
     "Ignore event": "忽略事件",
     "Employment rules": "任职规则",
     "Final exits suspend access and revoke sessions. Returns never restore access automatically.": "最终离职将停用账户并撤销会话。返聘不会自动恢复访问权限。",
-    "Final exits {count}": "最终离职 {count} 人"
+    "Final exits {count}": "最终离职 {count} 人",
+    "Sync teams and managers": "同步团队与负责人",
+    "Updates the system view and manager permissions. Manual teams and custom views are preserved.": "更新系统视图和负责人权限。保留手动团队与自定义视图。",
+    "Team changes {count}": "团队变更 {count}",
+    "Team sync held. Check skipped rows, parents, managers and local edits.": "团队同步已暂停。请检查跳过的记录、层级、负责人及本地修改。",
+    "Replaces local team edits": "将覆盖本地团队修改",
+    "Parent team": "上级团队",
+    "Team manager": "团队负责人",
+    "Department data unavailable": "无团队结构数据"
   }
 }
