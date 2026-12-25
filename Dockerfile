@@ -1,4 +1,4 @@
-FROM public.ecr.aws/docker/library/node:26.14.0-bookworm-slim AS base
+FROM public.ecr.aws/docker/library/node:26.15.1-bookworm-slim AS base
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV PNPM_HOME=/pnpm
 ENV PATH=$PNPM_HOME:$PATH
@@ -39,7 +39,7 @@ RUN --mount=type=cache,id=org-tools-next-${TARGETARCH},target=/workspace/apps/ui
     pnpm --filter @org-tools/ui build \
     && cp -P -n apps/ui/node_modules/pg apps/ui/.next/standalone/apps/ui/node_modules/
 
-FROM public.ecr.aws/docker/library/node:26.14.0-bookworm-slim AS runtime
+FROM public.ecr.aws/docker/library/node:26.15.1-bookworm-slim AS runtime
 ENV HOSTNAME=0.0.0.0
 ENV NODE_ENV=production
 ENV PORT=3000
